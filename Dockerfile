@@ -20,7 +20,7 @@ RUN \
 WORKDIR /app
 
 COPY package*.json ./
-COPY vendor/rustplus.js-089cfd3d.tgz ./vendor/rustplus.js-089cfd3d.tgz
+COPY vendor ./vendor
 
 # Install npm dependencies from lockfile for reproducible and faster installs.
 # Foreground scripts + info logs make slow native builds (e.g. aarch64) visible.

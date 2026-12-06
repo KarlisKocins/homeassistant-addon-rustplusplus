@@ -1,0 +1,7 @@
+{
+  "name": "uuid",
+  "version": "3.4.0-rpp.1",
+  "description": "rustplusplus shim: uuid v4 (and uuid/v4) on crypto.randomUUID, for @liamcottle/push-receiver.",
+  "main": "index.js",
+  "license": "MIT"
+}

@@ -86,8 +86,7 @@ token expires (about every 14 days).
 
 **Other ways (advanced)**
 
-1. Get a Rust+ auth token some other way, for example from the vendored `rustplus.js` CLI
-   (`fcm-register`), which logs in through a special Chrome window.
+1. Get a Rust+ auth token some other way, for example from another Rust+ tool you already use.
 2. Give the token to the bot in one of three ways:
    - **WebUI:** open **Settings** in the sidebar and use the **Rust+ relay token** panel. This also
      works through Home Assistant ingress. The token is write-only: the page shows its state and expiry

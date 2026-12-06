@@ -27,7 +27,7 @@
         "@discordjs/voice": "^0.19.2",
         "@formatjs/intl": "^6.1.4",
         "@liamcottle/push-receiver": "^0.0.4",
-        "@liamcottle/rustplus.js": "file:vendor/rustplus.js-089cfd3d.tgz",
+        "@liamcottle/rustplus.js": "file:vendor/rustplus.js-089cfd3d-rpp1.tgz",
         "axios": "^1.3.4",
         "bcrypt": "^6.0.0",
         "better-sqlite3": "^13.0.1",
@@ -38,20 +38,31 @@
         "express": "^5.2.1",
         "ffmpeg-static": "^5.1.0",
         "gm": "^1.25.0",
-        "jimp": "^1.6.1",
+        "jimp": "^2.3.0",
         "libsodium-wrappers": "^0.8.4",
         "lodash": "^4.17.21",
         "mqtt": "^5.15.0",
         "qrcode": "^1.5.4",
+        "request": "file:vendor/shims/request",
+        "request-promise": "file:vendor/shims/request-promise",
         "socket.io": "^4.8.3",
         "steam-session": "^1.9.4",
         "translate": "^3.0.1",
+        "uuid": "file:vendor/shims/uuid",
         "winston": "^3.8.2",
-        "ws": "^8.22.1"
+        "ws": "^8.23.1"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "eslint": "^10.14.0",
         "globals": "^17.14.0"
+    },
+    "overrides": {
+        "request": "$request",
+        "request-promise": "$request-promise",
+        "uuid": "$uuid",
+        "@liamcottle/push-receiver": {
+            "protobufjs": "^7.6.6"
+        }
     }
 }
