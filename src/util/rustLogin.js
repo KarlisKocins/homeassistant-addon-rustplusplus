@@ -79,7 +79,7 @@ function isOnHost(value, origin) {
 
 function decodeEntities(text) {
     return `${text}`.replace(/&quot;/g, '"').replace(/&#x2B;/gi, '+').replace(/&#43;/g, '+')
-        .replace(/&#x2F;/gi, '/').replace(/&#x3D;/gi, '=').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&#x2F;/gi, '/').replace(/&#x3D;/gi, '=').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#0?39;/g, "'")
         .replace(/&amp;/g, '&');
 }
 
@@ -100,8 +100,10 @@ function extractVerificationToken(html) {
     Returns { action, fields } or null.
 */
 function extractOpenIdForm(html) {
+    const candidates = [];
     for (const form of `${html}`.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-        const action = attribute(`<form ${form[1]}>`, 'action');
+        const tag = `<form ${form[1]}>`;
+        const action = attribute(tag, 'action');
         if (!action || !/\/openid\/login\b/.test(action)) continue;
         const absolute = new URL(action, STEAM_ORIGIN).toString();
         if (!isOnHost(absolute, STEAM_ORIGIN)) continue;
@@ -112,9 +114,15 @@ function extractOpenIdForm(html) {
             const name = attribute(input[0], 'name');
             if (type === 'hidden' && name) fields.append(name, attribute(input[0], 'value') || '');
         }
-        if ([...fields.keys()].length > 0) return { action: absolute, fields: fields };
+        if ([...fields.keys()].length === 0) continue;
+        /* The page can hold other forms to the same address (e.g. switching accounts): the sign-in
+           form is the one with action=steam_openid_login, normally id="openidForm". */
+        const score = (fields.get('action') === 'steam_openid_login' ? 2 : 0) + (attribute(tag, 'id') === 'openidForm' ? 1 : 0);
+        candidates.push({ action: absolute, fields: fields, score: score });
     }
-    return null;
+    if (candidates.length === 0) return null;
+    const best = candidates.reduce((a, b) => (b.score > a.score ? b : a));
+    return { action: best.action, fields: best.fields };
 }
 
 /*
@@ -182,6 +190,8 @@ function describePage(response) {
     if (response.status === 200) {
         const title = pageTitle(response.data);
         if (title) parts.push(`page "${title}"`);
+        const message = steamErrorText(response.data);
+        if (message) parts.push(`Steam says "${message}"`);
         const actions = [];
         for (const form of `${response.data}`.matchAll(/<form\b([^>]*)>/gi)) {
             const action = attribute(`<form ${form[1]}>`, 'action');
@@ -194,6 +204,16 @@ function describePage(response) {
         if (actions.length > 0) parts.push(`forms to ${[...new Set(actions)].slice(0, 3).join(', ')}`);
     }
     return parts.length > 0 ? `, ${parts.join(', ')}` : '';
+}
+
+/* The message of a Steam Community error page (its generic error text, not other page content). */
+function steamErrorText(html) {
+    const text = `${html}`;
+    const block = text.match(/<div[^>]+id\s*=\s*["']message["'][^>]*>([\s\S]*?)<\/div>/i) ||
+        text.match(/<div[^>]+class\s*=\s*["'][^"']*error_ctn[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    if (!block) return '';
+    return decodeEntities(block[1].replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 /* Title of a page, for error messages (no page content beyond it). */
@@ -311,7 +331,7 @@ async function approveOnSteam(http, steamJar, openIdUrl) {
         if (redirect) return { method: 'GET', url: redirect };
     }
     throw new LoginError(`Steam did not send the sign-in back to Facepunch (answered ${post.status}` +
-        `${describePage(post)}).`);
+        `${describePage(post)}; sent ${[...new Set(form.fields.keys())].join(', ')}).`);
 }
 
 /* Facepunch: finish the sign-in with the correlation cookie and read the token. */
