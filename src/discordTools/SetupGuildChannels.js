@@ -21,6 +21,7 @@
 const Config = require('../../config');
 const DiscordTools = require('../discordTools/discordTools.js');
 const PermissionHandler = require('../handlers/permissionHandler.js');
+const ChannelDedup = require('../util/channelDedup.js');
 
 module.exports = async (client, guild, category) => {
     await addTextChannel(client.intlGet(guild.id, 'channelNameInformation'), 'information', client, guild, category);
@@ -50,6 +51,23 @@ async function addTextChannel(name, idName, client, guild, parent, permissionWri
     if (instance.channelId[idName] !== null) {
         channel = DiscordTools.getTextChannelById(guild.id, instance.channelId[idName]);
     }
+
+    /* Reuse an existing same-named channel in the category and delete any duplicates of it. */
+    if (parent) {
+        const candidates = ChannelDedup.findTextChannelsInCategory(guild, parent.id, name);
+        let { keep, remove } = ChannelDedup.pickKeeper(candidates, channel ? channel.id : null);
+        if (channel !== undefined) remove = candidates.filter(c => c.id !== channel.id);
+        for (const duplicate of remove) {
+            await ChannelDedup.deleteChannel(client, duplicate, 'rustplusplus: duplicate channel cleanup');
+        }
+        if (channel === undefined && keep) {
+            channel = keep;
+            instance.channelId[idName] = channel.id;
+            client.setInstance(guild.id, instance);
+            client.log(client.intlGet(null, 'infoCap'), `Reusing existing channel '${channel.name}' (${channel.id}).`);
+        }
+    }
+
     if (channel === undefined) {
         channel = await DiscordTools.addTextChannel(guild.id, name);
         instance.channelId[idName] = channel.id;

@@ -20,16 +20,40 @@
 
 const DiscordTools = require('../discordTools/discordTools.js');
 const PermissionHandler = require('../handlers/permissionHandler.js');
+const ChannelDedup = require('../util/channelDedup.js');
+
+const CATEGORY_NAME = 'rustplusplus';
 
 module.exports = async (client, guild) => {
     const instance = client.getInstance(guild.id);
+
+    /* Make sure the channel cache holds every channel in the guild before looking for existing ones. */
+    try {
+        await guild.channels.fetch();
+    }
+    catch (e) {
+        client.log(client.intlGet(null, 'errorCap'), `Could not fetch guild channels: ${e.message}`, 'error');
+    }
+
+    /* Reuse an existing rustplusplus category and delete any duplicates (with their channels). */
+    const { keep, remove } = ChannelDedup.pickKeeper(
+        ChannelDedup.findCategories(guild, CATEGORY_NAME), instance.channelId.category);
+    for (const duplicate of remove) {
+        await ChannelDedup.deleteCategoryWithChildren(client, guild, duplicate);
+    }
 
     let category = undefined;
     if (instance.channelId.category !== null) {
         category = DiscordTools.getCategoryById(guild.id, instance.channelId.category);
     }
+    if (category === undefined && keep) {
+        category = keep;
+        instance.channelId.category = category.id;
+        client.setInstance(guild.id, instance);
+        client.log(client.intlGet(null, 'infoCap'), `Reusing existing category '${category.name}' (${category.id}).`);
+    }
     if (category === undefined) {
-        category = await DiscordTools.addCategory(guild.id, 'rustplusplus');
+        category = await DiscordTools.addCategory(guild.id, CATEGORY_NAME);
         if (category) {
             instance.channelId.category = category.id;
             client.setInstance(guild.id, instance);
