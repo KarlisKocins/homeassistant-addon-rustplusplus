@@ -2,17 +2,24 @@
     Get a Rust+ auth token without the phone app or a browser extension.
 
     The Facepunch login (https://companion-rust.facepunch.com/login) sends the browser to Steam's
-    OpenID page, Steam sends it back to /signin-steam, and Facepunch then hands the token to the
-    Rust+ app through window.ReactNativeWebView.postMessage. A normal browser has no such hook, so
-    in a browser the login looks like it does nothing.
+    OpenID page and Steam sends it back to /signin-steam. Since Facepunch's October 2026 rework the
+    token only leaves through the Rust+ app's return address: /login?returnUrl=/app?returnUrl=
+    rust-plus://rust-auth-session, and /app then redirects to
+    rust-plus://rust-auth-session/?token=...&steamId=... A normal browser cannot open rust-plus://,
+    and without that returnUrl the login ends on rust.facepunch.com/companion with no token.
 
     Here the add-on runs that whole login itself:
       1. It opens the Facepunch login and keeps the correlation cookie that ties the sign-in to it.
       2. It starts a Steam QR login (steam-session). The user scans the QR code with the Steam
          mobile app and approves it, so no password ever reaches the add-on.
       3. With the resulting Steam web cookies it opens Steam's OpenID page and submits its
-         "Sign in" form, which sends it back to Facepunch's /signin-steam.
-      4. It follows that with its Facepunch cookies and reads the token from the answer.
+         "Sign in" form, which sends it back to Facepunch's /signin-steam. The form is
+         multipart/form-data: Steam answers a URL-encoded post with "Invalid Params".
+      4. It follows that with its Facepunch cookies to /app and reads the token from the
+         rust-plus:// redirect, which it never follows.
+
+    Facepunch's /app answers with a page instead of the redirect to a Windows User-Agent, so the
+    add-on identifies as Chrome on Linux.
 
     The Steam session is only kept in memory for the length of one login and is then dropped. Only
     steamcommunity.com and companion-rust.facepunch.com are requested. Tokens are never logged.
@@ -27,11 +34,13 @@ const ORIGIN = 'https://companion-rust.facepunch.com';
 const STEAM_ORIGIN = 'https://steamcommunity.com';
 const LOGIN_PATH = '/login';
 const CALLBACK_PATH = '/signin-steam';
+/* The Rust+ app's return address: /app hands the token to rust-plus://rust-auth-session. */
+const APP_RETURN_URL = '/app?returnUrl=rust-plus://rust-auth-session';
 const QR_TIMEOUT_MS = 5 * 60 * 1000;
 const SESSION_TTL_MS = 14 * 60 * 1000; /* Facepunch's correlation cookie lasts 15 minutes. */
 const MAX_SESSIONS = 20;
 const MAX_HOPS = 6;
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
     'Chrome/131.0 Safari/537.36';
 
 const sessions = new Map();
@@ -115,14 +124,14 @@ function extractOpenIdForm(html) {
             if (type === 'hidden' && name) fields.append(name, attribute(input[0], 'value') || '');
         }
         if ([...fields.keys()].length === 0) continue;
-        /* The page can hold other forms to the same address (e.g. switching accounts): the sign-in
-           form is the one with action=steam_openid_login, normally id="openidForm". */
+        /* The sign-in form is the one with action=steam_openid_login (id="openidForm"). */
         const score = (fields.get('action') === 'steam_openid_login' ? 2 : 0) + (attribute(tag, 'id') === 'openidForm' ? 1 : 0);
-        candidates.push({ action: absolute, fields: fields, score: score });
+        const multipart = /multipart\/form-data/i.test(attribute(tag, 'enctype') || '');
+        candidates.push({ action: absolute, fields: fields, multipart: multipart, score: score });
     }
     if (candidates.length === 0) return null;
-    const best = candidates.reduce((a, b) => (b.score > a.score ? b : a));
-    return { action: best.action, fields: best.fields };
+    const best = candidates.reduce((x, y) => (y.score > x.score ? y : x));
+    return { action: best.action, fields: best.fields, multipart: best.multipart };
 }
 
 /*
@@ -251,11 +260,23 @@ function extractAuthToken(text) {
 
 /* ---------- http ---------- */
 
-async function request(http, jar, method, url, form, referer) {
+/* A multipart/form-data body, as a browser sends a form with that enctype. */
+function multipartBody(fields) {
+    const boundary = `----WebKitFormBoundary${Crypto.randomBytes(12).toString('hex')}`;
+    let body = '';
+    for (const [name, value] of fields) {
+        body += `--${boundary}\r\nContent-Disposition: form-data; name="${name.replace(/"/g, '%22')}"\r\n\r\n${value}\r\n`;
+    }
+    body += `--${boundary}--\r\n`;
+    return { body: body, contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
+async function request(http, jar, method, url, form, referer, multipart = false) {
+    const encoded = form && multipart ? multipartBody(form) : null;
     const response = await http.request({
         method: method,
         url: url,
-        data: form ? form.toString() : undefined,
+        data: form ? (encoded ? encoded.body : form.toString()) : undefined,
         maxRedirects: 0,
         validateStatus: () => true,
         responseType: 'text',
@@ -265,7 +286,10 @@ async function request(http, jar, method, url, form, referer) {
             'User-Agent': USER_AGENT,
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             ...(jar.size > 0 ? { 'Cookie': cookieHeader(jar) } : {}),
-            ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Origin': new URL(referer || url).origin } : {}),
+            ...(form ? {
+                'Content-Type': encoded ? encoded.contentType : 'application/x-www-form-urlencoded',
+                'Origin': new URL(referer || url).origin
+            } : {}),
             ...(referer ? { 'Referer': referer } : {})
         }
     });
@@ -277,14 +301,15 @@ class LoginError extends Error { }
 
 /* Facepunch: open the login form and submit it. Returns the Steam OpenID address to continue at. */
 async function beginFacepunchLogin(http, jar) {
-    const page = await request(http, jar, 'GET', `${ORIGIN}${LOGIN_PATH}`);
+    const loginUrl = `${ORIGIN}${LOGIN_PATH}?returnUrl=${encodeURIComponent(APP_RETURN_URL)}`;
+    const page = await request(http, jar, 'GET', loginUrl);
     if (page.status !== 200) throw new LoginError(`The Facepunch login page answered ${page.status}.`);
 
     const verification = extractVerificationToken(page.data);
     if (!verification) throw new LoginError('The Facepunch login page has changed: no login form found.');
 
-    const form = new URLSearchParams({ returnUrl: '', __RequestVerificationToken: verification });
-    const post = await request(http, jar, 'POST', `${ORIGIN}${LOGIN_PATH}`, form, `${ORIGIN}${LOGIN_PATH}`);
+    const form = new URLSearchParams({ returnUrl: APP_RETURN_URL, __RequestVerificationToken: verification });
+    const post = await request(http, jar, 'POST', loginUrl, form, loginUrl);
     const location = post.headers.location;
     if (post.status < 300 || post.status >= 400 || !location || !isOnHost(location, STEAM_ORIGIN)) {
         throw new LoginError(`Facepunch did not send the login on to Steam (answered ${post.status}).`);
@@ -318,8 +343,11 @@ async function approveOnSteam(http, steamJar, openIdUrl) {
     const form = page && page.status === 200 ? extractOpenIdForm(page.data) : null;
     if (!form) throw new LoginError(`Steam's sign-in page has changed or did not load (answered ${page ? page.status : '-'}).`);
 
-    const post = await request(http, steamJar, 'POST', form.action, form.fields, url);
+    const post = await request(http, steamJar, 'POST', form.action, form.fields, url, form.multipart);
     const location = post.headers.location;
+    if (location && /\/openid\/loginform\b|\/login\/home\b/.test(new URL(location, form.action).pathname)) {
+        throw new LoginError('Steam did not accept the login session. Try again.');
+    }
     if (location && isOnHost(new URL(location, form.action).toString(), ORIGIN)) {
         return { method: 'GET', url: new URL(location, form.action).toString() };
     }
@@ -349,6 +377,10 @@ async function collectToken(http, jar, callback) {
         if (found) return found;
 
         seen.push(response.status);
+        if (location && /^rust-plus:/i.test(location)) {
+            const error = new URL(location).searchParams.get('error');
+            throw new LoginError(`Facepunch did not give a token${error ? ` (${error})` : ''}. Try again.`);
+        }
         if (response.status >= 300 && response.status < 400 && location) {
             const next = new URL(location, url).toString();
             if (/\/login-failed\b/.test(next)) {

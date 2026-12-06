@@ -12,6 +12,21 @@ const STEAM_ID = '76561198000000001';
 const FP = 'https://companion-rust.facepunch.com';
 const OPENID = 'https://steamcommunity.com/openid/login?openid.mode=checkid_setup&openid.return_to=x';
 const CALLBACK = `${FP}/signin-steam?state=abc&openid.mode=id_res&openid.sig=s`;
+const LOGIN = `${FP}/login?returnUrl=${encodeURIComponent('/app?returnUrl=rust-plus://rust-auth-session')}`;
+const APP = `${FP}/app?returnUrl=rust-plus%3A%2F%2Frust-auth-session`;
+
+/* Field values of a multipart/form-data body (as Steam's sign-in form is sent). */
+function multipartFields(config) {
+    const type = config.headers['Content-Type'] || '';
+    const boundary = (type.match(/boundary=(.+)$/) || [])[1];
+    if (!/^multipart\/form-data/.test(type) || !boundary) return null;
+    const fields = {};
+    for (const part of config.data.split(`--${boundary}`)) {
+        const match = part.match(/name="([^"]+)"\r\n\r\n([\s\S]*)\r\n$/);
+        if (match) fields[match[1]] = match[2];
+    }
+    return fields;
+}
 
 function makeToken(steamId, expSeconds = Math.floor(Date.now() / 1000) + 14 * 86400) {
     const payload = Buffer.from(JSON.stringify({ steamId, iss: 1, exp: expSeconds })).toString('base64');
@@ -23,7 +38,7 @@ function reply(status, data = '', headers = {}) {
 }
 
 /* Fake Facepunch + Steam. Checks the cookies each step needs, like the real services. */
-function fakeHttp({ tokenPage, steamForm = true } = {}) {
+function fakeHttp({ tokenPage, steamForm = true, app = false } = {}) {
     const calls = [];
     return {
         calls,
@@ -32,13 +47,15 @@ function fakeHttp({ tokenPage, steamForm = true } = {}) {
             calls.push({ method: config.method, url: config.url, cookie, data: config.data });
             const url = config.url;
 
-            if (config.method === 'GET' && url === `${FP}/login`) {
-                return reply(200, '<form method="post"><input type="hidden" name="returnUrl" />' +
+            if (config.method === 'GET' && url === LOGIN) {
+                return reply(200, '<form method="post"><input type="hidden" name="returnUrl" value="/app?returnUrl=rust-plus://rust-auth-session" />' +
                     '<input name="__RequestVerificationToken" type="hidden" value="VT" /></form>',
                 { 'set-cookie': ['.AspNetCore.Antiforgery.x=AF; path=/'] });
             }
-            if (config.method === 'POST' && url === `${FP}/login`) {
+            if (config.method === 'POST' && url === LOGIN) {
                 assert.match(config.data, /__RequestVerificationToken=VT/);
+                assert.match(config.data, /returnUrl=%2Fapp%3FreturnUrl%3Drust-plus%3A%2F%2Frust-auth-session/);
+                assert.match(config.headers['User-Agent'], /Linux/);
                 assert.match(cookie, /Antiforgery/);
                 return reply(302, '', { location: OPENID, 'set-cookie': ['.AspNetCore.Correlation.y=N; path=/signin-steam'] });
             }
@@ -47,7 +64,8 @@ function fakeHttp({ tokenPage, steamForm = true } = {}) {
                     return reply(302, '', { location: 'https://steamcommunity.com/openid/loginform/?goto=x' });
                 }
                 if (!steamForm) return reply(200, '<html>changed</html>');
-                return reply(200, '<form id="openidForm" action="https://steamcommunity.com/openid/login" method="post">' +
+                return reply(200, '<form action="#" method="POST" id="loginForm"><input type="hidden" name="emailauth" value=""></form>' +
+                    '<form enctype="multipart/form-data" id="openidForm" action="https://steamcommunity.com/openid/login" method="post">' +
                     '<input type="hidden" name="action" value="steam_openid_login">' +
                     '<input type="hidden" name="openid.mode" value="checkid_setup">' +
                     '<input type="hidden" name="openidparams" value="P&amp;Q">' +
@@ -56,15 +74,21 @@ function fakeHttp({ tokenPage, steamForm = true } = {}) {
             }
             if (config.method === 'POST' && url === 'https://steamcommunity.com/openid/login') {
                 assert.match(cookie, /steamLoginSecure=SLS/);
-                assert.match(config.data, /openidparams=P%26Q/);
-                assert.match(config.data, /nonce=N1/);
+                /* Like Steam: a URL-encoded post is answered with an error page. */
+                const fields = multipartFields(config);
+                if (!fields) return reply(200, '<title>Steam Community :: Error</title><div id="message">Invalid Params</div>');
+                assert.deepStrictEqual(fields, { action: 'steam_openid_login', 'openid.mode': 'checkid_setup', openidparams: 'P&Q', nonce: 'N1' });
                 return reply(302, '', { location: CALLBACK });
             }
             if (config.method === 'GET' && url === CALLBACK) {
                 if (!/Correlation/.test(cookie)) {
                     return reply(302, '', { location: '/login-failed?returnUrl=&reason=correlation' });
                 }
-                return reply(302, '', { location: '/login-complete' });
+                return reply(302, '', { location: app ? '/app?returnUrl=rust-plus%3A%2F%2Frust-auth-session' : '/login-complete' });
+            }
+            if (config.method === 'GET' && url === APP) {
+                if (!/Linux/.test(config.headers['User-Agent'])) return reply(200, '<title>Login Failed</title>');
+                return reply(302, '', { location: app });
             }
             if (config.method === 'GET' && url === `${FP}/login-complete`) {
                 return reply(200, tokenPage);
@@ -351,4 +375,28 @@ test('a Steam error page is reported with its message and the field names sent',
     assert.match(status.error, /Steam says "Sorry! An error was encountered while processing your request: Invalid nonce"/);
     assert.match(status.error, /sent action, openid.mode, openidparams, nonce/);
     assert.ok(!/secret-ish|N1|P&Q/.test(status.error), 'no other page content or field values');
+});
+
+test('current Facepunch flow: /app hands the token to rust-plus://rust-auth-session', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ app: `rust-plus://rust-auth-session/?token=${encodeURIComponent(token)}&steamId=${STEAM_ID}` });
+    const steam = fakeSteam();
+    const saved = [];
+    const start = await RustLogin.startLogin('g:s', async (found) => { saved.push(found); return { ok: true }; },
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'done', status.error);
+    assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
+    assert.ok(!http.calls.some(c => /^rust-plus:/.test(c.url)), 'the rust-plus address is never requested');
+});
+
+test('an error in the rust-plus redirect is reported', async () => {
+    const http = fakeHttp({ app: 'rust-plus://rust-auth-session/?error=failed' });
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.error, 'Facepunch did not give a token (failed). Try again.');
 });
