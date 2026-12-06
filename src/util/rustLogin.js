@@ -212,7 +212,7 @@ function steamErrorText(html) {
     const block = text.match(/<div[^>]+id\s*=\s*["']message["'][^>]*>([\s\S]*?)<\/div>/i) ||
         text.match(/<div[^>]+class\s*=\s*["'][^"']*error_ctn[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     if (!block) return '';
-    return decodeEntities(block[1].replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' '))
+    return decodeEntities(block[1].replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' '))
         .replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
