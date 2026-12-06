@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.4.0 (2026-12-06)
+
+### Changed
+
+- **Existing Discord channels are reused and duplicates are deleted on startup.** The bot loads all channels in
+  the server and keeps one `rustplusplus` category: the one it already uses, otherwise the oldest. Other
+  `rustplusplus` categories are deleted **together with every channel inside them**. Inside the kept category, an
+  existing channel with the right name is reused instead of a new one being created, and extra same-named
+  channels are deleted. This cleans up the duplicate categories left behind when the add-on lost its instance
+  data (reinstall, wiped `/data`). The bot needs the Manage Channels permission for the deletes.
+
 ## v3.3.0 (2026-11-12)
 
 ### Added
