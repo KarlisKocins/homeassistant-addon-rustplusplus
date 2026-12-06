@@ -5,6 +5,9 @@
 
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert');
+
+const EXPO_URL = 'https://exp.host/--/api/v2/push/getExpoPushToken';
+const PUSH_URL = 'https://companion-rust.facepunch.com/api/push/register';
 const Path = require('node:path');
 
 const STEAM_ID = '76561198000000001';
@@ -57,8 +60,8 @@ function fakeDeps({ pushStatus = 200 } = {}) {
         http: {
             post: async (url, body) => {
                 posts.push({ url, body });
-                if (url.includes('exp.host')) return { data: { data: { expoPushToken: 'ExponentPushToken[abc]' } } };
-                if (url.includes('companion-rust.facepunch.com')) {
+                if (url === EXPO_URL) return { data: { data: { expoPushToken: 'ExponentPushToken[abc]' } } };
+                if (url === PUSH_URL) {
                     if (pushStatus !== 200) {
                         const error = new Error(`Request failed with status code ${pushStatus}`);
                         error.response = { status: pushStatus };
@@ -94,9 +97,9 @@ test('a new account is registered like the credential application, as hoster whe
     assert.strictEqual(credentials[STEAM_ID].issued_date, '1700000000');
 
     /* Facepunch was told to push to the new device with the account's token. */
-    const push = deps.posts.find(p => p.url.includes('companion-rust.facepunch.com'));
+    const push = deps.posts.find(p => p.url === PUSH_URL);
     assert.deepStrictEqual(push.body, { AuthToken: token, DeviceId: 'rustplusplus', PushKind: 3, PushToken: 'ExponentPushToken[abc]' });
-    assert.strictEqual(deps.posts.find(p => p.url.includes('exp.host')).body.deviceToken, 'FCMTOKEN');
+    assert.strictEqual(deps.posts.find(p => p.url === EXPO_URL).body.deviceToken, 'FCMTOKEN');
 
     assert.deepStrictEqual(deps.listeners, [{ steamId: STEAM_ID, isHoster: true, prevHoster: null }]);
     assert.deepStrictEqual(published, [STEAM_ID]);
