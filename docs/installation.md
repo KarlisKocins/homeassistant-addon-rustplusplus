@@ -134,46 +134,67 @@ If you want Home Assistant integration with your Rust devices:
      - `[HA] Connected to MQTT broker.` — MQTT integration is working
    - The bot should connect to Discord
 
-## Step 7: Get Rust+ Credentials
+## Step 7: Link your Rust+ account (Steam)
 
-You need to get your Rust+ credentials to connect to Rust servers:
+The bot needs to log in to Rust+ as you, the same way the Rust+ phone app does. You do this once per
+Steam account, and again about every 14 days when the login (the "Rust+ auth token") runs out. The bot
+tells you in Discord when that is due.
 
-### Option A: Using the Credential Application (Recommended)
+You do **not** need the old Windows credential application, a PC or any files. Pick one of the three
+ways below. All of them need the **Steam mobile app** on your phone, logged in to the Steam account you
+play Rust on (it is the app that shows your Steam Guard codes).
 
-1. **Download the Application**
-   - Download from: [RustPlusPlus Credential Application](https://github.com/alexemanuelol/rustplusplus-credential-application/releases/download/v1.4.0/rustplusplus-1.4.0-win-x64.exe)
-   - Run the application on Windows
-   - Follow the instructions to get your credentials
+### Way 1: In Discord (easiest)
 
-2. **Upload Credentials**
-   - The credentials will be saved as a JSON file
-   - You need to place this in the Home Assistant data folder
-   - Access your Home Assistant files via Samba/SMB or File Editor add-on
-   - Upload your credentials file to the add-on's credentials directory
+1. In your Discord server, type `/credentials login` and press Enter.
+2. Only you can see the bot's answer. It has a QR code and an **Open in the Steam app** button.
+   - **On your phone:** tap **Open in the Steam app**, then tap **Approve** (or "Sign in") in Steam.
+   - **On a PC:** open the Steam app on your phone, tap the **shield icon (Steam Guard)**, tap the
+     **QR icon** at the top and point the camera at the QR code on your screen. Then approve.
+3. Wait a few seconds. The bot answers **Rust+ account ... added**. The first account becomes the
+   "hoster", the account the bot listens with.
 
-### Option B: Using Discord Commands
+### Way 2: In the WebUI with the QR code
 
-1. **Use the Bot**
-   - In your Discord server, type `/credentials`
-   - Follow the bot's instructions to set up credentials
+1. In Home Assistant, open the add-on and click **Open Web UI** (or use the sidebar panel).
+2. Click **Settings** and scroll to **Rust+ relay token**.
+3. Choose your name in the **Discord member** list and click **Add account with the Steam app**.
+   For an account that is already there, click **Get token with the Steam app** next to it instead.
+4. Scan the QR code with the Steam app as in Way 1 and approve.
 
-### Rust+ auth token
+Tip: if you opened the WebUI in the Home Assistant phone app, the "open it in the Steam app" link may do
+nothing there. Use **Copy link** and paste it in your phone's browser, use Way 1 or Way 3, or scan
+the QR code from another screen.
 
-Rust servers are reached through the Rust+ relay, which needs a Rust+ auth token (valid about 14
-days) for your Steam account in addition to the FCM credentials. Add it in the WebUI under
-**Settings > Rust+ relay token**, or with `/credentials set_token` in Discord, then pair your server
-again in game once. See the [Rust+ Auth Token section in DOCS.md](../DOCS.md#rust-auth-token-relay-connection).
+### Way 3: In the WebUI with your Steam name and password (no QR code)
+
+1. In **Settings > Rust+ relay token**, click **No QR code? Log in with Steam name and password**.
+2. Enter your Steam **account name** (the name you log in with, not your profile name) and password,
+   then click **Log in**. The password goes to Steam only; the add-on does not save or log it.
+3. Steam then asks for Steam Guard: approve the login in the Steam app, **or** type the 5-character
+   code from the Steam app (or from the email Steam sent you) and click **Send code**.
+
+### When the token runs out (every ~14 days)
+
+Do the same again: `/credentials login` in Discord, or **Get token with the Steam app** in the WebUI.
+The account is kept; only its token is renewed.
+
+### Still have a credentials file from the credential application?
+
+That works too: `/credentials add` with the values from the application, then add a token with one of
+the ways above. See [DOCS.md](../DOCS.md#rust-credentials).
 
 ## Step 8: Connect to a Rust Server
 
-1. **Join a Rust Server**
-   - Join a Rust server that supports Rust+ (most official servers)
-   - Open the Rust+ mobile app
-   - Pair with the server
+1. **Join the server in Rust** on your PC (most official and many community servers support Rust+).
+2. **Pair it:** press **Esc**, open the **Rust+** menu and click **Pair with Server**.
+   You do not need the Rust+ phone app for this.
+3. The bot gets the pairing notification and posts the server in the **#servers** channel of its
+   `rustplusplus` category in Discord. Click **Connect** there.
+4. A few seconds later the server shows as connected and the other channels fill in.
 
-2. **Pair the Bot**
-   - In Discord, use `/pair` command
-   - Follow the instructions to connect the bot to your server
+Nothing appears in #servers after pairing? Check that Step 7 finished (the WebUI shows the account
+with a valid token), and look at the add-on **Log** tab for errors.
 
 ## Step 9: Configure Features
 

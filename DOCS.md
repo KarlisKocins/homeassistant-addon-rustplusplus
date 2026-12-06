@@ -21,10 +21,37 @@ Before using this add-on, you need to create a Discord bot:
 
 ### Rust+ Credentials
 
-You'll need to get your Rust+ credentials using the official credential application:
+The bot needs each Steam account's Rust+ login: notification ("FCM") credentials, so pairing and alarm
+notifications reach the bot, and a Rust+ auth token for the relay. The add-on can set up both from a
+Steam login; the Windows credential application is no longer needed. For a beginner walkthrough see
+[Step 7 of the installation guide](docs/installation.md#step-7-link-your-rust-account-steam).
+
+**Discord: `/credentials login`**
+
+The bot answers (only to you) with a Steam QR code and an **Open in the Steam app** button. Approve the
+login in the Steam mobile app (on the phone: tap the button; on a PC: Steam app, Steam Guard, QR icon,
+scan). The account is added for you, or, if it already exists, gets its new token. Discord fields
+cannot hide a password, so the password login is only in the WebUI.
+
+**WebUI: Settings, Rust+ relay token**
+
+- **Add account with the Steam app**: choose the Discord member the account belongs to, then scan the
+  QR code in the Steam mobile app and approve.
+- **No QR code? Log in with Steam name and password**: enter the Steam account name and password,
+  then approve in the Steam app or type the Steam Guard code (app or email). The password is passed to
+  Steam only and is never stored or logged.
+- In the Home Assistant phone app the "open it in the Steam app" link may not reach the Steam app;
+  **Copy link** and open it in the phone's browser, or use the password login.
+
+What happens: the add-on logs in to Rust+ with that approval, registers its own notification device
+with Google, Expo and Facepunch (what the credential application does on your PC), and stores the
+account. The first account becomes the hoster. Then pair your server in game (Esc, Rust+, Pair with
+Server) and click **Connect** in the #servers channel.
+
+**With the credential application (old way)**
 
 1. Download the [RustPlusPlus Credential Application](https://github.com/alexemanuelol/rustplusplus-credential-application/releases/download/v1.4.0/rustplusplus-1.4.0-win-x64.exe)
-2. Run the application and follow the instructions
+2. Run the application and follow the instructions, then use `/credentials add` with its values.
 
 ### Rust+ Auth Token (relay connection)
 
@@ -282,8 +309,10 @@ positions_retention_days: 14
 ### First Time Setup
 
 1. After starting the add-on, join your Discord server where the bot was invited
-2. Use the `/credentials` command to set up your Rust+ credentials
-3. Use the `/pair` command to connect to your Rust server
+2. Type `/credentials login` and approve the login in the Steam mobile app (see
+   [Rust+ Credentials](#rust-credentials))
+3. In Rust, press Esc, open **Rust+** and click **Pair with Server**, then click **Connect** in the
+   bot's #servers channel
 4. Configure your desired features using the bot's commands
 
 ### Common Commands

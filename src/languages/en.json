@@ -817,5 +817,12 @@
     "wipeDetected": "Wipe detected!",
     "yield": "Yield",
     "youAreAlreadyLeader": "You are already leader.",
-    "youAreNotPairedWithServer": "Leader command does not work because you're not paired with the server."
+    "youAreNotPairedWithServer": "Leader command does not work because you're not paired with the server.",
+    "commandsCredentialsLoginDesc": "Add your Rust+ account or get a new token: log in with the Steam mobile app.",
+    "credentialsLoginTitle": "Log in to Rust+ with Steam",
+    "credentialsLoginWaiting": "**On your phone:** tap **Open in the Steam app** below and approve the login.\n**On a PC:** open the Steam mobile app, go to **Steam Guard** (shield icon), tap the QR icon and scan this code, then approve.\n\nLog in with the Steam account you play Rust on. This works for 5 minutes and only you can see this message.",
+    "credentialsLoginScanned": "Approved or scanned. Finishing the login with Facepunch, this takes a few seconds...",
+    "credentialsLoginOpenSteamApp": "Open in the Steam app",
+    "credentialsLoginAdded": "Rust+ account {steamId} added (token valid until {date}). Now pair your server in game: Rust+ menu (Esc), Pair with Server.",
+    "credentialsLoginTimedOut": "The login was not approved in time. Run /credentials login again."
 }

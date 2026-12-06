@@ -1,5 +1,35 @@
 # Changelog
 
+## v3.6.0 (2026-12-06)
+
+### Added
+
+- **Add a Rust+ account from the WebUI, without the credential application.** The Rust+ relay token panel
+  now has **Add account with the Steam app**: choose the Discord member, scan the Steam QR code in the
+  Steam mobile app and approve. The add-on gets the Rust+ token, registers its own push device with
+  Google (FCM), Expo and Facepunch, stores the account in the same shape `/credentials add` writes (the
+  first account becomes the hoster) and starts its notification listener. An account that already exists
+  only gets the new token.
+- **`/credentials login` in Discord.** The bot answers (only to the member) with the Steam QR code and an
+  **Open in the Steam app** button, so on a phone you approve the login without scanning anything. The
+  account is added for that member, or its token is renewed.
+- **Steam login without a QR code.** The WebUI can log in with the Steam account name and password, then
+  Steam Guard: approve in the Steam app or enter the code from the app or email. The password goes to
+  Steam only and is never stored or logged.
+- **Copy link** next to the QR code, for the Home Assistant phone app, where the "open in the Steam app"
+  link may not reach the Steam app.
+- **Beginner guide.** Installation guide Step 7 (link your Rust+ account) and Step 8 (pair and connect)
+  are rewritten step by step; the nonexistent `/pair` command is gone from the docs.
+
+### Fixed
+
+- **Empty Rust+ relay token panel.** A server with no accounts yet showed "No credentials are registered
+  yet" and nothing to do; it now shows the add-account form. The Facepunch login link, which does nothing
+  in a normal browser, moved into the automatic-saving details.
+- **Stale WebUI after an update.** The WebUI's HTML, JavaScript and CSS are now served with
+  `Cache-Control: no-cache`, so the browser picks up new panels after an add-on update instead of running
+  the cached old scripts.
+
 ## v3.5.0 (2026-12-06)
 
 ### Added
