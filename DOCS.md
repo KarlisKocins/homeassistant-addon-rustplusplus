@@ -63,29 +63,30 @@ connects through the Facepunch Rust+ relay instead, which needs two things:
   Rust+ companion login. It is **not** the same thing as the FCM credentials, and it is valid for about
   **14 days**.
 
-**Getting a token with the Steam app (easiest)**
+**Getting a token (easiest)**
 
-Opening the Facepunch login in a normal browser does not give you a token: after the Steam login the
-page only hands the token to the Rust+ phone app, so it looks like nothing happens. The add-on can do
-the whole login itself instead:
+Do **not** open `companion-rust.facepunch.com/login` in your browser for this: that page only hands the
+token to the Rust+ phone app. In a normal browser it gives you nothing and moves on to
+`rust.facepunch.com/companion`. The add-on does the login itself instead:
 
-1. In the WebUI, open **Settings** and find the **Rust+ relay token** panel.
-2. Click **Get token with the Steam app** next to the account. A QR code appears.
-3. Open the **Steam mobile app**, go to **Steam Guard**, tap the QR icon, scan the code and approve
-   the login. On the phone itself, tap the link under the QR code instead.
-4. A few seconds later the panel shows **Token saved**, and any server waiting for a token reconnects.
+- **Discord:** type `/credentials login` and approve the login in the Steam mobile app (on the phone,
+  tap **Open in the Steam app**; on a PC, scan the QR code in the Steam app under Steam Guard).
+- **WebUI:** **Settings**, **Rust+ relay token**, **Get token with the Steam app** next to the account,
+  then scan and approve. Or use **No QR code? Log in with Steam name and password** and confirm with
+  Steam Guard.
 
-How it works: the add-on starts the Facepunch login, logs in to Steam with the QR code you approved
-(your password never reaches the add-on), signs in to Facepunch with that Steam session and reads the
-token from Facepunch's answer. The Steam session is kept only in memory for that one login and then
-dropped. You must log in with the same Steam account the token is for; another account is refused.
-Repeat this when the token expires (about every 14 days).
+A few seconds later the token is saved and any server waiting for it reconnects.
 
-**Other ways**
+How it works: the add-on starts the Facepunch login, logs in to Steam with the login you approved,
+signs in to Facepunch with that Steam session and reads the token from Facepunch's answer before the
+page redirects. The Steam session is kept only in memory for that one login and then dropped. You must
+log in with the same Steam account the token is for; another account is refused. Repeat this when the
+token expires (about every 14 days).
 
-1. Get a Rust+ auth token for your Steam account by logging in with Steam at
-   <https://companion-rust.facepunch.com/login>. The link is also in the WebUI panel and in
-   `/credentials get_token`, and the bot includes it in its expiry messages.
+**Other ways (advanced)**
+
+1. Get a Rust+ auth token some other way, for example from the vendored `rustplus.js` CLI
+   (`fcm-register`), which logs in through a special Chrome window.
 2. Give the token to the bot in one of three ways:
    - **Automatically (recommended after the first time):** see "Automatic saving" below.
    - **WebUI:** open **Settings** in the sidebar and use the **Rust+ relay token** panel. This also
@@ -98,9 +99,10 @@ Repeat this when the token expires (about every 14 days).
    have a relay server id yet. Pairing adds it to the existing server entry, so your Smart Devices and
    their Home Assistant entities stay as they are.
 
-**Automatic saving**
+**Automatic saving (advanced)**
 
-The login page only hands the token to the Rust+ phone app, so a browser cannot read it on its own.
+This only works if Facepunch's page still calls the Rust+ app hook in your browser; if the page just
+redirects you to `rust.facepunch.com/companion`, use the login above instead. The login page only hands the token to the Rust+ phone app, so a browser cannot read it on its own.
 A small userscript closes that gap:
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/)
