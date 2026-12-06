@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.5.0 (2026-12-06)
+
+### Added
+
+- **Get the Rust+ token with the Steam app.** The Facepunch login page does nothing useful in a normal
+  browser: after the Steam login it only hands the token to the Rust+ phone app. The WebUI's Rust+ relay
+  token panel now has a **Get token with the Steam app** button. It shows a Steam QR code. You scan and
+  approve it in the Steam mobile app, and the add-on does the rest itself: it starts the Facepunch login,
+  logs in to Steam with the approved QR session (no password), submits Steam's sign-in form, finishes the
+  Facepunch sign-in and saves the token. The Steam session lives only in memory for that one login. Only
+  `steamcommunity.com` and `companion-rust.facepunch.com` are contacted, and the token is never returned to
+  the browser or logged. New dependencies: `steam-session` and `qrcode`.
+
 ## v3.4.0 (2026-12-06)
 
 ### Changed

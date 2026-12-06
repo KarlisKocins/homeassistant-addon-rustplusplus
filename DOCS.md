@@ -36,7 +36,25 @@ connects through the Facepunch Rust+ relay instead, which needs two things:
   Rust+ companion login. It is **not** the same thing as the FCM credentials, and it is valid for about
   **14 days**.
 
-**Setting it up**
+**Getting a token with the Steam app (easiest)**
+
+Opening the Facepunch login in a normal browser does not give you a token: after the Steam login the
+page only hands the token to the Rust+ phone app, so it looks like nothing happens. The add-on can do
+the whole login itself instead:
+
+1. In the WebUI, open **Settings** and find the **Rust+ relay token** panel.
+2. Click **Get token with the Steam app** next to the account. A QR code appears.
+3. Open the **Steam mobile app**, go to **Steam Guard**, tap the QR icon, scan the code and approve
+   the login. On the phone itself, tap the link under the QR code instead.
+4. A few seconds later the panel shows **Token saved**, and any server waiting for a token reconnects.
+
+How it works: the add-on starts the Facepunch login, logs in to Steam with the QR code you approved
+(your password never reaches the add-on), signs in to Facepunch with that Steam session and reads the
+token from Facepunch's answer. The Steam session is kept only in memory for that one login and then
+dropped. You must log in with the same Steam account the token is for; another account is refused.
+Repeat this when the token expires (about every 14 days).
+
+**Other ways**
 
 1. Get a Rust+ auth token for your Steam account by logging in with Steam at
    <https://companion-rust.facepunch.com/login>. The link is also in the WebUI panel and in

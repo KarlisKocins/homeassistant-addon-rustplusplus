@@ -28,6 +28,7 @@ const setupStatisticsRoutes = require('./StatisticsRoutes');
 const Auth = require('./Auth');
 const AuthTokens = require('../util/authTokens');
 const RustRelay = require('../util/rustRelay');
+const RustLogin = require('../util/rustLogin');
 const Userscript = require('./userscript');
 const { createRateLimitMiddleware } = require('./rateLimit');
 
@@ -191,6 +192,51 @@ class WebServer {
             if (!result.ok) return res.status(result.status).json({ error: result.error });
 
             res.json({ success: true, expiresAt: result.expiresAt });
+        });
+
+        /* Get a token through the add-on: Steam QR login (approved in the Steam mobile app), then
+           the Facepunch sign-in, all server-side. The token is saved directly and never returned. */
+        const loginPollRateLimit = createRateLimitMiddleware(
+            400, 5 * 60 * 1000, 'Too many requests. Please try again later.');
+        const loginAccount = (req, res) => {
+            const { guildId, steamId } = req.params;
+            if (!/^\d{1,32}$/.test(guildId) || !hasOwn(this.client.instances, guildId)) {
+                res.status(404).json({ error: 'Guild instance not found' });
+                return null;
+            }
+            if (!/^\d{17}$/.test(steamId) || !AuthTokens.listAccounts(guildId).some(a => a.steamId === steamId)) {
+                res.status(404).json({ error: 'No credentials registered for that account' });
+                return null;
+            }
+            return { guildId, steamId, owner: `${guildId}:${steamId}` };
+        };
+
+        this.app.post('/api/credentials/:guildId/:steamId/steam-login', tokenRateLimit, async (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+
+            const result = await RustLogin.startLogin(account.owner, (found) =>
+                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token));
+            if (!result.ok) return res.status(502).json({ error: result.error });
+
+            res.json({
+                loginId: result.loginId,
+                qrImage: result.qrImage,
+                qrUrl: result.qrUrl,
+                expiresInSeconds: result.expiresInSeconds
+            });
+        });
+
+        this.app.get('/api/credentials/:guildId/:steamId/steam-login/:loginId', loginPollRateLimit, (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+            res.json(RustLogin.getLoginStatus(req.params.loginId, account.owner));
+        });
+
+        this.app.delete('/api/credentials/:guildId/:steamId/steam-login/:loginId', loginPollRateLimit, (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+            res.json({ cancelled: RustLogin.cancelLogin(req.params.loginId, account.owner) });
         });
 
         this.app.post('/api/credentials/:guildId/:steamId/token', tokenRateLimit, (req, res) => {

@@ -1,0 +1,389 @@
+/*
+    Get a Rust+ auth token without the phone app or a browser extension.
+
+    The Facepunch login (https://companion-rust.facepunch.com/login) sends the browser to Steam's
+    OpenID page, Steam sends it back to /signin-steam, and Facepunch then hands the token to the
+    Rust+ app through window.ReactNativeWebView.postMessage. A normal browser has no such hook, so
+    in a browser the login looks like it does nothing.
+
+    Here the add-on runs that whole login itself:
+      1. It opens the Facepunch login and keeps the correlation cookie that ties the sign-in to it.
+      2. It starts a Steam QR login (steam-session). The user scans the QR code with the Steam
+         mobile app and approves it, so no password ever reaches the add-on.
+      3. With the resulting Steam web cookies it opens Steam's OpenID page and submits its
+         "Sign in" form, which sends it back to Facepunch's /signin-steam.
+      4. It follows that with its Facepunch cookies and reads the token from the answer.
+
+    The Steam session is only kept in memory for the length of one login and is then dropped. Only
+    steamcommunity.com and companion-rust.facepunch.com are requested. Tokens are never logged.
+*/
+
+const Axios = require('axios');
+const Crypto = require('node:crypto');
+
+const RustRelay = require('./rustRelay.js');
+
+const ORIGIN = 'https://companion-rust.facepunch.com';
+const STEAM_ORIGIN = 'https://steamcommunity.com';
+const LOGIN_PATH = '/login';
+const CALLBACK_PATH = '/signin-steam';
+const QR_TIMEOUT_MS = 5 * 60 * 1000;
+const SESSION_TTL_MS = 14 * 60 * 1000; /* Facepunch's correlation cookie lasts 15 minutes. */
+const MAX_SESSIONS = 20;
+const MAX_HOPS = 6;
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    'Chrome/131.0 Safari/537.36';
+
+const sessions = new Map();
+
+/* ---------- cookie jar ---------- */
+
+function storeCookies(jar, setCookieHeaders) {
+    for (const header of [].concat(setCookieHeaders || [])) {
+        const pair = `${header}`.split(';')[0];
+        const index = pair.indexOf('=');
+        if (index <= 0) continue;
+        const name = pair.slice(0, index).trim();
+        const value = pair.slice(index + 1).trim();
+        if (value === '' || /expires=Thu, 01 Jan 1970/i.test(header)) jar.delete(name);
+        else jar.set(name, value);
+    }
+}
+
+function cookieHeader(jar) {
+    return [...jar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
+}
+
+/* Steam cookies from steam-session that apply to steamcommunity.com. */
+function steamCommunityJar(cookieStrings) {
+    const jar = new Map();
+    for (const cookie of cookieStrings || []) {
+        const domain = `${cookie}`.match(/;\s*Domain=([^;]+)/i);
+        if (domain && !/(^|\.)steamcommunity\.com$/i.test(domain[1].trim().replace(/^\./, ''))) continue;
+        storeCookies(jar, [cookie]);
+    }
+    return jar;
+}
+
+/* ---------- parsing ---------- */
+
+function isOnHost(value, origin) {
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.host === new URL(origin).host;
+    }
+    catch (e) {
+        return false;
+    }
+}
+
+function decodeEntities(text) {
+    return `${text}`.replace(/&quot;/g, '"').replace(/&#x2B;/gi, '+').replace(/&#43;/g, '+')
+        .replace(/&#x2F;/gi, '/').replace(/&#x3D;/gi, '=').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+}
+
+function attribute(tag, name) {
+    const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'));
+    return match ? decodeEntities(match[1] !== undefined ? match[1] : match[2]) : null;
+}
+
+function extractVerificationToken(html) {
+    for (const match of `${html}`.matchAll(/<input\b[^>]*>/gi)) {
+        if (attribute(match[0], 'name') === '__RequestVerificationToken') return attribute(match[0], 'value');
+    }
+    return null;
+}
+
+/*
+    Find Steam's OpenID "Sign in" form: the form posting to /openid/login, with its hidden fields.
+    Returns { action, fields } or null.
+*/
+function extractOpenIdForm(html) {
+    for (const form of `${html}`.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+        const action = attribute(`<form ${form[1]}>`, 'action');
+        if (!action || !/\/openid\/login\b/.test(action)) continue;
+        const absolute = new URL(action, STEAM_ORIGIN).toString();
+        if (!isOnHost(absolute, STEAM_ORIGIN)) continue;
+
+        const fields = new URLSearchParams();
+        for (const input of form[2].matchAll(/<input\b[^>]*>/gi)) {
+            const type = (attribute(input[0], 'type') || '').toLowerCase();
+            const name = attribute(input[0], 'name');
+            if (type === 'hidden' && name) fields.append(name, attribute(input[0], 'value') || '');
+        }
+        if ([...fields.keys()].length > 0) return { action: absolute, fields: fields };
+    }
+    return null;
+}
+
+/*
+    Find a Rust+ auth token in a page or address. Tokens look like <base64 JSON>.<signature> with a
+    steamId in the JSON. Returns { token, steamId } or null.
+*/
+function extractAuthToken(text) {
+    if (typeof text !== 'string' || text.length === 0) return null;
+
+    const candidates = [];
+    const query = text.match(/[?&]token=([^&#"'\s]+)/i);
+    if (query) candidates.push(query[1]);
+    for (const match of text.matchAll(/\\?"(?:Token|token|AuthToken|authToken)\\?"\s*:\s*\\?"([^"\\]+)/g)) {
+        candidates.push(match[1]);
+    }
+    for (const match of text.matchAll(/[A-Za-z0-9+/_-]{20,}={0,2}\.[A-Za-z0-9+/_=-]{10,}/g)) {
+        candidates.push(match[0]);
+    }
+
+    for (const candidate of candidates) {
+        const value = RustRelay.normaliseAuthToken(decodeEntities(candidate.replace(/\\\//g, '/')));
+        const parsed = value ? RustRelay.parseAuthToken(value) : null;
+        if (parsed && parsed.steamId && /^\d{17}$/.test(parsed.steamId)) {
+            return { token: value, steamId: parsed.steamId };
+        }
+    }
+    return null;
+}
+
+/* ---------- http ---------- */
+
+async function request(http, jar, method, url, form, referer) {
+    const response = await http.request({
+        method: method,
+        url: url,
+        data: form ? form.toString() : undefined,
+        maxRedirects: 0,
+        validateStatus: () => true,
+        responseType: 'text',
+        transformResponse: [(body) => body],
+        timeout: 20000,
+        headers: {
+            'User-Agent': USER_AGENT,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            ...(jar.size > 0 ? { 'Cookie': cookieHeader(jar) } : {}),
+            ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Origin': new URL(url).origin } : {}),
+            ...(referer ? { 'Referer': referer } : {})
+        }
+    });
+    storeCookies(jar, response.headers['set-cookie']);
+    return response;
+}
+
+class LoginError extends Error { }
+
+/* Facepunch: open the login form and submit it. Returns the Steam OpenID address to continue at. */
+async function beginFacepunchLogin(http, jar) {
+    const page = await request(http, jar, 'GET', `${ORIGIN}${LOGIN_PATH}`);
+    if (page.status !== 200) throw new LoginError(`The Facepunch login page answered ${page.status}.`);
+
+    const verification = extractVerificationToken(page.data);
+    if (!verification) throw new LoginError('The Facepunch login page has changed: no login form found.');
+
+    const form = new URLSearchParams({ returnUrl: '', __RequestVerificationToken: verification });
+    const post = await request(http, jar, 'POST', `${ORIGIN}${LOGIN_PATH}`, form, `${ORIGIN}${LOGIN_PATH}`);
+    const location = post.headers.location;
+    if (post.status < 300 || post.status >= 400 || !location || !isOnHost(location, STEAM_ORIGIN)) {
+        throw new LoginError(`Facepunch did not send the login on to Steam (answered ${post.status}).`);
+    }
+    return location;
+}
+
+/* Steam: with a logged-in jar, sign in to Facepunch. Returns the Facepunch /signin-steam address. */
+async function approveOnSteam(http, steamJar, openIdUrl) {
+    let url = openIdUrl;
+    let page = null;
+    for (let hop = 0; hop < MAX_HOPS; hop++) {
+        page = await request(http, steamJar, 'GET', url);
+        const location = page.headers.location;
+        if (page.status >= 300 && page.status < 400 && location) {
+            const next = new URL(location, url).toString();
+            if (isOnHost(next, ORIGIN)) return next; /* Already approved before: straight back. */
+            if (!isOnHost(next, STEAM_ORIGIN)) throw new LoginError('Steam redirected somewhere unexpected.');
+            if (/\/openid\/loginform\b|\/login\/home\b/.test(new URL(next).pathname)) {
+                throw new LoginError('Steam did not accept the login session. Try again.');
+            }
+            url = next;
+            continue;
+        }
+        break;
+    }
+
+    const form = page && page.status === 200 ? extractOpenIdForm(page.data) : null;
+    if (!form) throw new LoginError(`Steam's sign-in page has changed or did not load (answered ${page ? page.status : '-'}).`);
+
+    const post = await request(http, steamJar, 'POST', form.action, form.fields, url);
+    const location = post.headers.location;
+    if (!location || !isOnHost(new URL(location, form.action).toString(), ORIGIN)) {
+        throw new LoginError(`Steam did not send the sign-in back to Facepunch (answered ${post.status}).`);
+    }
+    return new URL(location, form.action).toString();
+}
+
+/* Facepunch: finish the sign-in with the correlation cookie and read the token. */
+async function collectToken(http, jar, callbackUrl) {
+    const seen = [];
+    let url = callbackUrl;
+    for (let hop = 0; hop < MAX_HOPS; hop++) {
+        const response = await request(http, jar, 'GET', url);
+        const location = response.headers.location;
+
+        const found = extractAuthToken(location || '') || extractAuthToken(response.data || '');
+        if (found) return found;
+
+        seen.push(response.status);
+        if (response.status >= 300 && response.status < 400 && location) {
+            const next = new URL(location, url).toString();
+            if (/\/login-failed\b/.test(next)) {
+                const reason = new URL(next).searchParams.get('reason');
+                throw new LoginError(`Facepunch rejected the sign-in${reason ? ` (${reason})` : ''}. Try again.`);
+            }
+            if (!isOnHost(next, ORIGIN)) break;
+            url = next;
+            continue;
+        }
+        break;
+    }
+    throw new LoginError(`Facepunch did not return a token (answers: ${seen.join(', ') || 'none'}).`);
+}
+
+/* ---------- sessions ---------- */
+
+function pruneSessions(now = Date.now()) {
+    for (const [id, session] of sessions) {
+        if (session.expiresAt <= now) {
+            cancelSteam(session);
+            sessions.delete(id);
+        }
+    }
+    while (sessions.size >= MAX_SESSIONS) {
+        const [id, session] = sessions.entries().next().value;
+        cancelSteam(session);
+        sessions.delete(id);
+    }
+}
+
+function cancelSteam(session) {
+    if (session.steam) {
+        try { session.steam.cancelLoginAttempt(); } catch (e) { /* already finished */ }
+        session.steam.removeAllListeners();
+        session.steam = null;
+    }
+}
+
+function fail(session, error) {
+    session.state = 'error';
+    session.error = error instanceof LoginError ? error.message : `Login failed: ${error && error.message ? error.message : error}`;
+    cancelSteam(session);
+}
+
+function defaultSteamSession() {
+    const { LoginSession, EAuthTokenPlatformType } = require('steam-session');
+    return new LoginSession(EAuthTokenPlatformType.WebBrowser);
+}
+
+function defaultQr(text) {
+    return require('qrcode').toDataURL(text, { margin: 2, width: 280 });
+}
+
+/*
+    Start a login. owner ties it to the account it was started for (e.g. "<guildId>:<steamId>").
+    onToken({ token, steamId }) is called once with the token and returns { ok, error?, expiresAt? }:
+    it decides whether the token is accepted (e.g. belongs to the right account) and stores it.
+    Returns { ok: true, loginId, qrImage, qrUrl } or { ok: false, error }.
+*/
+async function startLogin(owner, onToken, deps = {}) {
+    const http = deps.http || Axios;
+    const createSteamSession = deps.createSteamSession || defaultSteamSession;
+    const toQr = deps.toQr || defaultQr;
+
+    pruneSessions();
+    const jar = new Map();
+    let openIdUrl;
+    try {
+        openIdUrl = await beginFacepunchLogin(http, jar);
+    }
+    catch (e) {
+        return { ok: false, error: e instanceof LoginError ? e.message : `Could not reach Facepunch: ${e.message}` };
+    }
+
+    const steam = createSteamSession();
+    steam.loginTimeout = QR_TIMEOUT_MS;
+    let qrUrl;
+    try {
+        qrUrl = (await steam.startWithQR()).qrChallengeUrl;
+    }
+    catch (e) {
+        return { ok: false, error: `Could not start the Steam QR login: ${e.message}` };
+    }
+
+    const loginId = Crypto.randomBytes(16).toString('hex');
+    const session = {
+        owner: owner, state: 'waiting', error: null, steamId: null, expiresAt: Date.now() + SESSION_TTL_MS,
+        tokenExpiresAt: null, steam: steam
+    };
+    sessions.set(loginId, session);
+
+    steam.on('remoteInteraction', () => { if (session.state === 'waiting') session.state = 'scanned'; });
+    steam.on('timeout', () => fail(session, new LoginError('The QR code was not approved in time. Start again.')));
+    steam.on('error', (error) => fail(session, new LoginError(`Steam login failed: ${error.message}`)));
+    steam.on('authenticated', async () => {
+        session.state = 'signing-in';
+        try {
+            const cookies = await steam.getWebCookies();
+            cancelSteam(session);
+            const callbackUrl = await approveOnSteam(http, steamCommunityJar(cookies), openIdUrl);
+            const found = await collectToken(http, jar, callbackUrl);
+            session.steamId = found.steamId;
+
+            const saved = await onToken(found);
+            if (!saved || !saved.ok) throw new LoginError((saved && saved.error) || 'The token was not accepted.');
+            session.tokenExpiresAt = saved.expiresAt || null;
+            session.state = 'done';
+        }
+        catch (e) {
+            fail(session, e);
+        }
+    });
+
+    let qrImage = null;
+    try {
+        qrImage = await toQr(qrUrl);
+    }
+    catch (e) {
+        /* The page can still show the link. */
+    }
+    return { ok: true, loginId: loginId, qrImage: qrImage, qrUrl: qrUrl, expiresInSeconds: QR_TIMEOUT_MS / 1000 };
+}
+
+/* State of a login: waiting | scanned | signing-in | done | error. Never includes the token. */
+function getLoginStatus(loginId, owner) {
+    const session = typeof loginId === 'string' ? sessions.get(loginId) : undefined;
+    if (!session || session.owner !== owner) return { state: 'error', error: 'This login has expired. Start again.' };
+    return {
+        state: session.state,
+        error: session.error,
+        steamId: session.steamId,
+        expiresAt: session.tokenExpiresAt
+    };
+}
+
+function cancelLogin(loginId, owner) {
+    const session = typeof loginId === 'string' ? sessions.get(loginId) : undefined;
+    if (!session || session.owner !== owner) return false;
+    cancelSteam(session);
+    sessions.delete(loginId);
+    return true;
+}
+
+module.exports = {
+    ORIGIN,
+    startLogin,
+    getLoginStatus,
+    cancelLogin,
+    extractAuthToken,
+    extractOpenIdForm,
+    extractVerificationToken,
+    steamCommunityJar,
+    storeCookies,
+    cookieHeader,
+    _sessions: sessions
+};
