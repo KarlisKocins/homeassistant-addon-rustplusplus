@@ -1,0 +1,206 @@
+/*
+    Unit tests for the add-on's own Rust+ token login (node --test). Facepunch, Steam and the
+    Steam mobile app are replaced by stand-ins that follow the real redirects and cookies.
+*/
+
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const { EventEmitter } = require('node:events');
+const RustLogin = require('../src/util/rustLogin.js');
+
+const STEAM_ID = '76561198000000001';
+const FP = 'https://companion-rust.facepunch.com';
+const OPENID = 'https://steamcommunity.com/openid/login?openid.mode=checkid_setup&openid.return_to=x';
+const CALLBACK = `${FP}/signin-steam?state=abc&openid.mode=id_res&openid.sig=s`;
+
+function makeToken(steamId, expSeconds = Math.floor(Date.now() / 1000) + 14 * 86400) {
+    const payload = Buffer.from(JSON.stringify({ steamId, iss: 1, exp: expSeconds })).toString('base64');
+    return `${payload}.c2lnbmF0dXJlc2lnbmF0dXJl`;
+}
+
+function reply(status, data = '', headers = {}) {
+    return { status, data, headers };
+}
+
+/* Fake Facepunch + Steam. Checks the cookies each step needs, like the real services. */
+function fakeHttp({ tokenPage, steamForm = true } = {}) {
+    const calls = [];
+    return {
+        calls,
+        request: async (config) => {
+            const cookie = config.headers.Cookie || '';
+            calls.push({ method: config.method, url: config.url, cookie, data: config.data });
+            const url = config.url;
+
+            if (config.method === 'GET' && url === `${FP}/login`) {
+                return reply(200, '<form method="post"><input type="hidden" name="returnUrl" />' +
+                    '<input name="__RequestVerificationToken" type="hidden" value="VT" /></form>',
+                { 'set-cookie': ['.AspNetCore.Antiforgery.x=AF; path=/'] });
+            }
+            if (config.method === 'POST' && url === `${FP}/login`) {
+                assert.match(config.data, /__RequestVerificationToken=VT/);
+                assert.match(cookie, /Antiforgery/);
+                return reply(302, '', { location: OPENID, 'set-cookie': ['.AspNetCore.Correlation.y=N; path=/signin-steam'] });
+            }
+            if (config.method === 'GET' && url === OPENID) {
+                if (!/steamLoginSecure=SLS/.test(cookie)) {
+                    return reply(302, '', { location: 'https://steamcommunity.com/openid/loginform/?goto=x' });
+                }
+                if (!steamForm) return reply(200, '<html>changed</html>');
+                return reply(200, '<form id="openidForm" action="https://steamcommunity.com/openid/login" method="post">' +
+                    '<input type="hidden" name="action" value="steam_openid_login">' +
+                    '<input type="hidden" name="openid.mode" value="checkid_setup">' +
+                    '<input type="hidden" name="openidparams" value="P&amp;Q">' +
+                    '<input type="hidden" name="nonce" value="N1">' +
+                    '<input type="submit" value="Sign In"></form>');
+            }
+            if (config.method === 'POST' && url === 'https://steamcommunity.com/openid/login') {
+                assert.match(cookie, /steamLoginSecure=SLS/);
+                assert.match(config.data, /openidparams=P%26Q/);
+                assert.match(config.data, /nonce=N1/);
+                return reply(302, '', { location: CALLBACK });
+            }
+            if (config.method === 'GET' && url === CALLBACK) {
+                if (!/Correlation/.test(cookie)) {
+                    return reply(302, '', { location: '/login-failed?returnUrl=&reason=correlation' });
+                }
+                return reply(302, '', { location: '/login-complete' });
+            }
+            if (config.method === 'GET' && url === `${FP}/login-complete`) {
+                return reply(200, tokenPage);
+            }
+            throw new Error(`unexpected request ${config.method} ${url}`);
+        }
+    };
+}
+
+/* Fake steam-session LoginSession: the test approves it like the Steam app would. */
+function fakeSteam() {
+    const steam = new EventEmitter();
+    steam.cancelled = false;
+    steam.startWithQR = async () => ({ qrChallengeUrl: 'https://s.team/q/1/123' });
+    steam.getWebCookies = async () => [
+        'steamLoginSecure=SLS; Path=/; Secure; HttpOnly; Domain=steamcommunity.com',
+        'steamLoginSecure=OTHER; Path=/; Domain=store.steampowered.com',
+        'sessionid=SID'
+    ];
+    steam.cancelLoginAttempt = () => { steam.cancelled = true; };
+    return steam;
+}
+
+async function waitFor(loginId, owner, states = ['done', 'error']) {
+    for (let i = 0; i < 100; i++) {
+        const status = RustLogin.getLoginStatus(loginId, owner);
+        if (states.includes(status.state)) return status;
+        await new Promise((resolve) => setImmediate(resolve));
+    }
+    throw new Error('login did not finish');
+}
+
+beforeEach(() => RustLogin._sessions.clear());
+
+test('full QR login: token read from the postMessage page and handed to onToken', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    const saved = [];
+
+    const start = await RustLogin.startLogin('g:s', async (found) => { saved.push(found); return { ok: true, expiresAt: 42 }; },
+        { http, createSteamSession: () => steam, toQr: async (text) => `data:${text}` });
+    assert.strictEqual(start.ok, true);
+    assert.strictEqual(start.qrUrl, 'https://s.team/q/1/123');
+    assert.strictEqual(start.qrImage, 'data:https://s.team/q/1/123');
+    assert.strictEqual(RustLogin.getLoginStatus(start.loginId, 'g:s').state, 'waiting');
+
+    steam.emit('remoteInteraction');
+    assert.strictEqual(RustLogin.getLoginStatus(start.loginId, 'g:s').state, 'scanned');
+    steam.emit('authenticated');
+
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42 });
+    assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
+    assert.ok(!JSON.stringify(status).includes(token), 'status never carries the token');
+
+    /* Only Steam's community cookie went to steamcommunity.com, never the store one. */
+    const steamPost = http.calls.find(c => c.method === 'POST' && c.url.startsWith('https://steamcommunity.com'));
+    assert.ok(!steamPost.cookie.includes('OTHER'));
+    /* Facepunch cookies never went to Steam. */
+    assert.ok(http.calls.filter(c => c.url.startsWith('https://steamcommunity.com')).every(c => !/AspNetCore/.test(c.cookie)));
+});
+
+test('token in a redirect address is found too', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp();
+    const base = http.request;
+    http.request = async (config) => (config.url === `${FP}/login-complete`
+        ? reply(302, '', { location: `rustplus://auth?token=${encodeURIComponent(token)}` }) : base(config));
+    const steam = fakeSteam();
+    let got = null;
+    const start = await RustLogin.startLogin('g:s', async (found) => { got = found; return { ok: true }; },
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    assert.strictEqual((await waitFor(start.loginId, 'g:s')).state, 'done');
+    assert.strictEqual(got.token, token);
+});
+
+test('onToken refusing the token (wrong Steam account) ends in an error', async () => {
+    const token = makeToken('76561198000000002');
+    const http = fakeHttp({ tokenPage: `{"Token":"${token}"}` });
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s',
+        async () => ({ ok: false, error: 'Rust+ auth token belongs to 76561198000000002, not 1.' }),
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'error');
+    assert.match(status.error, /belongs to 76561198000000002/);
+});
+
+test('a changed Steam sign-in page gives a clear error', async () => {
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http: fakeHttp({ steamForm: false }), createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'error');
+    assert.match(status.error, /sign-in page has changed/);
+});
+
+test('QR timeout and Steam errors end the login', async () => {
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http: fakeHttp(), createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('timeout');
+    const status = RustLogin.getLoginStatus(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'error');
+    assert.match(status.error, /not approved in time/);
+    assert.strictEqual(steam.cancelled, true);
+});
+
+test('a login belongs to the account it was started for, and can be cancelled', async () => {
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http: fakeHttp(), createSteamSession: () => steam, toQr: async () => null });
+    assert.strictEqual(RustLogin.getLoginStatus(start.loginId, 'g:other').state, 'error');
+    assert.strictEqual(RustLogin.cancelLogin(start.loginId, 'g:other'), false);
+    assert.strictEqual(RustLogin.cancelLogin(start.loginId, 'g:s'), true);
+    assert.strictEqual(steam.cancelled, true);
+    assert.strictEqual(RustLogin.getLoginStatus(start.loginId, 'g:s').state, 'error');
+});
+
+test('Facepunch being unreachable is reported without starting Steam', async () => {
+    let created = false;
+    const result = await RustLogin.startLogin('g:s', async () => ({ ok: true }), {
+        http: { request: async () => { throw new Error('ECONNRESET'); } },
+        createSteamSession: () => { created = true; return fakeSteam(); }
+    });
+    assert.strictEqual(result.ok, false);
+    assert.match(result.error, /Could not reach Facepunch/);
+    assert.strictEqual(created, false);
+});
+
+test('extractAuthToken ignores look-alikes without a steamId', () => {
+    assert.strictEqual(RustLogin.extractAuthToken('abcdefghijklmnopqrstuvwxyz.abcdefghijkl'), null);
+    const token = makeToken(STEAM_ID);
+    assert.deepStrictEqual(RustLogin.extractAuthToken(`x \\"Token\\":\\"${token}\\" y`), { token, steamId: STEAM_ID });
+});

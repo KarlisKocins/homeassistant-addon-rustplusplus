@@ -1,8 +1,9 @@
 /*
     Rust+ relay token panel (Settings view).
 
-    Lists the registered Steam accounts with the state of their Rust+ auth token, links to the
-    Facepunch login where a token comes from, lets the user paste one, and offers a per-account
+    Lists the registered Steam accounts with the state of their Rust+ auth token, gets a new token
+    through a Steam QR login run by the add-on, links to the Facepunch login where a token comes
+    from, lets the user paste one, and offers a per-account
     userscript that saves the token automatically after every login. The token is write-only: the server never sends it back. The page is
     built with textContent only, never innerHTML, since guild names come from Discord.
 */
@@ -38,6 +39,117 @@ function describe(account) {
         text += key === 'expired' ? ` on ${date.toLocaleString()}` : ` until ${date.toLocaleString()}`;
     }
     return { text, problem: account.rejected || ['expired', 'missing', 'invalid'].includes(account.status) };
+}
+
+const LOGIN_POLL_MS = 2000;
+const LOGIN_STATES = {
+    waiting: 'Scan the QR code with the Steam mobile app (Steam Guard tab, QR icon) and approve the login.',
+    scanned: 'Scanned. Approve the login in the Steam app.',
+    'signing-in': 'Approved. Getting the Rust+ token from Facepunch...'
+};
+
+async function api(method, path, body) {
+    const response = await fetch(url(path), {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+    });
+    if (response.status === 401) {
+        window.location.href = 'login.html';
+        throw new Error('Authentication required');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    return data;
+}
+
+/* "Get token with the Steam app": the add-on shows a Steam QR code and does the rest itself. */
+function buildSteamLogin(guildId, account, refresh) {
+    const base = `/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(account.steamId)}/steam-login`;
+    const box = element('div', 'relay-token-steamlogin');
+    const start = element('button', 'relay-token-save', 'Get token with the Steam app');
+    start.type = 'button';
+    const qr = element('div', 'relay-token-qr');
+    qr.hidden = true;
+    const image = element('img');
+    image.alt = 'Steam login QR code';
+    image.width = 220;
+    image.height = 220;
+    const link = element('a', null, 'On your phone? Tap here to open it in the Steam app');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const cancel = element('button', 'relay-token-cancel', 'Cancel');
+    cancel.type = 'button';
+    qr.append(image, link, cancel);
+    const message = element('div', 'relay-token-message');
+    message.setAttribute('role', 'status');
+
+    let loginId = null;
+    let timer = null;
+    const stop = () => {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        loginId = null;
+        qr.hidden = true;
+        start.disabled = false;
+    };
+    const show = (text, problem) => {
+        message.className = problem ? 'relay-token-message relay-token-problem' : 'relay-token-message';
+        message.textContent = text;
+    };
+
+    const poll = async () => {
+        if (!loginId) return;
+        try {
+            const status = await api('GET', `${base}/${encodeURIComponent(loginId)}`);
+            if (status.state === 'done') {
+                stop();
+                const until = status.expiresAt ? ` It is valid until ${new Date(status.expiresAt * 1000).toLocaleString()}.` : '';
+                show(`Token saved.${until}`, false);
+                await refresh();
+                return;
+            }
+            if (status.state === 'error') {
+                stop();
+                show(status.error || 'Login failed.', true);
+                return;
+            }
+            show(LOGIN_STATES[status.state] || status.state, false);
+            if (status.state !== 'waiting') qr.hidden = true;
+        }
+        catch (error) {
+            show(error.message, true);
+        }
+        timer = setTimeout(poll, LOGIN_POLL_MS);
+    };
+
+    start.addEventListener('click', async () => {
+        start.disabled = true;
+        show('Starting the login...', false);
+        try {
+            const login = await api('POST', base);
+            loginId = login.loginId;
+            if (login.qrImage) image.src = login.qrImage;
+            image.hidden = !login.qrImage;
+            link.href = login.qrUrl;
+            qr.hidden = false;
+            show(LOGIN_STATES.waiting, false);
+            timer = setTimeout(poll, LOGIN_POLL_MS);
+        }
+        catch (error) {
+            start.disabled = false;
+            show(error.message, true);
+        }
+    });
+    cancel.addEventListener('click', async () => {
+        const id = loginId;
+        stop();
+        show('', false);
+        if (id) await api('DELETE', `${base}/${encodeURIComponent(id)}`).catch(() => { /* gone anyway */ });
+    });
+
+    box.append(start, qr, message);
+    return box;
 }
 
 async function saveToken(guildId, steamId, token) {
@@ -153,7 +265,7 @@ function buildAccount(guildId, account, refresh, webuiPort) {
     });
     auto.append(address, download, autoMessage);
 
-    row.append(head, input, button, message, auto);
+    row.append(head, buildSteamLogin(guildId, account, refresh), input, button, message, auto);
     return row;
 }
 
@@ -167,6 +279,7 @@ async function render(panel) {
     /* Do not redraw while the user is typing a token. */
     if (panel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     if (panel.querySelector('details[open]')) return;
+    if (panel.querySelector('.relay-token-qr:not([hidden])') || panel.querySelector('.relay-token-steamlogin button:disabled')) return;
 
     const login = panel.querySelector('.relay-token-login');
     login.href = data.loginUrl;

@@ -5784,3 +5784,10 @@ footer {
 .relay-token-auto { font-size: 12px; }
 .relay-token-auto summary { cursor: pointer; color: var(--text-secondary); }
 .relay-token-auto .relay-token-input, .relay-token-auto .relay-token-save { margin-top: 6px; }
+.relay-token-steamlogin { display: grid; gap: 6px; }
+.relay-token-qr { display: grid; gap: 6px; justify-items: center; font-size: 12px; }
+.relay-token-qr[hidden] { display: none; }
+.relay-token-qr img { background: #fff; border-radius: 4px; }
+.relay-token-qr a { color: var(--accent); text-align: center; }
+.relay-token-cancel { padding: 4px 10px; background: transparent; color: var(--text-secondary);
+    border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
