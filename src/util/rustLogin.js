@@ -337,6 +337,7 @@ async function startLogin(owner, onToken, deps = {}) {
             const saved = await onToken(found);
             if (!saved || !saved.ok) throw new LoginError((saved && saved.error) || 'The token was not accepted.');
             session.tokenExpiresAt = saved.expiresAt || null;
+            session.created = saved.created === true;
             session.state = 'done';
         }
         catch (e) {
@@ -362,7 +363,8 @@ function getLoginStatus(loginId, owner) {
         state: session.state,
         error: session.error,
         steamId: session.steamId,
-        expiresAt: session.tokenExpiresAt
+        expiresAt: session.tokenExpiresAt,
+        created: session.created === true
     };
 }
 

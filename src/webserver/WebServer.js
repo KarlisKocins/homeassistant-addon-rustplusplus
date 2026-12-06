@@ -29,6 +29,7 @@ const Auth = require('./Auth');
 const AuthTokens = require('../util/authTokens');
 const RustRelay = require('../util/rustRelay');
 const RustLogin = require('../util/rustLogin');
+const RustAccount = require('../util/rustAccount');
 const Userscript = require('./userscript');
 const { createRateLimitMiddleware } = require('./rateLimit');
 
@@ -102,7 +103,13 @@ class WebServer {
         /* Authentication in front of every route and all static assets
            (allowlist: login page, stylesheet, auth endpoints, health check) */
         this.app.use(this.auth.requireAuth());
-        this.app.use(Express.static(Path.join(__dirname, '..', '..', 'public')));
+        /* The WebUI is ES modules imported by main.js. Without no-cache a browser keeps running the
+           old modules after an add-on update; no-cache still lets it revalidate with the ETag. */
+        this.app.use(Express.static(Path.join(__dirname, '..', '..', 'public'), {
+            setHeaders: (res, filePath) => {
+                if (/\.(?:html|js|css)$/i.test(filePath)) res.set('Cache-Control', 'no-cache');
+            }
+        }));
         this.app.use('/images', Express.static(Path.join(__dirname, '..', 'resources', 'images')));
     }
 
@@ -151,7 +158,6 @@ class WebServer {
             const guilds = [];
             for (const guildId of Object.keys(this.client.instances || {})) {
                 const accounts = AuthTokens.listAccounts(guildId);
-                if (accounts.length === 0) continue;
 
                 const guild = this.client.guilds.cache.get(guildId);
                 guilds.push({ guildId: guildId, guildName: guild ? guild.name : guildId, accounts: accounts });
@@ -237,6 +243,77 @@ class WebServer {
             const account = loginAccount(req, res);
             if (!account) return;
             res.json({ cancelled: RustLogin.cancelLogin(req.params.loginId, account.owner) });
+        });
+
+        /* Add an account from the WebUI: the same Steam QR login, then the add-on registers the
+           push device the credential application would and stores the credentials. A Steam account
+           that is already registered just gets its new token. */
+        const guildFor = (req, res) => {
+            const { guildId } = req.params;
+            const guild = /^\d{1,32}$/.test(guildId) && hasOwn(this.client.instances, guildId)
+                ? this.client.guilds.cache.get(guildId) : null;
+            if (!guild) {
+                res.status(404).json({ error: 'Guild instance not found' });
+                return null;
+            }
+            return guild;
+        };
+
+        this.app.get('/api/accounts/:guildId/members', listRateLimit, async (req, res) => {
+            const guild = guildFor(req, res);
+            if (!guild) return;
+            try {
+                const members = await guild.members.fetch();
+                const list = [...members.values()]
+                    .filter(m => !m.user.bot)
+                    .map(m => ({ id: m.id, name: m.displayName || m.user.username, owner: m.id === guild.ownerId }))
+                    .sort((a, b) => (b.owner - a.owner) || a.name.localeCompare(b.name));
+                res.json({ members: list });
+            }
+            catch (e) {
+                res.status(502).json({ error: `Could not load Discord members: ${e.message}` });
+            }
+        });
+
+        this.app.post('/api/accounts/:guildId/steam-login', tokenRateLimit, async (req, res) => {
+            const guild = guildFor(req, res);
+            if (!guild) return;
+
+            const discordUserId = req.body ? `${req.body.discordUserId || ''}` : '';
+            if (!/^\d{1,32}$/.test(discordUserId)) {
+                return res.status(400).json({ error: 'Choose the Discord member this Steam account belongs to.' });
+            }
+            let member = null;
+            try {
+                member = await guild.members.fetch(discordUserId);
+            }
+            catch (e) {
+                /* handled below */
+            }
+            if (!member || member.user.bot) return res.status(400).json({ error: 'That Discord member is not in this server.' });
+
+            const result = await RustLogin.startLogin(`${guild.id}:add`, (found) =>
+                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId));
+            if (!result.ok) return res.status(502).json({ error: result.error });
+
+            res.json({
+                loginId: result.loginId,
+                qrImage: result.qrImage,
+                qrUrl: result.qrUrl,
+                expiresInSeconds: result.expiresInSeconds
+            });
+        });
+
+        this.app.get('/api/accounts/:guildId/steam-login/:loginId', loginPollRateLimit, (req, res) => {
+            const guild = guildFor(req, res);
+            if (!guild) return;
+            res.json(RustLogin.getLoginStatus(req.params.loginId, `${guild.id}:add`));
+        });
+
+        this.app.delete('/api/accounts/:guildId/steam-login/:loginId', loginPollRateLimit, (req, res) => {
+            const guild = guildFor(req, res);
+            if (!guild) return;
+            res.json({ cancelled: RustLogin.cancelLogin(req.params.loginId, `${guild.id}:add`) });
         });
 
         this.app.post('/api/credentials/:guildId/:steamId/token', tokenRateLimit, (req, res) => {

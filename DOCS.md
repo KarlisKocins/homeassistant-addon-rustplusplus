@@ -21,7 +21,21 @@ Before using this add-on, you need to create a Discord bot:
 
 ### Rust+ Credentials
 
-You'll need to get your Rust+ credentials using the official credential application:
+**In the WebUI (no credential application needed)**
+
+1. Start the add-on, open the WebUI and go to **Settings**, **Rust+ relay token**.
+2. Under your Discord server, choose the Discord member the Steam account belongs to and click
+   **Add account with the Steam app**. A QR code appears.
+3. In the Steam mobile app, open **Steam Guard**, scan the QR code and approve the login.
+4. The add-on logs in to Rust+ with that approval, registers its own notification device with Google,
+   Expo and Facepunch (what the credential application does on your PC), and stores the account. The
+   first account becomes the hoster.
+5. Pair your server in game (Rust+ menu, pair). The pairing notification now reaches the bot.
+
+Use **Add another Rust+ account** for more accounts. Adding an account that is already registered only
+saves its new token.
+
+**With the credential application (old way)**
 
 1. Download the [RustPlusPlus Credential Application](https://github.com/alexemanuelol/rustplusplus-credential-application/releases/download/v1.4.0/rustplusplus-1.4.0-win-x64.exe)
 2. Run the application and follow the instructions

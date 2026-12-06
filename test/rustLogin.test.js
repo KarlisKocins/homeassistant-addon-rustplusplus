@@ -117,7 +117,7 @@ test('full QR login: token read from the postMessage page and handed to onToken'
     steam.emit('authenticated');
 
     const status = await waitFor(start.loginId, 'g:s');
-    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42 });
+    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42, created: false });
     assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
     assert.ok(!JSON.stringify(status).includes(token), 'status never carries the token');
 

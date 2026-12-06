@@ -63,11 +63,14 @@ async function api(method, path, body) {
     return data;
 }
 
-/* "Get token with the Steam app": the add-on shows a Steam QR code and does the rest itself. */
-function buildSteamLogin(guildId, account, refresh) {
-    const base = `/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(account.steamId)}/steam-login`;
+/*
+    A Steam QR login run by the add-on. base is the steam-login route; getBody() returns the
+    request body for starting it (or throws with a message for the user); done(status) returns the
+    text shown when it succeeds.
+*/
+function buildQrLogin({ base, label, getBody, done, refresh }) {
     const box = element('div', 'relay-token-steamlogin');
-    const start = element('button', 'relay-token-save', 'Get token with the Steam app');
+    const start = element('button', 'relay-token-save', label);
     start.type = 'button';
     const qr = element('div', 'relay-token-qr');
     qr.hidden = true;
@@ -104,8 +107,7 @@ function buildSteamLogin(guildId, account, refresh) {
             const status = await api('GET', `${base}/${encodeURIComponent(loginId)}`);
             if (status.state === 'done') {
                 stop();
-                const until = status.expiresAt ? ` It is valid until ${new Date(status.expiresAt * 1000).toLocaleString()}.` : '';
-                show(`Token saved.${until}`, false);
+                show(done(status), false);
                 await refresh();
                 return;
             }
@@ -127,7 +129,7 @@ function buildSteamLogin(guildId, account, refresh) {
         start.disabled = true;
         show('Starting the login...', false);
         try {
-            const login = await api('POST', base);
+            const login = await api('POST', base, getBody ? getBody() : undefined);
             loginId = login.loginId;
             if (login.qrImage) image.src = login.qrImage;
             image.hidden = !login.qrImage;
@@ -149,6 +151,67 @@ function buildSteamLogin(guildId, account, refresh) {
     });
 
     box.append(start, qr, message);
+    return box;
+}
+
+function validUntil(status) {
+    return status.expiresAt ? ` The token is valid until ${new Date(status.expiresAt * 1000).toLocaleString()}.` : '';
+}
+
+/* "Get token with the Steam app" for an account that is already registered. */
+function buildSteamLogin(guildId, account, refresh) {
+    return buildQrLogin({
+        base: `/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(account.steamId)}/steam-login`,
+        label: 'Get token with the Steam app',
+        done: (status) => `Token saved.${validUntil(status)}`,
+        refresh
+    });
+}
+
+/*
+    "Add account with the Steam app": the add-on logs in with the QR code, registers for Rust+
+    notifications like the credential application does, and stores the account. The Discord member
+    it belongs to gets the expiry messages; the bot drops accounts whose member left the server.
+*/
+function buildAddAccount(guildId, refresh) {
+    const box = element('div', 'relay-token-add');
+    box.append(element('p', 'relay-token-help',
+        'Log in with the Steam account you play Rust on. No credential application is needed.'));
+
+    const label = element('label', 'relay-token-help', 'Discord member this account belongs to');
+    const select = element('select', 'relay-token-input');
+    select.setAttribute('aria-label', 'Discord member this account belongs to');
+    select.append(element('option', null, 'Loading members...'));
+    select.disabled = true;
+    label.append(select);
+
+    api('GET', `/api/accounts/${encodeURIComponent(guildId)}/members`)
+        .then(({ members }) => {
+            select.replaceChildren();
+            for (const member of members) {
+                const option = element('option', null, member.owner ? `${member.name} (server owner)` : member.name);
+                option.value = member.id;
+                select.append(option);
+            }
+            select.disabled = members.length === 0;
+            if (members.length === 0) select.append(element('option', null, 'No members found'));
+        })
+        .catch((error) => {
+            select.replaceChildren(element('option', null, error.message));
+        });
+
+    box.append(label, buildQrLogin({
+        base: `/api/accounts/${encodeURIComponent(guildId)}/steam-login`,
+        label: 'Add account with the Steam app',
+        getBody: () => {
+            if (!select.value || select.disabled) throw new Error('Choose a Discord member first.');
+            return { discordUserId: select.value };
+        },
+        done: (status) => (status.created
+            ? `Account ${status.steamId} added.${validUntil(status)} Now pair your server in game (Rust+ menu, pair).`
+            : `Account ${status.steamId} was already registered; its token was saved.${validUntil(status)}`),
+        refresh
+    }));
     return box;
 }
 
@@ -189,7 +252,7 @@ async function downloadUserscript(guildId, steamId, baseUrl) {
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
-function buildAccount(guildId, account, refresh, webuiPort) {
+function buildAccount(guildId, account, refresh, webuiPort, webuiLoginUrl) {
     const row = element('div', 'relay-token-account');
     const status = describe(account);
 
@@ -237,7 +300,12 @@ function buildAccount(guildId, account, refresh, webuiPort) {
     auto.append(element('summary', null, account.autoPush ? 'Automatic saving (installed)' : 'Automatic saving'));
     auto.append(element('p', 'relay-token-help',
         'Install Tampermonkey or Violentmonkey, then download and open this script. After that, logging in ' +
-        'at the link above saves the token here by itself. Downloading a new script replaces the old one.'));
+        'at the Facepunch login page saves the token here by itself. Downloading a new script replaces the old one.'));
+    const facepunch = element('a', null, 'Facepunch login page');
+    facepunch.href = webuiLoginUrl;
+    facepunch.target = '_blank';
+    facepunch.rel = 'noopener noreferrer';
+    auto.append(facepunch);
     const address = element('input', 'relay-token-input');
     address.type = 'url';
     address.value = `http://${location.hostname}:${webuiPort}`;
@@ -277,25 +345,34 @@ async function render(panel) {
     const guilds = data.guilds;
 
     /* Do not redraw while the user is typing a token. */
-    if (panel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    if (panel.contains(document.activeElement) && ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
     if (panel.querySelector('details[open]')) return;
     if (panel.querySelector('.relay-token-qr:not([hidden])') || panel.querySelector('.relay-token-steamlogin button:disabled')) return;
 
-    const login = panel.querySelector('.relay-token-login');
-    login.href = data.loginUrl;
 
     const list = panel.querySelector('.relay-token-list');
     list.replaceChildren();
 
     if (guilds.length === 0) {
-        list.append(element('p', 'relay-token-empty', 'No credentials are registered yet.'));
+        list.append(element('p', 'relay-token-empty', 'The bot is not in any Discord server yet.'));
         return;
     }
+    const refresh = () => render(panel);
     for (const guild of guilds) {
         const section = element('div', 'relay-token-guild');
         if (guilds.length > 1) section.append(element('h4', null, guild.guildName));
         for (const account of guild.accounts) {
-            section.append(buildAccount(guild.guildId, account, () => render(panel), data.webuiPort));
+            section.append(buildAccount(guild.guildId, account, refresh, data.webuiPort, data.loginUrl));
+        }
+        if (guild.accounts.length === 0) {
+            section.append(element('p', 'relay-token-empty', 'No Rust+ account is registered yet.'));
+            section.append(buildAddAccount(guild.guildId, refresh));
+        }
+        else {
+            const more = element('details', 'relay-token-auto');
+            more.append(element('summary', null, 'Add another Rust+ account'));
+            more.append(buildAddAccount(guild.guildId, refresh));
+            section.append(more);
         }
         list.append(section);
     }
