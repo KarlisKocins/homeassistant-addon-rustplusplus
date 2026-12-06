@@ -365,7 +365,7 @@ async function startLogin(owner, onToken, deps = {}) {
             started = await steam.startWithCredentials({
                 accountName: credentials.accountName,
                 password: credentials.password,
-                steamGuardCode: credentials.steamGuardCode || undefined
+                steamGuardCode: credentials.steamGuardCode ? `${credentials.steamGuardCode}`.trim().toUpperCase() : undefined
             });
         }
         catch (e) {

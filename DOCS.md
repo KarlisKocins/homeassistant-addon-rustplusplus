@@ -38,7 +38,8 @@ cannot hide a password, so the password login is only in the WebUI.
 - **Add account with the Steam app**: choose the Discord member the account belongs to, then scan the
   QR code in the Steam mobile app and approve.
 - **No QR code? Log in with Steam name and password**: enter the Steam account name and password,
-  then approve in the Steam app or type the Steam Guard code (app or email). The password is passed to
+  then approve in the Steam app or type the Steam Guard code (from the Steam app, SIH or another
+  authenticator, or from Steam's email). You can also type the code in the login form right away. The password is passed to
   Steam only and is never stored or logged.
 - In the Home Assistant phone app the "open it in the Steam app" link may not reach the Steam app;
   **Copy link** and open it in the phone's browser, or use the password login.

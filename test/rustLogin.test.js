@@ -249,3 +249,20 @@ test('password login: wrong password is reported and no session is kept', async 
     assert.deepStrictEqual(start, { ok: false, error: 'Wrong Steam account name or password.' });
     assert.strictEqual(RustLogin._sessions.size, 0);
 });
+
+test('password login with the Steam Guard code given up front needs no extra step', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    let seen = null;
+    steam.startWithCredentials = async (details) => {
+        seen = details;
+        setImmediate(() => steam.emit('authenticated'));
+        return { actionRequired: false };
+    };
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true, expiresAt: 1 }),
+        { http, createSteamSession: () => steam, credentials: { accountName: 'me', password: 'pw', steamGuardCode: ' ab12c ' } });
+    assert.strictEqual(start.ok, true);
+    assert.strictEqual(seen.steamGuardCode, 'AB12C');
+    assert.strictEqual((await waitFor(start.loginId, 'g:s')).state, 'done');
+});

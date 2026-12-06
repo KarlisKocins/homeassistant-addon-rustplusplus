@@ -9,6 +9,9 @@
   app it just moves on to `rust.facepunch.com/companion`). The expiry, missing and rejected token
   messages and `/credentials get_token` now point to `/credentials login` and the WebUI's
   **Get token with the Steam app**.
+- **Steam Guard codes from any authenticator.** The WebUI password login has an optional Steam Guard code
+  field, so you can log in in one step, and the texts no longer assume the Steam mobile app: a code
+  from SIH or another Steam Guard authenticator works the same.
 
 ## v3.6.0 (2026-12-06)
 
