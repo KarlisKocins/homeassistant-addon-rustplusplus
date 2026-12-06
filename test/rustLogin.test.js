@@ -324,3 +324,31 @@ test('extractRedirectTo finds meta refresh and script redirects to Facepunch onl
     assert.strictEqual(RustLogin.extractRedirectTo(`<script>window.location.href = "${FP}/x";</script>`, FP), `${FP}/x`);
     assert.strictEqual(RustLogin.extractRedirectTo('<script>location.replace("https://evil.example/x")</script>', FP), null);
 });
+
+test('extractOpenIdForm picks the steam_openid_login form when several post to /openid/login', () => {
+    const html = '<form action="https://steamcommunity.com/openid/login" method="post">' +
+        '<input type="hidden" name="action" value="steam_openid_logout"><input type="hidden" name="x" value="1"></form>' +
+        '<form id="openidForm" action="https://steamcommunity.com/openid/login" method="post">' +
+        '<input type="hidden" name="action" value="steam_openid_login"><input type="hidden" name="nonce" value="N&#039;1"></form>';
+    const form = RustLogin.extractOpenIdForm(html);
+    assert.strictEqual(form.fields.get('action'), 'steam_openid_login');
+    assert.strictEqual(form.fields.get('nonce'), "N'1");
+});
+
+test('a Steam error page is reported with its message and the field names sent', async () => {
+    const http = fakeHttp();
+    const base = http.request;
+    http.request = async (config) => (config.method === 'POST' && config.url === 'https://steamcommunity.com/openid/login'
+        ? reply(200, '<html><title>Steam Community :: Error</title><body><div id="message"><h3>Sorry!</h3>' +
+            '<h3>An error was encountered while processing your request:</h3><h3>Invalid nonce</h3></div>' +
+            '<p>secret-ish other content</p></body></html>')
+        : base(config));
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.match(status.error, /Steam says "Sorry! An error was encountered while processing your request: Invalid nonce"/);
+    assert.match(status.error, /sent action, openid.mode, openidparams, nonce/);
+    assert.ok(!/secret-ish|N1|P&Q/.test(status.error), 'no other page content or field values');
+});

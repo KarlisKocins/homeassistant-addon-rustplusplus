@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.6.2 (2026-12-06)
+
+### Fixed
+
+- **Steam sign-in step: the right form is submitted.** When Steam's OpenID page holds more than one form
+  posting to `/openid/login`, the add-on now submits the sign-in form (`action=steam_openid_login`,
+  `id="openidForm"`) instead of the first one.
+- **Clearer error when Steam refuses the sign-in.** The error now includes Steam's own error message from
+  its "Steam Community :: Error" page and the names of the fields that were sent (never their values or
+  other page content).
+
 ## v3.6.1 (2026-12-06)
 
 ### Fixed
