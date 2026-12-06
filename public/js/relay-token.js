@@ -68,7 +68,7 @@ function guardText(guard) {
     const parts = [];
     if (guard.confirm === 'app') parts.push('approve the login in the Steam mobile app');
     if (guard.confirm === 'email') parts.push('approve the login in the email Steam sent you');
-    if (guard.code === 'app') parts.push('enter the Steam Guard code from the Steam mobile app');
+    if (guard.code === 'app') parts.push('enter the current Steam Guard code from your authenticator (Steam mobile app, SIH or another one)');
     if (guard.code === 'email') parts.push(`enter the code Steam emailed you${guard.emailDomain ? ` (${guard.emailDomain})` : ''}`);
     const text = parts.join(', or ');
     return text ? `Steam Guard: ${text.charAt(0).toUpperCase()}${text.slice(1)}.` : 'Waiting for Steam...';
@@ -100,9 +100,14 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
     password.placeholder = 'Steam password';
     password.autocomplete = 'current-password';
     password.setAttribute('aria-label', 'Steam password');
+    const guardCode = element('input', 'relay-token-input');
+    guardCode.placeholder = 'Steam Guard code (optional, from your authenticator)';
+    guardCode.autocomplete = 'one-time-code';
+    guardCode.maxLength = 5;
+    guardCode.setAttribute('aria-label', 'Steam Guard code for the login');
     const passwordGo = element('button', 'relay-token-save', 'Log in');
     passwordGo.type = 'submit';
-    form.append(accountName, password, passwordGo,
+    form.append(accountName, password, guardCode, passwordGo,
         element('p', 'relay-token-help', 'The password goes to Steam only. The add-on does not store or log it.'));
 
     const qr = element('div', 'relay-token-qr');
@@ -242,7 +247,9 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
             return;
         }
         const extra = { method: 'password', accountName: accountName.value.trim(), password: password.value };
+        if (guardCode.value.trim()) extra.steamGuardCode = guardCode.value.trim();
         password.value = '';
+        guardCode.value = '';
         begin(extra);
     });
     codeForm.addEventListener('submit', async (event) => {

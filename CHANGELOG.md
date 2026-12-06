@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.6.1 (2026-12-06)
+
+### Fixed
+
+- **"Steam did not send the sign-in back to Facepunch (answered 200)".** After a successful Steam login,
+  Steam can answer the OpenID sign-in with a page (a form that posts the sign-in to Facepunch, or a
+  page redirect) instead of an HTTP redirect. The add-on only followed HTTP redirects; it now also
+  posts that form to Facepunch the way a browser does, or follows the page redirect. If Steam shows
+  anything else, the error names the page title and where its forms point (no page content).
+- **Token messages no longer send people to the Facepunch login page.** Opening
+  `companion-rust.facepunch.com/login` in a browser does not give a token any more (outside the Rust+
+  app it just moves on to `rust.facepunch.com/companion`). The expiry, missing and rejected token
+  messages and `/credentials get_token` now point to `/credentials login` and the WebUI's
+  **Get token with the Steam app**.
+- **Steam Guard codes from any authenticator.** The WebUI password login has an optional Steam Guard code
+  field, so you can log in in one step, and the texts no longer assume the Steam mobile app: a code
+  from SIH or another Steam Guard authenticator works the same.
+
 ## v3.6.0 (2026-12-06)
 
 ### Added

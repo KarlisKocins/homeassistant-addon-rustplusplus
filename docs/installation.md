@@ -172,7 +172,12 @@ the QR code from another screen.
 2. Enter your Steam **account name** (the name you log in with, not your profile name) and password,
    then click **Log in**. The password goes to Steam only; the add-on does not save or log it.
 3. Steam then asks for Steam Guard: approve the login in the Steam app, **or** type the 5-character
-   code from the Steam app (or from the email Steam sent you) and click **Send code**.
+   code and click **Send code**. The code can come from the Steam app, from a browser extension such as
+   SIH, from another Steam Guard authenticator, or from the email Steam sent you. You can also put the
+   code in the optional **Steam Guard code** field before clicking **Log in**.
+
+If your Steam Guard is in SIH or another authenticator and not in the Steam phone app, use this way: the
+QR code and the "Open in the Steam app" button need the Steam phone app.
 
 ### When the token runs out (every ~14 days)
 

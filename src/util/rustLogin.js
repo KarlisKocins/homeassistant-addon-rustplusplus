@@ -118,6 +118,91 @@ function extractOpenIdForm(html) {
 }
 
 /*
+    Find a form that posts to origin (Steam's OpenID answer when the return address is too long for a
+    redirect: an auto-submitting form with the openid.* fields). Returns { action, fields } or null.
+*/
+function extractFormTo(html, origin) {
+    for (const form of `${html}`.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+        const action = attribute(`<form ${form[1]}>`, 'action');
+        if (!action) continue;
+        let absolute;
+        try {
+            absolute = new URL(action, STEAM_ORIGIN).toString();
+        }
+        catch (e) {
+            continue;
+        }
+        if (!isOnHost(absolute, origin)) continue;
+        const fields = new URLSearchParams();
+        for (const input of form[2].matchAll(/<input\b[^>]*>/gi)) {
+            const name = attribute(input[0], 'name');
+            if (name) fields.append(name, attribute(input[0], 'value') || '');
+        }
+        return { action: absolute, fields: fields };
+    }
+    return null;
+}
+
+/* A meta refresh or script redirect to origin, as an absolute address, or null. */
+function extractRedirectTo(html, origin) {
+    const text = `${html}`;
+    const candidates = [];
+    const meta = text.match(/<meta[^>]+http-equiv\s*=\s*["']?refresh["']?[^>]*>/i);
+    if (meta) {
+        const content = attribute(meta[0], 'content') || '';
+        const url = content.match(/url\s*=\s*['"]?([^'"]+)/i);
+        if (url) candidates.push(url[1]);
+    }
+    for (const match of text.matchAll(/(?:window\.)?location(?:\.href)?\s*=\s*["']([^"']+)["']/g)) candidates.push(match[1]);
+    for (const match of text.matchAll(/location\.(?:replace|assign)\(\s*["']([^"']+)["']/g)) candidates.push(match[1]);
+    for (const candidate of candidates) {
+        try {
+            const absolute = new URL(decodeEntities(candidate.replace(/\\\//g, '/')), STEAM_ORIGIN).toString();
+            if (isOnHost(absolute, origin)) return absolute;
+        }
+        catch (e) { /* not an address */ }
+    }
+    return null;
+}
+
+/*
+    Short description of an unexpected page for error messages: its title, where it redirects and
+    where its forms post (host and path only, never field values or other page content).
+*/
+function describePage(response) {
+    const parts = [];
+    const location = response.headers && response.headers.location;
+    if (location) {
+        try {
+            const url = new URL(location, STEAM_ORIGIN);
+            parts.push(`to ${url.host}${url.pathname}`);
+        }
+        catch (e) { /* not an address */ }
+    }
+    if (response.status === 200) {
+        const title = pageTitle(response.data);
+        if (title) parts.push(`page "${title}"`);
+        const actions = [];
+        for (const form of `${response.data}`.matchAll(/<form\b([^>]*)>/gi)) {
+            const action = attribute(`<form ${form[1]}>`, 'action');
+            try {
+                const url = new URL(action || '', STEAM_ORIGIN);
+                actions.push(`${url.host}${url.pathname}`);
+            }
+            catch (e) { /* not an address */ }
+        }
+        if (actions.length > 0) parts.push(`forms to ${[...new Set(actions)].slice(0, 3).join(', ')}`);
+    }
+    return parts.length > 0 ? `, ${parts.join(', ')}` : '';
+}
+
+/* Title of a page, for error messages (no page content beyond it). */
+function pageTitle(html) {
+    const match = `${html}`.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return match ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+}
+
+/*
     Find a Rust+ auth token in a page or address. Tokens look like <base64 JSON>.<signature> with a
     steamId in the JSON. Returns { token, steamId } or null.
 */
@@ -160,7 +245,7 @@ async function request(http, jar, method, url, form, referer) {
             'User-Agent': USER_AGENT,
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             ...(jar.size > 0 ? { 'Cookie': cookieHeader(jar) } : {}),
-            ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Origin': new URL(url).origin } : {}),
+            ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Origin': new URL(referer || url).origin } : {}),
             ...(referer ? { 'Referer': referer } : {})
         }
     });
@@ -187,7 +272,10 @@ async function beginFacepunchLogin(http, jar) {
     return location;
 }
 
-/* Steam: with a logged-in jar, sign in to Facepunch. Returns the Facepunch /signin-steam address. */
+/*
+    Steam: with a logged-in jar, sign in to Facepunch. Returns how to continue at Facepunch's
+    /signin-steam: { method: 'GET', url } (redirect) or { method: 'POST', url, fields } (form).
+*/
 async function approveOnSteam(http, steamJar, openIdUrl) {
     let url = openIdUrl;
     let page = null;
@@ -212,18 +300,29 @@ async function approveOnSteam(http, steamJar, openIdUrl) {
 
     const post = await request(http, steamJar, 'POST', form.action, form.fields, url);
     const location = post.headers.location;
-    if (!location || !isOnHost(new URL(location, form.action).toString(), ORIGIN)) {
-        throw new LoginError(`Steam did not send the sign-in back to Facepunch (answered ${post.status}).`);
+    if (location && isOnHost(new URL(location, form.action).toString(), ORIGIN)) {
+        return { method: 'GET', url: new URL(location, form.action).toString() };
     }
-    return new URL(location, form.action).toString();
+    if (post.status === 200) {
+        /* Long return address: Steam answers with a form that the browser posts to Facepunch. */
+        const back = extractFormTo(post.data, ORIGIN);
+        if (back) return { method: 'POST', url: back.action, fields: back.fields };
+        const redirect = extractRedirectTo(post.data, ORIGIN);
+        if (redirect) return { method: 'GET', url: redirect };
+    }
+    throw new LoginError(`Steam did not send the sign-in back to Facepunch (answered ${post.status}` +
+        `${describePage(post)}).`);
 }
 
 /* Facepunch: finish the sign-in with the correlation cookie and read the token. */
-async function collectToken(http, jar, callbackUrl) {
+async function collectToken(http, jar, callback) {
+    const step = typeof callback === 'string' ? { method: 'GET', url: callback } : callback;
     const seen = [];
-    let url = callbackUrl;
+    let url = step.url;
     for (let hop = 0; hop < MAX_HOPS; hop++) {
-        const response = await request(http, jar, 'GET', url);
+        const response = hop === 0 && step.method === 'POST'
+            ? await request(http, jar, 'POST', url, step.fields, `${STEAM_ORIGIN}/`)
+            : await request(http, jar, 'GET', url);
         const location = response.headers.location;
 
         const found = extractAuthToken(location || '') || extractAuthToken(response.data || '');
@@ -344,8 +443,8 @@ async function startLogin(owner, onToken, deps = {}) {
         try {
             const cookies = await steam.getWebCookies();
             cancelSteam(session);
-            const callbackUrl = await approveOnSteam(http, steamCommunityJar(cookies), openIdUrl);
-            const found = await collectToken(http, jar, callbackUrl);
+            const callback = await approveOnSteam(http, steamCommunityJar(cookies), openIdUrl);
+            const found = await collectToken(http, jar, callback);
             session.steamId = found.steamId;
 
             const saved = await onToken(found);
@@ -365,7 +464,7 @@ async function startLogin(owner, onToken, deps = {}) {
             started = await steam.startWithCredentials({
                 accountName: credentials.accountName,
                 password: credentials.password,
-                steamGuardCode: credentials.steamGuardCode || undefined
+                steamGuardCode: credentials.steamGuardCode ? `${credentials.steamGuardCode}`.trim().toUpperCase() : undefined
             });
         }
         catch (e) {
@@ -457,6 +556,8 @@ module.exports = {
     submitCode,
     extractAuthToken,
     extractOpenIdForm,
+    extractFormTo,
+    extractRedirectTo,
     extractVerificationToken,
     steamCommunityJar,
     storeCookies,

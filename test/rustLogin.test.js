@@ -249,3 +249,78 @@ test('password login: wrong password is reported and no session is kept', async 
     assert.deepStrictEqual(start, { ok: false, error: 'Wrong Steam account name or password.' });
     assert.strictEqual(RustLogin._sessions.size, 0);
 });
+
+test('password login with the Steam Guard code given up front needs no extra step', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    let seen = null;
+    steam.startWithCredentials = async (details) => {
+        seen = details;
+        setImmediate(() => steam.emit('authenticated'));
+        return { actionRequired: false };
+    };
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true, expiresAt: 1 }),
+        { http, createSteamSession: () => steam, credentials: { accountName: 'me', password: 'pw', steamGuardCode: ' ab12c ' } });
+    assert.strictEqual(start.ok, true);
+    assert.strictEqual(seen.steamGuardCode, 'AB12C');
+    assert.strictEqual((await waitFor(start.loginId, 'g:s')).state, 'done');
+});
+
+test('Steam answers the sign-in with a form (long return address): it is posted to Facepunch', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const base = http.request;
+    let signinPost = null;
+    http.request = async (config) => {
+        if (config.method === 'POST' && config.url === 'https://steamcommunity.com/openid/login') {
+            await base(config); /* same checks on the Steam side */
+            return reply(200, '<html><head><title>Steam Community</title></head><body onload="document.forms[0].submit()">' +
+                `<form action="${FP}/signin-steam" method="post">` +
+                '<input type="hidden" name="state" value="abc">' +
+                '<input type="hidden" name="openid.mode" value="id_res">' +
+                '<input type="hidden" name="openid.sig" value="s&#x2B;1">' +
+                '</form></body></html>');
+        }
+        if (config.method === 'POST' && config.url === `${FP}/signin-steam`) {
+            signinPost = config;
+            if (!/Correlation/.test(config.headers.Cookie || '')) return reply(302, '', { location: '/login-failed?reason=correlation' });
+            return reply(302, '', { location: '/login-complete' });
+        }
+        return base(config);
+    };
+    const steam = fakeSteam();
+    const saved = [];
+    const start = await RustLogin.startLogin('g:s', async (found) => { saved.push(found); return { ok: true }; },
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'done', status.error);
+    assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
+    assert.match(signinPost.data, /state=abc/);
+    assert.match(signinPost.data, /openid.sig=s%2B1/);
+    assert.strictEqual(signinPost.headers.Origin, 'https://steamcommunity.com');
+    assert.ok(!/steamLoginSecure/.test(signinPost.headers.Cookie), 'Steam cookies never go to Facepunch');
+});
+
+test('an unexpected Steam answer names the page title', async () => {
+    const http = fakeHttp();
+    const base = http.request;
+    http.request = async (config) => (config.method === 'POST' && config.url === 'https://steamcommunity.com/openid/login'
+        ? reply(200, '<html><title>Sign In - Error</title><body>oops</body></html>') : base(config));
+    const steam = fakeSteam();
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http, createSteamSession: () => steam, toQr: async () => null });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'error');
+    assert.match(status.error, /answered 200, page "Sign In - Error"/);
+    assert.ok(!/oops/.test(status.error), "no page content beyond the title");
+});
+
+test('extractRedirectTo finds meta refresh and script redirects to Facepunch only', () => {
+    assert.strictEqual(RustLogin.extractRedirectTo(`<meta http-equiv="refresh" content="0;url=${FP}/signin-steam?state=1">`, FP),
+        `${FP}/signin-steam?state=1`);
+    assert.strictEqual(RustLogin.extractRedirectTo(`<script>window.location.href = "${FP}/x";</script>`, FP), `${FP}/x`);
+    assert.strictEqual(RustLogin.extractRedirectTo('<script>location.replace("https://evil.example/x")</script>', FP), null);
+});
