@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.6.3 (2026-12-06)
+
+### Fixed
+
+- **Steam login: "Invalid Params" from Steam.** Steam's OpenID "Sign in" form is
+  `multipart/form-data`, and Steam answers a URL-encoded post of the same fields with "Invalid Params".
+  The add-on now sends the form with the form's own encoding. Checked against the live Steam endpoint.
+- **No token after the Steam sign-in (Facepunch's October 2026 login rework).** The Facepunch login now
+  starts with the Rust+ app's return address (`/login?returnUrl=/app?returnUrl=rust-plus://rust-auth-session`)
+  and reads the token from the `rust-plus://rust-auth-session/?token=...&steamId=...` redirect, which it
+  never follows. Without it the login ends on `rust.facepunch.com/companion` with no token.
+- **Facepunch refuses Windows browsers at its `/app` step**, so the add-on now identifies as Chrome on
+  Linux. Checked live: `/app` redirects for Linux and answers with a page for Windows.
+
 ## v3.6.2 (2026-12-06)
 
 ### Fixed
