@@ -284,16 +284,36 @@ function defaultQr(text) {
     return require('qrcode').toDataURL(text, { margin: 2, width: 280 });
 }
 
+/* Guard types from steam-session's EAuthSessionGuardType. */
+const GUARD = { EmailCode: 2, DeviceCode: 3, DeviceConfirmation: 4, EmailConfirmation: 5 };
+
+function steamError(prefix, e) {
+    const reason = e && e.message ? e.message : `${e}`;
+    if (/InvalidPassword/i.test(reason)) return new LoginError('Wrong Steam account name or password.');
+    if (/RateLimitExceeded/i.test(reason)) return new LoginError('Steam is rate limiting logins. Wait a while and try again.');
+    if (/TwoFactorCodeMismatch|InvalidLoginAuthCode/i.test(reason)) return new LoginError('Wrong Steam Guard code.');
+    if (/Expired/i.test(reason)) return new LoginError('The Steam Guard code has expired. Use a new one.');
+    return new LoginError(`${prefix}: ${reason}`);
+}
+
 /*
     Start a login. owner ties it to the account it was started for (e.g. "<guildId>:<steamId>").
     onToken({ token, steamId }) is called once with the token and returns { ok, error?, expiresAt? }:
     it decides whether the token is accepted (e.g. belongs to the right account) and stores it.
-    Returns { ok: true, loginId, qrImage, qrUrl } or { ok: false, error }.
+
+    deps.credentials = { accountName, password, steamGuardCode? } logs in with the Steam account
+    name and password instead of a QR code. The password is passed to Steam only; it is never
+    stored or logged. Steam may then ask for a Steam Guard code (submitCode) or an approval in the
+    Steam app or by email, which the login waits for.
+
+    Returns { ok: true, loginId, qrImage, qrUrl } (QR) or { ok: true, loginId, state, guard }
+    (credentials), or { ok: false, error }.
 */
 async function startLogin(owner, onToken, deps = {}) {
     const http = deps.http || Axios;
     const createSteamSession = deps.createSteamSession || defaultSteamSession;
     const toQr = deps.toQr || defaultQr;
+    const credentials = deps.credentials || null;
 
     pruneSessions();
     const jar = new Map();
@@ -307,26 +327,20 @@ async function startLogin(owner, onToken, deps = {}) {
 
     const steam = createSteamSession();
     steam.loginTimeout = QR_TIMEOUT_MS;
-    let qrUrl;
-    try {
-        qrUrl = (await steam.startWithQR()).qrChallengeUrl;
-    }
-    catch (e) {
-        return { ok: false, error: `Could not start the Steam QR login: ${e.message}` };
-    }
-
     const loginId = Crypto.randomBytes(16).toString('hex');
     const session = {
         owner: owner, state: 'waiting', error: null, steamId: null, expiresAt: Date.now() + SESSION_TTL_MS,
-        tokenExpiresAt: null, steam: steam
+        tokenExpiresAt: null, steam: steam, guard: null
     };
-    sessions.set(loginId, session);
 
     steam.on('remoteInteraction', () => { if (session.state === 'waiting') session.state = 'scanned'; });
-    steam.on('timeout', () => fail(session, new LoginError('The QR code was not approved in time. Start again.')));
-    steam.on('error', (error) => fail(session, new LoginError(`Steam login failed: ${error.message}`)));
+    steam.on('timeout', () => fail(session, new LoginError(credentials
+        ? 'The login was not approved in time. Start again.'
+        : 'The QR code was not approved in time. Start again.')));
+    steam.on('error', (error) => fail(session, steamError('Steam login failed', error)));
     steam.on('authenticated', async () => {
         session.state = 'signing-in';
+        session.guard = null;
         try {
             const cookies = await steam.getWebCookies();
             cancelSteam(session);
@@ -345,6 +359,44 @@ async function startLogin(owner, onToken, deps = {}) {
         }
     });
 
+    if (credentials) {
+        let started;
+        try {
+            started = await steam.startWithCredentials({
+                accountName: credentials.accountName,
+                password: credentials.password,
+                steamGuardCode: credentials.steamGuardCode || undefined
+            });
+        }
+        catch (e) {
+            cancelSteam(session);
+            return { ok: false, error: steamError('Could not log in to Steam', e).message };
+        }
+        sessions.set(loginId, session);
+        if (started && started.actionRequired) {
+            const types = (started.validActions || []).map(a => a.type);
+            const email = (started.validActions || []).find(a => a.type === GUARD.EmailCode || a.type === GUARD.EmailConfirmation);
+            session.guard = {
+                code: types.includes(GUARD.DeviceCode) ? 'app' : types.includes(GUARD.EmailCode) ? 'email' : null,
+                confirm: types.includes(GUARD.DeviceConfirmation) ? 'app' : types.includes(GUARD.EmailConfirmation) ? 'email' : null,
+                emailDomain: email && email.detail ? `${email.detail}` : null
+            };
+            session.state = 'guard';
+        }
+        /* Otherwise Steam needed no Steam Guard step and 'authenticated' follows by itself. */
+        return { ok: true, loginId: loginId, state: session.state, guard: session.guard };
+    }
+
+    let qrUrl;
+    try {
+        qrUrl = (await steam.startWithQR()).qrChallengeUrl;
+    }
+    catch (e) {
+        cancelSteam(session);
+        return { ok: false, error: `Could not start the Steam QR login: ${e.message}` };
+    }
+    sessions.set(loginId, session);
+
     let qrImage = null;
     try {
         qrImage = await toQr(qrUrl);
@@ -353,6 +405,26 @@ async function startLogin(owner, onToken, deps = {}) {
         /* The page can still show the link. */
     }
     return { ok: true, loginId: loginId, qrImage: qrImage, qrUrl: qrUrl, expiresInSeconds: QR_TIMEOUT_MS / 1000 };
+}
+
+/* Send the Steam Guard code a credentials login is waiting for. Returns { ok } or { ok: false, error }. */
+async function submitCode(loginId, owner, code) {
+    const session = typeof loginId === 'string' ? sessions.get(loginId) : undefined;
+    if (!session || session.owner !== owner) return { ok: false, error: 'This login has expired. Start again.' };
+    if (session.state !== 'guard' || !session.steam || !session.guard || !session.guard.code) {
+        return { ok: false, error: 'This login is not waiting for a Steam Guard code.' };
+    }
+    const clean = `${code || ''}`.trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(clean)) return { ok: false, error: 'A Steam Guard code has 5 letters or digits.' };
+    try {
+        await session.steam.submitSteamGuardCode(clean);
+    }
+    catch (e) {
+        /* A wrong code can be retried; the session stays open. */
+        return { ok: false, error: steamError('Steam did not accept the code', e).message };
+    }
+    if (session.state === 'guard') session.state = 'signing-in';
+    return { ok: true };
 }
 
 /* State of a login: waiting | scanned | signing-in | done | error. Never includes the token. */
@@ -364,7 +436,8 @@ function getLoginStatus(loginId, owner) {
         error: session.error,
         steamId: session.steamId,
         expiresAt: session.tokenExpiresAt,
-        created: session.created === true
+        created: session.created === true,
+        guard: session.guard || null
     };
 }
 
@@ -381,6 +454,7 @@ module.exports = {
     startLogin,
     getLoginStatus,
     cancelLogin,
+    submitCode,
     extractAuthToken,
     extractOpenIdForm,
     extractVerificationToken,

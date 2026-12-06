@@ -5791,3 +5791,5 @@ footer {
 .relay-token-qr a { color: var(--accent); text-align: center; }
 .relay-token-cancel { padding: 4px 10px; background: transparent; color: var(--text-secondary);
     border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+.relay-token-password { display: grid; gap: 6px; }
+.relay-token-password[hidden] { display: none; }

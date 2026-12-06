@@ -217,20 +217,49 @@ class WebServer {
             return { guildId, steamId, owner: `${guildId}:${steamId}` };
         };
 
+        /* Body of a steam-login start: nothing for a QR login, or the Steam account name and
+           password (and optionally a Steam Guard code) for a password login. The password goes to
+           Steam only and is never stored or logged. */
+        const loginCredentials = (req, res) => {
+            const body = req.body || {};
+            if (body.method !== 'password') return { credentials: null };
+            const accountName = typeof body.accountName === 'string' ? body.accountName.trim() : '';
+            const password = typeof body.password === 'string' ? body.password : '';
+            const steamGuardCode = typeof body.steamGuardCode === 'string' ? body.steamGuardCode.trim() : '';
+            if (!accountName || accountName.length > 64 || !password || password.length > 256 || steamGuardCode.length > 16) {
+                res.status(400).json({ error: 'Enter the Steam account name and password.' });
+                return null;
+            }
+            return { credentials: { accountName, password, steamGuardCode } };
+        };
+        const loginStarted = (result) => ({
+            loginId: result.loginId,
+            qrImage: result.qrImage,
+            qrUrl: result.qrUrl,
+            state: result.state,
+            guard: result.guard,
+            expiresInSeconds: result.expiresInSeconds
+        });
+
         this.app.post('/api/credentials/:guildId/:steamId/steam-login', tokenRateLimit, async (req, res) => {
             const account = loginAccount(req, res);
             if (!account) return;
+            const login = loginCredentials(req, res);
+            if (!login) return;
 
             const result = await RustLogin.startLogin(account.owner, (found) =>
-                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token));
+                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token),
+            { credentials: login.credentials });
             if (!result.ok) return res.status(502).json({ error: result.error });
+            res.json(loginStarted(result));
+        });
 
-            res.json({
-                loginId: result.loginId,
-                qrImage: result.qrImage,
-                qrUrl: result.qrUrl,
-                expiresInSeconds: result.expiresInSeconds
-            });
+        this.app.post('/api/credentials/:guildId/:steamId/steam-login/:loginId/code', tokenRateLimit, async (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+            const result = await RustLogin.submitCode(req.params.loginId, account.owner, req.body ? req.body.code : '');
+            if (!result.ok) return res.status(400).json({ error: result.error });
+            res.json({ success: true });
         });
 
         this.app.get('/api/credentials/:guildId/:steamId/steam-login/:loginId', loginPollRateLimit, (req, res) => {
@@ -291,17 +320,22 @@ class WebServer {
                 /* handled below */
             }
             if (!member || member.user.bot) return res.status(400).json({ error: 'That Discord member is not in this server.' });
+            const login = loginCredentials(req, res);
+            if (!login) return;
 
             const result = await RustLogin.startLogin(`${guild.id}:add`, (found) =>
-                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId));
+                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId),
+            { credentials: login.credentials });
             if (!result.ok) return res.status(502).json({ error: result.error });
+            res.json(loginStarted(result));
+        });
 
-            res.json({
-                loginId: result.loginId,
-                qrImage: result.qrImage,
-                qrUrl: result.qrUrl,
-                expiresInSeconds: result.expiresInSeconds
-            });
+        this.app.post('/api/accounts/:guildId/steam-login/:loginId/code', tokenRateLimit, async (req, res) => {
+            const guild = guildFor(req, res);
+            if (!guild) return;
+            const result = await RustLogin.submitCode(req.params.loginId, `${guild.id}:add`, req.body ? req.body.code : '');
+            if (!result.ok) return res.status(400).json({ error: result.error });
+            res.json({ success: true });
         });
 
         this.app.get('/api/accounts/:guildId/steam-login/:loginId', loginPollRateLimit, (req, res) => {

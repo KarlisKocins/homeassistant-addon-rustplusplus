@@ -27,6 +27,7 @@ const DiscordEmbeds = require('../discordTools/discordEmbeds.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const DiscordTools = require('../discordTools/discordTools.js');
 const AuthTokens = require('../util/authTokens.js');
+const DiscordSteamLogin = require('../util/discordSteamLogin.js');
 const InstanceUtils = require('../util/instanceUtils.js');
 const RustRelay = require('../util/rustRelay.js');
 
@@ -68,6 +69,9 @@ module.exports = {
                     .setName('rustplus_auth_token')
                     .setDescription(client.intlGet(guildId, 'commandsCredentialsTokenDesc'))
                     .setRequired(false)))
+            .addSubcommand(subcommand => subcommand
+                .setName('login')
+                .setDescription(client.intlGet(guildId, 'commandsCredentialsLoginDesc')))
             .addSubcommand(subcommand => subcommand
                 .setName('get_token')
                 .setDescription(client.intlGet(guildId, 'commandsCredentialsGetTokenDesc')))
@@ -123,6 +127,12 @@ module.exports = {
 
             case 'set_hoster': {
                 setHosterCredentials(client, interaction, verifyId);
+            } break;
+
+            case 'login': {
+                DiscordSteamLogin.runDiscordLogin(client, interaction).catch((e) => {
+                    client.log(client.intlGet(null, 'errorCap'), `Discord Steam login failed: ${e.message}`, 'error');
+                });
             } break;
 
             case 'get_token': {

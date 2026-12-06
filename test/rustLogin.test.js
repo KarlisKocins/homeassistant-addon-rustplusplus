@@ -117,7 +117,7 @@ test('full QR login: token read from the postMessage page and handed to onToken'
     steam.emit('authenticated');
 
     const status = await waitFor(start.loginId, 'g:s');
-    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42, created: false });
+    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42, created: false, guard: null });
     assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
     assert.ok(!JSON.stringify(status).includes(token), 'status never carries the token');
 
@@ -203,4 +203,49 @@ test('extractAuthToken ignores look-alikes without a steamId', () => {
     assert.strictEqual(RustLogin.extractAuthToken('abcdefghijklmnopqrstuvwxyz.abcdefghijkl'), null);
     const token = makeToken(STEAM_ID);
     assert.deepStrictEqual(RustLogin.extractAuthToken(`x \\"Token\\":\\"${token}\\" y`), { token, steamId: STEAM_ID });
+});
+
+test('password login: Steam Guard code is asked for, then the token is collected', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    let credentialsSeen = null;
+    steam.startWithCredentials = async (details) => {
+        credentialsSeen = details;
+        return { actionRequired: true, validActions: [{ type: 3 }, { type: 4 }] };
+    };
+    steam.submitSteamGuardCode = async (code) => {
+        if (code !== 'AB12C') throw new Error('TwoFactorCodeMismatch');
+        setImmediate(() => steam.emit('authenticated'));
+    };
+    const saved = [];
+    const start = await RustLogin.startLogin('g:s', async (found) => { saved.push(found); return { ok: true, expiresAt: 7 }; },
+        { http, createSteamSession: () => steam, credentials: { accountName: 'me', password: 'pw' } });
+
+    assert.strictEqual(start.ok, true);
+    assert.strictEqual(start.qrUrl, undefined);
+    assert.strictEqual(start.state, 'guard');
+    assert.deepStrictEqual(start.guard, { code: 'app', confirm: 'app', emailDomain: null });
+    assert.deepStrictEqual(credentialsSeen, { accountName: 'me', password: 'pw', steamGuardCode: undefined });
+
+    const wrong = await RustLogin.submitCode(start.loginId, 'g:s', 'zzzzz');
+    assert.deepStrictEqual(wrong, { ok: false, error: 'Wrong Steam Guard code.' });
+    assert.strictEqual(RustLogin.getLoginStatus(start.loginId, 'g:s').state, 'guard');
+    assert.strictEqual((await RustLogin.submitCode(start.loginId, 'other', 'AB12C')).ok, false, 'owner is checked');
+    assert.strictEqual((await RustLogin.submitCode(start.loginId, 'g:s', 'ab12c')).ok, true);
+
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'done');
+    assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
+    assert.ok(!JSON.stringify(status).includes('pw'));
+});
+
+test('password login: wrong password is reported and no session is kept', async () => {
+    const http = fakeHttp();
+    const steam = fakeSteam();
+    steam.startWithCredentials = async () => { throw new Error('InvalidPassword'); };
+    const start = await RustLogin.startLogin('g:s', async () => ({ ok: true }),
+        { http, createSteamSession: () => steam, credentials: { accountName: 'me', password: 'bad' } });
+    assert.deepStrictEqual(start, { ok: false, error: 'Wrong Steam account name or password.' });
+    assert.strictEqual(RustLogin._sessions.size, 0);
 });
