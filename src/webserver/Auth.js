@@ -176,9 +176,7 @@ class Auth {
             '/style.css',
             '/api/auth/login',
             '/api/auth/status',
-            '/api/health',
-            /* Authenticated by its own per-account push key, see authTokens.pushToken */
-            '/api/relay-token/push'
+            '/api/health'
         ]);
 
         return (req, res, next) => {
