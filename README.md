@@ -47,7 +47,7 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 - 🚨 **Smart Alarms**: Set up alarms that notify you when triggered — also exposed as binary sensors in HA
 - 📦 **Storage Monitoring**: Monitor Tool Cupboard upkeep and container contents — also exposed as sensors in HA
 - 💬 **Team Communication**: Bridge Discord and in-game team chat
-- 👥 **Player Tracking**: Track other teams using BattleMetrics integration (requires a BattleMetrics API key)
+- 👥 **Player Tracking**: Track other teams with BattleMetrics (paid API key), or for free with a Steam Web API key: who is playing Rust now, plus `/steam` lookups (hours, bans, account age)
 - 🎮 **Discord Bot Presence**: Bot status shows the connected server name and online teammate count
 - 🛠️ **QoL Commands**: Extensive list of helpful commands for Discord and in-game use
 - 🗺️ **WebUI**: Live map with teammate pins, team statistics with an activity heatmap and player forecast, map replay
@@ -89,7 +89,7 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 | Topic | Where |
 |-------|-------|
 | Configuration options, Discord bot and Rust+ credential setup | [DOCS.md](DOCS.md#configuration) |
-| Player tracking (BattleMetrics API key) | [DOCS.md](DOCS.md#player-tracking) |
+| Player tracking (BattleMetrics or free Steam API key) | [DOCS.md](DOCS.md#player-tracking) |
 | Home Assistant MQTT integration, availability, raid alert blueprint | [DOCS.md](DOCS.md#home-assistant-mqtt-integration) |
 | WebUI and statistics | [DOCS.md](DOCS.md#webui--statistics) |
 | Troubleshooting | [DOCS.md](DOCS.md#troubleshooting) |

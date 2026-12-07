@@ -28,6 +28,49 @@ const Keywords = require('../util/keywords.js');
 const Scrape = require('../util/scrape.js');
 const Client = require('../../index.js');
 
+/* Add a player to a Steam-driven tracker from a SteamID, profile link or custom URL name. The
+   modal is acknowledged first (Steam may take a moment); a problem is told to the user only. */
+async function addSteamTrackerPlayer(client, interaction, guildId, trackerId, text, verifyId) {
+    const SteamApi = require('../util/steamApi.js');
+    await interaction.deferUpdate();
+    const reply = (key, vars) => interaction.followUp({ content: client.intlGet(guildId, key, vars), ephemeral: true })
+        .catch(() => { /* the interaction may have expired */ });
+
+    let steamId = null;
+    let name = null;
+    try {
+        steamId = await SteamApi.resolvePlayer(text);
+        if (!steamId) return reply('steamPlayerNotFound', { player: `${text}`.slice(0, 100) });
+        const summary = (await SteamApi.getPlayerSummaries([steamId])).get(steamId);
+        if (!summary) return reply('steamPlayerNotFound', { player: steamId });
+        name = summary.name;
+    }
+    catch (e) {
+        client.log(client.intlGet(null, 'warningCap'), `Steam tracker: ${e.message}`, 'warn');
+        return reply('steamApiFailed', { error: e.message });
+    }
+
+    const instance = client.getInstance(guildId);
+    const tracker = instance.trackers[trackerId];
+    if (!tracker) return;
+    if (tracker.players.some(e => e.steamId === steamId)) return reply('steamPlayerAlreadyTracked', { name: name });
+
+    tracker.players.push({
+        name: (tracker.clanTag ? `${tracker.clanTag} ` : '') + (name || steamId),
+        steamId: steamId,
+        playerId: null
+    });
+    client.setInstance(guildId, instance);
+    client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'modalValueChange', {
+        id: `${verifyId}`,
+        value: `${steamId}`
+    }));
+
+    /* Fill in the presence right away instead of after the next minute. */
+    await require('./steamTrackerHandler.js').handler(client, false).catch(() => { });
+    await DiscordMessages.sendTrackerMessage(guildId, trackerId);
+}
+
 module.exports = async (client, interaction) => {
     const instance = client.getInstance(interaction.guildId);
     const guildId = interaction.guildId;
@@ -264,7 +307,11 @@ module.exports = async (client, interaction) => {
         const ids = JSON.parse(interaction.customId.replace('TrackerEdit', ''));
         const tracker = instance.trackers[ids.trackerId];
         const trackerName = interaction.fields.getTextInputValue('TrackerName');
-        const trackerBattlemetricsId = interaction.fields.getTextInputValue('TrackerBattlemetricsId');
+        /* Not in the modal when Steam drives the trackers. */
+        const hasBattlemetricsField = interaction.fields.fields && interaction.fields.fields.has ?
+            interaction.fields.fields.has('TrackerBattlemetricsId') : true;
+        const trackerBattlemetricsId = hasBattlemetricsField ?
+            interaction.fields.getTextInputValue('TrackerBattlemetricsId').trim() : tracker && tracker.battlemetricsId;
         const trackerClanTag = interaction.fields.getTextInputValue('TrackerClanTag');
 
         if (!tracker) {
@@ -278,7 +325,7 @@ module.exports = async (client, interaction) => {
             client.battlemetricsIntervalCounter = 0;
         }
 
-        if (trackerBattlemetricsId !== tracker.battlemetricsId) {
+        if (trackerBattlemetricsId && trackerBattlemetricsId !== tracker.battlemetricsId) {
             if (client.battlemetricsInstances.hasOwnProperty(trackerBattlemetricsId)) {
                 const bmInstance = client.battlemetricsInstances[trackerBattlemetricsId];
                 tracker.battlemetricsId = trackerBattlemetricsId;
@@ -314,6 +361,12 @@ module.exports = async (client, interaction) => {
 
         if (!tracker) {
             interaction.deferUpdate();
+            return;
+        }
+
+        if (require('./steamTrackerHandler.js').trackerSource() === 'steam') {
+            /* Steam drives the trackers: a SteamID, profile link or custom URL name. */
+            await addSteamTrackerPlayer(client, interaction, guildId, ids.trackerId, id, verifyId);
             return;
         }
 

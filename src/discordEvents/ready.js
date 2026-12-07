@@ -78,6 +78,10 @@ module.exports = {
         await client.updateBattlemetricsInstances();
         BattlemetricsHandler.handler(client, true);
         client.battlemetricsIntervalId = setInterval(BattlemetricsHandler.handler, 60000, client, false);
+        /* Without a BattleMetrics key, trackers follow Steam presence instead (steam_api_key). */
+        const SteamTrackerHandler = require('../handlers/steamTrackerHandler.js');
+        SteamTrackerHandler.handler(client, true);
+        client.steamTrackerIntervalId = setInterval(SteamTrackerHandler.handler, 60000, client, false);
 
         client.createRustplusInstancesFromConfig();
 

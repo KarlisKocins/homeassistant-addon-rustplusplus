@@ -157,6 +157,7 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `mqtt_password` | password | _(empty)_ | MQTT broker password |
 | `mqtt_discovery` | boolean | `true` | Enable/disable MQTT auto-discovery of Rust devices in Home Assistant |
 | `battlemetrics_api_key` | password | _(empty)_ | BattleMetrics API token, required for player tracking. See [Player Tracking](#player-tracking) |
+| `steam_api_key` | password | _(empty)_ | Free Steam Web API key: `/steam` lookups, and Steam-based trackers when no BattleMetrics key is set. See [Player Tracking](#player-tracking) |
 | `webui_enabled` | boolean | `false` | Enable/disable the built-in RustPlusPlus WebUI |
 | `webui_port` | integer | `3001` | Port used by the WebUI when enabled |
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
@@ -182,6 +183,40 @@ therefore required for these features.
 The key is stored as a Home Assistant secret and sent as a `Bearer` token. Requests are pinned to
 `api.battlemetrics.com` and redirects are refused, so the token is never forwarded to another host.
 
+### Free alternative: a Steam Web API key
+
+Without a BattleMetrics key, a free Steam Web API key gives you player lookups and Steam-based
+trackers. Steam cannot say **which server** a player is on, so this is not the same as
+BattleMetrics: it shows who is **playing Rust right now** (on any server).
+
+1. Get a key at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) (log in with
+   Steam; any domain name works, for example `localhost`)
+2. Paste it into the **steam_api_key** option in the add-on **Configuration** tab
+3. Restart the add-on
+
+What you get:
+
+- **`/steam player:<SteamID or profile link>`** shows a player's name, whether they are playing Rust
+  now, Rust hours (total and last 2 weeks), account age and VAC, game, community and trade bans.
+  Only you see the answer.
+- **Trackers follow Steam presence** when no BattleMetrics key is set. Add players with a SteamID64,
+  a profile link (`steamcommunity.com/profiles/...` or `/id/...`) or a custom URL name, in Discord or
+  the WebUI. The tracker shows each player as *Playing Rust*, *Online on Steam* or *Offline*, with
+  how long, and posts "started / stopped playing Rust" to the activity channel (and in game if the
+  tracker's in-game option is on). Names are kept up to date from Steam.
+- If both keys are set, BattleMetrics drives the trackers as before; `/steam` still works.
+
+Limits:
+
+- A **private profile** hides the current game, hours and account age, so such a player shows as
+  offline. Bans are always visible.
+- Rust+ only knows your own team's SteamIDs. For other players, copy the profile link from
+  BattleMetrics' website, a Steam friend list, Discord and so on.
+- `/players` and the information-channel player list still need BattleMetrics (they list everyone
+  on your server, which Steam cannot).
+- All tracked players are checked once a minute in one request per 100 players. The key is sent
+  only to `api.steampowered.com` and never written to the log.
+
 ### Without an API key
 
 The rest of the add-on is unaffected — smart devices, alarms, storage monitors, team chat,
@@ -192,7 +227,8 @@ the map and the WebUI all work normally. Only the player-tracking features are u
   existing tracker still works
 - The information-channel player list is removed rather than shown empty
 
-The add-on log prints a warning at startup when no key is set.
+The add-on log prints a warning at startup when neither key is set. With only a Steam key, trackers
+and `/steam` work as described above.
 
 ## Home Assistant MQTT Integration
 

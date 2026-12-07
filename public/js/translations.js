@@ -178,7 +178,7 @@ export const translations = {
         "trackers.edit.everyoneLabel": "Mention @everyone",
         "trackers.edit.inGameLabel": "Track in-game activities",
         "trackers.modal.addPlayer.title": "Add Player",
-        "trackers.modal.addPlayer.label": "SteamID64 or PlayerID",
+        "trackers.modal.addPlayer.label": "SteamID64, Steam profile link or BattleMetrics ID",
         "trackers.modal.addPlayer.placeholder": "ID",
         "trackers.modal.manage.title": "Manage Players",
         "trackers.modal.manage.empty": "No players in this tracker",
@@ -203,7 +203,7 @@ export const translations = {
         "confirm.cancel": "Cancel",
         "confirm.ok": "Confirm",
         "trackers.edit.channelPlaceholder": "tracker-channel",
-        "trackers.modal.addPlayer.description": "Enter the SteamID64 (e.g: 76561198...) or BattleMetrics numeric ID to track the player.",
+        "trackers.modal.addPlayer.description": "Enter the SteamID64 (e.g: 76561198...), a Steam profile link, or a BattleMetrics numeric ID. Without a BattleMetrics key, trackers use Steam and show who is playing Rust (not on which server).",
         "trackers.modal.manage.loading": "Loading players..."
     },
     es: {
@@ -385,7 +385,7 @@ export const translations = {
         "trackers.edit.everyoneLabel": "Mencionar a @everyone",
         "trackers.edit.inGameLabel": "Rastrear actividades en juego",
         "trackers.modal.addPlayer.title": "Añadir Jugador",
-        "trackers.modal.addPlayer.label": "SteamID64 o ID de Jugador",
+        "trackers.modal.addPlayer.label": "SteamID64, enlace de perfil de Steam o ID de BattleMetrics",
         "trackers.modal.addPlayer.placeholder": "ID",
         "trackers.modal.manage.title": "Gestionar Jugadores",
         "trackers.modal.manage.empty": "No hay jugadores en este tracker",
@@ -410,7 +410,7 @@ export const translations = {
         "confirm.cancel": "Cancelar",
         "confirm.ok": "Confirmar",
         "trackers.edit.channelPlaceholder": "canal-tracker",
-        "trackers.modal.addPlayer.description": "Introduce el SteamID64 (ej: 76561198...) o el ID numérico de BattleMetrics para rastrear al jugador.",
+        "trackers.modal.addPlayer.description": "Introduce el SteamID64 (ej: 76561198...), un enlace de perfil de Steam o el ID numérico de BattleMetrics. Sin clave de BattleMetrics, los rastreadores usan Steam y muestran quién juega a Rust (no en qué servidor).",
         "trackers.modal.manage.loading": "Cargando jugadores..."
     },
 };

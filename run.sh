@@ -37,11 +37,16 @@ export RPP_MQTT_PASSWORD=$(bashio::config 'mqtt_password')
 export RPP_MQTT_DISCOVERY=$(bashio::config 'mqtt_discovery')
 
 # Player Tracking Configuration
+if bashio::config.has_value 'steam_api_key'; then
+    export RPP_STEAM_API_KEY=$(bashio::config 'steam_api_key')
+fi
 if bashio::config.has_value 'battlemetrics_api_key'; then
     export RPP_BATTLEMETRICS_API_KEY=$(bashio::config 'battlemetrics_api_key')
     bashio::log.info "BattleMetrics API key configured - player tracking enabled."
+elif bashio::config.has_value 'steam_api_key'; then
+    bashio::log.info "No BattleMetrics API key - player trackers use Steam (who is playing Rust, not on which server). /players and the information channel player list need BattleMetrics."
 else
-    bashio::log.warning "No BattleMetrics API key set - player tracking, /players and the information channel player list will be unavailable."
+    bashio::log.warning "No BattleMetrics or Steam API key set - player tracking, /players, /steam and the information channel player list will be unavailable."
 fi
 
 # Web UI & Database Configuration

@@ -34,7 +34,11 @@ configuration:
   battlemetrics_api_key:
     name: BattleMetrics API key
     description: >-
-      Required for player tracking (the /players command and player trackers). Needs a BattleMetrics subscription.
+      Server-based player tracking (the /players command and player trackers on a server). Needs a BattleMetrics subscription.
+  steam_api_key:
+    name: Steam Web API key
+    description: >-
+      Free key from steamcommunity.com/dev/apikey. Enables /steam player lookups (Rust hours, bans, account age). Without a BattleMetrics key, trackers then show who is playing Rust through Steam.
   webui_enabled:
     name: Enable WebUI
     description: >-
