@@ -263,12 +263,6 @@ module.exports = {
                 style: Discord.TextInputStyle.Short
             })),
             new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
-                customId: 'TrackerBattlemetricsId',
-                label: Client.client.intlGet(guildId, 'battlemetricsId'),
-                value: tracker.battlemetricsId,
-                style: Discord.TextInputStyle.Short
-            })),
-            new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
                 customId: 'TrackerClanTag',
                 label: Client.client.intlGet(guildId, 'clanTag'),
                 value: tracker.clanTag,
@@ -277,6 +271,17 @@ module.exports = {
                 minLength: 0
             }))
         );
+        /* The BattleMetrics server only matters when BattleMetrics drives the trackers. */
+        if (require('../handlers/steamTrackerHandler.js').trackerSource() !== 'steam') {
+            modal.addComponents(new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
+                customId: 'TrackerBattlemetricsId',
+                label: Client.client.intlGet(guildId, 'battlemetricsId'),
+                value: `${tracker.battlemetricsId || ''}`,
+                style: Discord.TextInputStyle.Short,
+                required: false,
+                minLength: 0
+            })));
+        }
 
         return modal;
     },
@@ -295,9 +300,12 @@ module.exports = {
         modal.addComponents(
             new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
                 customId: 'TrackerAddPlayerId',
-                label: `${Client.client.intlGet(guildId, 'steamId')} / ` +
+                label: require('../handlers/steamTrackerHandler.js').trackerSource() === 'steam' ?
+                    Client.client.intlGet(guildId, 'steamTrackerAddPlayerLabel') :
+                    `${Client.client.intlGet(guildId, 'steamId')} / ` +
                     `${Client.client.intlGet(guildId, 'battlemetricsId')}`,
                 value: '',
+                maxLength: 200,
                 style: Discord.TextInputStyle.Short
             }))
         );

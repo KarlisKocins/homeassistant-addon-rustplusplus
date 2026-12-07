@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.8.0 (2026-12-07)
+
+### Added
+
+- **Free player tracking with a Steam Web API key** (new option `steam_api_key`, free at
+  steamcommunity.com/dev/apikey). Without a BattleMetrics key, trackers now follow Steam presence:
+  each player shows as playing Rust, online on Steam or offline, with how long, and "started / stopped
+  playing Rust" is posted to the activity channel and in game. Players can be added by SteamID64,
+  profile link or custom URL name, in Discord and the WebUI. Steam cannot tell which server a player
+  is on, and private profiles show as offline; see [Player Tracking](DOCS.md#player-tracking).
+- **`/steam player:<id or link>`**: Rust hours (total and last 2 weeks), account age, VAC, game,
+  community and trade bans, and whether the player is in Rust now. Only the asker sees it.
+
+### Security
+
+- The WebUI showed the server name, map name and player counts without escaping them. A server
+  owner could put HTML in the server name and run script in the WebUI (which, through ingress,
+  runs on the Home Assistant origin). They are escaped now.
+
 ## v3.7.0 (2026-12-07)
 
 ### Added

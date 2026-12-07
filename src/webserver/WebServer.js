@@ -955,6 +955,37 @@ class WebServer {
                 const Scrape = require('../util/scrape.js');
                 const Constants = require('../util/constants.js');
 
+                if (require('../handlers/steamTrackerHandler.js').trackerSource() === 'steam') {
+                    /* Steam drives the trackers: a SteamID, profile link or custom URL name. */
+                    const SteamApi = require('../util/steamApi.js');
+                    if (!SteamApi.parsePlayerInput(id)) {
+                        return res.status(400).json({ error: 'Enter a SteamID64 or a Steam profile link.' });
+                    }
+                    let steamId;
+                    let summary;
+                    try {
+                        steamId = await SteamApi.resolvePlayer(id);
+                        summary = steamId ? (await SteamApi.getPlayerSummaries([steamId])).get(steamId) : null;
+                    }
+                    catch (e) {
+                        return res.status(502).json({ error: e.message });
+                    }
+                    if (!summary) return res.status(404).json({ error: 'Steam does not know that player.' });
+                    if (tracker.players.some(e => e.steamId === steamId)) {
+                        return res.status(400).json({ error: 'Player already added' });
+                    }
+                    tracker.players.push({
+                        name: (tracker.clanTag ? `${tracker.clanTag} ` : '') + (summary.name || steamId),
+                        steamId: steamId,
+                        playerId: null
+                    });
+                    this.client.setInstance(guildId, instance);
+                    await require('../handlers/steamTrackerHandler.js').handler(this.client, false).catch(() => { });
+                    await DiscordMessages.sendTrackerMessage(guildId, trackerId);
+                    this.broadcastServerUpdate(guildId);
+                    return res.json({ success: true, players: instance.trackers[trackerId].players });
+                }
+
                 const normalizedId = normalizeTrackerPlayerId(id, Constants.STEAMID64_LENGTH);
                 if (!normalizedId) {
                     return res.status(400).json({ error: 'Invalid player id format' });

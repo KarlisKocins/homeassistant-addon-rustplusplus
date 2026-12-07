@@ -50,9 +50,11 @@ const BATTLEMETRICS_BUTTON_PREFIXES = [
     'TrackerInGame'
 ];
 
+/* Tracker buttons also work with only a Steam API key (trackers then follow Steam presence). */
 function needsBattlemetricsApiKey(customId) {
-    return BATTLEMETRICS_BUTTON_IDS.includes(customId) ||
-        BATTLEMETRICS_BUTTON_PREFIXES.some(prefix => customId.startsWith(prefix));
+    if (BATTLEMETRICS_BUTTON_IDS.includes(customId)) return true;
+    if (!BATTLEMETRICS_BUTTON_PREFIXES.some(prefix => customId.startsWith(prefix))) return false;
+    return require('./steamTrackerHandler.js').trackerSource() !== 'steam';
 }
 
 module.exports = async (client, interaction) => {

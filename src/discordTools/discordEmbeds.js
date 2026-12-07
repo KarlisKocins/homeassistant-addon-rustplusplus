@@ -110,6 +110,9 @@ module.exports = {
     },
 
     getTrackerEmbed: function (guildId, trackerId) {
+        if (require('../handlers/steamTrackerHandler.js').trackerSource() === 'steam') {
+            return module.exports.getSteamTrackerEmbed(guildId, trackerId);
+        }
         const instance = Client.client.getInstance(guildId);
         const tracker = instance.trackers[trackerId];
         const battlemetricsId = tracker.battlemetricsId;
@@ -228,6 +231,74 @@ module.exports = {
         return module.exports.getEmbed({
             title: `${tracker.name}`,
             color: Constants.COLOR_DEFAULT,
+            description: description,
+            thumbnail: `${tracker.img}`,
+            footer: { text: `${tracker.title}` },
+            fields: fields,
+            timestamp: true
+        });
+    },
+
+    /* A tracker driven by Steam (no BattleMetrics key): who is in Rust, online on Steam or offline,
+       and since when. Steam does not say which server, so the message says so. */
+    getSteamTrackerEmbed: function (guildId, trackerId) {
+        const instance = Client.client.getInstance(guildId);
+        const tracker = instance.trackers[trackerId];
+        const intl = (key, vars) => Client.client.intlGet(guildId, key, vars);
+        const now = Date.now();
+
+        const order = { rust: 0, online: 1, offline: 2, unknown: 3 };
+        const players = [...tracker.players].sort((a, b) =>
+            (order[(a.steam || {}).presence || 'unknown'] - order[(b.steam || {}).presence || 'unknown']) ||
+            `${a.name}`.localeCompare(`${b.name}`));
+        const inRust = players.filter(e => e.steam && e.steam.presence === 'rust').length;
+
+        let description = `${intl('steamTrackerSource')}\n`;
+        description += `__**${intl('serverId')}:**__ ${tracker.serverId}\n`;
+        description += `__**${intl('steamTrackerPlayingNow')}:**__ ${inRust}/${players.length}\n`;
+        description += `__**${intl('clanTag')}:**__ ${tracker.clanTag !== '' ? `\`${tracker.clanTag}\`` : ''}`;
+
+        const icon = {
+            rust: Constants.ONLINE_EMOJI, online: ':yellow_circle:', offline: Constants.OFFLINE_EMOJI,
+            unknown: Constants.NOT_FOUND_EMOJI
+        };
+        const label = {
+            rust: intl('steamPresenceRust'), online: intl('steamPresenceOnline'), offline: intl('steamPresenceOffline'),
+            unknown: intl('steamPresenceUnknown')
+        };
+
+        const lines = [];
+        let length = description.length;
+        for (const player of players) {
+            const presence = (player.steam && player.steam.presence) || 'unknown';
+            const seconds = player.steam && player.steam.since ? Math.max(0, (now - player.steam.since) / 1000) : null;
+            const since = seconds === null ? '' :
+                ` (${seconds < 60 ? '<1m' : Timer.secondsToFullScale(seconds, 's').trim()})`;
+            let name = `${player.name || '-'}`;
+            const nameMax = Constants.EMBED_FIELD_MAX_WIDTH_LENGTH_3 * 2;
+            if (name.length > nameMax) name = `${name.substring(0, nameMax - 2)}..`;
+            const link = player.steamId ? `[${Discord.escapeMarkdown(name)}]` +
+                `(${Constants.STEAM_PROFILES_URL}${player.steamId})` : name;
+            const line = `${icon[presence]} ${link} · ${label[presence]}${since}`;
+            if (length + line.length + 1 > Constants.EMBED_MAX_TOTAL_CHARACTERS - 200) break;
+            lines.push(line);
+            length += line.length + 1;
+        }
+
+        const fields = [];
+        let value = '';
+        for (const line of lines) {
+            if (value.length + line.length + 1 > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS) {
+                fields.push({ name: fields.length === 0 ? `__${intl('players')}__` : '\u200B', value: value });
+                value = '';
+            }
+            value += `${line}\n`;
+        }
+        fields.push({ name: fields.length === 0 ? `__${intl('players')}__` : '\u200B', value: value || intl('empty') });
+
+        return module.exports.getEmbed({
+            title: `${tracker.name}`,
+            color: inRust > 0 ? Constants.COLOR_ACTIVE : Constants.COLOR_DEFAULT,
             description: description,
             thumbnail: `${tracker.img}`,
             footer: { text: `${tracker.title}` },
