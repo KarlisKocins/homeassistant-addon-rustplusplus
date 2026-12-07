@@ -81,7 +81,15 @@ module.exports = async (client, interaction) => {
         return;
     }
 
-    if (interaction.customId === 'AllowInGameCommands') {
+    if (interaction.customId === 'BaseHqRefresh') {
+        if (rustplus && rustplus.isOperational) {
+            await DiscordMessages.sendBaseHqMessage(rustplus, interaction);
+        }
+        else {
+            await interaction.deferUpdate();
+        }
+    }
+    else if (interaction.customId === 'AllowInGameCommands') {
         instance.generalSettings.inGameCommandsEnabled = !instance.generalSettings.inGameCommandsEnabled;
         client.setInstance(guildId, instance);
 

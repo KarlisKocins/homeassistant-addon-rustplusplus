@@ -379,7 +379,44 @@ positions_retention_days: 14
 - `/pair` - Connect to a Rust server
 - `/map` - View the server map
 - `/players` - See online players
-- `/upkeep` - Check tool cupboard upkeep
+- `/upkeep` - Your Tool Cupboards' upkeep and how much to add (`days:` 1–14), or with `name`/`id` the
+  upkeep cost of a building block or item
+
+### Base HQ board
+
+The top of **#information** is one status board for the connected server (a Discord *Components V2*
+message). It replaced the separate *Server Information* and *Team Member Information* messages in 3.9.0;
+the old messages are deleted once when the add-on updates. The map image stays below it.
+
+- **Colour and status line:** green when all is fine; amber when a Tool Cupboard has less than 24 hours of
+  upkeep or a paired device is unreachable; red when a Tool Cupboard has less than 6 hours or is decaying,
+  or a Smart Alarm went off in the last 15 minutes. The reasons are listed next to the status.
+- **Server:** population and queue, when it was wiped, the in-game time and when night or day starts.
+- **Team:** online players first, with grid, AFK and offline times.
+- **Base:** each Tool Cupboard monitor with when its upkeep ends and which resource runs out first,
+  how many switches are on, and the last alarm.
+- **Refresh** updates it straight away; otherwise it is checked every minute and only edited when
+  something changed.
+
+All times are Discord timestamps: each reader's Discord app shows them in their own time zone and counts
+them down by itself.
+
+### Tool Cupboard upkeep
+
+Put a Storage Monitor on a Tool Cupboard and pair it, and the bot follows its upkeep:
+
+- The Tool Cupboard message shows when upkeep ends as a live countdown, which resource runs out first and
+  the upkeep per day.
+- **Low-upkeep alerts** go to #activity (and in game, if the monitor's in-game notifications are on) when
+  the time left first drops to **24 hours** and again at **6 hours**. Refilling re-arms them. The existing
+  "is decaying" alert at zero is unchanged.
+- **Top-ups:** `/upkeep days:3` in Discord, or `!upkeep 3d` (or `!upkeep 36h`) in team chat, says what to
+  add so each Tool Cupboard lasts that long, for example `For 3d add +3200 Metal Fragments`.
+
+The upkeep per day is learned from what the Tool Cupboard uses, checked every 5 minutes, so it is shown
+after about two hours. Rust+ also gives the exact time left, which caps the estimate: taking resources
+out of a Tool Cupboard cannot make the bot ask for more than the time left allows. Building or upgrading
+raises the cost, and the estimate follows within a few hours.
 
 ### Smart Switch Auto Modes
 

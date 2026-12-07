@@ -49,6 +49,7 @@ module.exports = (client, guild) => {
             },
             informationMessageId: {
                 map: null,
+                hq: null,
                 server: null,
                 team: null,
                 battlemetricsPlayers: null
@@ -140,6 +141,7 @@ module.exports = (client, guild) => {
         if (!instance.hasOwnProperty('informationMessageId')) {
             instance.informationMessageId = {
                 map: null,
+                hq: null,
                 server: null,
                 team: null,
                 battlemetricsPlayers: null
@@ -149,7 +151,8 @@ module.exports = (client, guild) => {
             if (!instance.informationMessageId.hasOwnProperty('map')) instance.informationMessageId.map = null;
             if (!instance.informationMessageId.hasOwnProperty('server')) instance.informationMessageId.server = null;
             if (!instance.informationMessageId.hasOwnProperty('team')) instance.informationMessageId.team = null;
-            if (!instance.informationMessageId.hasOwnProperty('team'))
+            if (!instance.informationMessageId.hasOwnProperty('hq')) instance.informationMessageId.hq = null;
+            if (!instance.informationMessageId.hasOwnProperty('battlemetricsPlayers'))
                 instance.informationMessageId.battlemetricsPlayers = null;
         }
 

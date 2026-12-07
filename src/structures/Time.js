@@ -100,6 +100,12 @@ class Time {
     }
 
     getTimeTillDayOrNight(ignore = '') {
+        const seconds = this.getSecondsTillDayOrNight();
+        return seconds === null ? null : TimeLib.secondsToFullScale(seconds, ignore);
+    }
+
+    /* Real-time seconds until the next sunrise or sunset, or null before enough was learned. */
+    getSecondsTillDayOrNight() {
         if (!this.timeTillActive) {
             return null;
         }
@@ -117,7 +123,7 @@ class Time {
             return (Math.abs(b - time) < Math.abs(a - time) ? b : a);
         });
 
-        return TimeLib.secondsToFullScale(object[closest], ignore);
+        return object[closest];
     }
 
 }

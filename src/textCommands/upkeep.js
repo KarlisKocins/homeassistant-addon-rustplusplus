@@ -1,23 +1,24 @@
 const Client = require('../../index');
+const Upkeep = require('../util/upkeep.js');
+const UpkeepReport = require('../util/upkeepReport.js');
 
+/*
+    !upkeep           runway of every Tool Cupboard monitor and the resource that runs out first
+    !upkeep <3d|36h>  also what to add so each TC lasts that long
+*/
 module.exports = {
     key: 'upkeep',
-    execute: async (rustplus) => {
-        const instance = Client.client.getInstance(rustplus.guildId);
-        let cupboardFound = false;
-        const strings = [];
-        for (const [key, value] of Object.entries(instance.serverList[rustplus.serverId].storageMonitors)) {
-            if (value.type !== 'toolCupboard') continue;
-
-            if (value.upkeep) {
-                cupboardFound = true;
-                const upkeepStr = Client.client.intlGet(rustplus.guildId, 'upkeep').toLowerCase();
-                strings.push(`${value.name} [${key}] ${upkeepStr}: ${value.upkeep}`);
-            }
+    execute: async (rustplus, client, command = '') => {
+        const guildId = rustplus.guildId;
+        const argument = `${command || ''}`.trim().split(/\s+/).slice(1).join(' ');
+        let hours = null;
+        if (argument !== '') {
+            hours = Upkeep.parseDuration(argument);
+            if (hours === null) return Client.client.intlGet(guildId, 'upkeepBadDuration');
         }
 
-        if (!cupboardFound) return Client.client.intlGet(rustplus.guildId, 'noToolCupboardWereFound');
-
-        return strings;
+        const lines = UpkeepReport.inGameLines(Client.client, rustplus, hours);
+        if (lines.length === 0) return Client.client.intlGet(guildId, 'noToolCupboardWereFound');
+        return lines;
     }
 };

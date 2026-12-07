@@ -1,5 +1,30 @@
 # Changelog
 
+## v3.9.0 (2026-12-07)
+
+### Added
+
+- **Base HQ board** in #information: one status message (Discord Components V2) for the connected server.
+  Its colour and status line give the base state at a glance (green, amber for a Tool Cupboard under 24h
+  or an unreachable device, red under 6h, decaying or an alarm in the last 15 minutes). Below that are
+  the server, the team and the base: each Tool Cupboard's upkeep, switches on and the last alarm. It has a
+  Refresh button. It replaces the *Server Information* and *Team Member Information* messages, which
+  are deleted once. See [Base HQ board](DOCS.md#base-hq-board).
+- **Tool Cupboard upkeep runway:** which resource runs out first and the upkeep per day, learned from the
+  Tool Cupboard's own use. Alerts go out at 24 hours and 6 hours left, not only when it is already decaying.
+  `/upkeep days:3` and `!upkeep 3d` say what to add. See [Tool Cupboard upkeep](DOCS.md#tool-cupboard-upkeep).
+
+### Changed
+
+- **Times are live Discord timestamps** (shown in each reader's time zone and counted down by their
+  Discord app): Tool Cupboard upkeep, Smart Alarm last trigger, Steam tracker "since" times, and the
+  wipe, day/night, AFK and offline times on the Base HQ board. Fewer message edits are needed.
+- `/upkeep` without an item now shows your Tool Cupboards instead of an error.
+
+### Fixed
+
+- Instance files from older versions now get the `battlemetricsPlayers` information message id.
+
 ## v3.8.0 (2026-12-07)
 
 ### Added

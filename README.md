@@ -45,7 +45,8 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 - 🏠 **Home Assistant Integration**: Smart devices auto-discovered via MQTT — control switches, monitor alarms, and view storage directly from your HA dashboard
 - 🔌 **Smart Device Control**: Control Smart Switches and Smart Switch Groups via Discord, in-game chat, or Home Assistant
 - 🚨 **Smart Alarms**: Set up alarms that notify you when triggered — also exposed as binary sensors in HA
-- 📦 **Storage Monitoring**: Monitor Tool Cupboard upkeep and container contents — also exposed as sensors in HA
+- 🏠 **Base HQ board**: one live status board in Discord: base state at a glance, team, server and Tool Cupboard upkeep
+- 📦 **Storage Monitoring**: Tool Cupboard upkeep countdowns, low-upkeep alerts at 24h and 6h and `!upkeep 3d` top-up amounts, plus container contents — also exposed as sensors in HA
 - 💬 **Team Communication**: Bridge Discord and in-game team chat
 - 👥 **Player Tracking**: Track other teams with BattleMetrics (paid API key), or for free with a Steam Web API key: who is playing Rust now, plus `/steam` lookups (hours, bans, account age)
 - 🎮 **Discord Bot Presence**: Bot status shows the connected server name and online teammate count

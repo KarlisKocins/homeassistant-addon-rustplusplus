@@ -213,6 +213,20 @@ module.exports = {
         await module.exports.sendMessage(guildId, content, null, instance.channelId.activity);
     },
 
+    sendUpkeepAlertMessage: async function (guildId, serverId, entityId, hours) {
+        const instance = Client.client.getInstance(guildId);
+        const entity = instance.serverList[serverId].storageMonitors[entityId];
+
+        const content = {
+            embeds: [DiscordEmbeds.getUpkeepAlertEmbed(guildId, serverId, entityId, hours)],
+            files: [new Discord.AttachmentBuilder(
+                Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))],
+            content: entity.everyone ? '@everyone' : ''
+        }
+
+        await module.exports.sendMessage(guildId, content, null, instance.channelId.activity);
+    },
+
     sendStorageMonitorDisconnectNotificationMessage: async function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
@@ -400,40 +414,32 @@ module.exports = {
         }
     },
 
-    sendUpdateServerInformationMessage: async function (rustplus) {
+    /*
+        The Base HQ board in #information. Skips the edit when nothing changed (the board uses
+        client-side timestamps), but re-sends at least every 10 minutes so a deleted message
+        comes back. With an interaction (the Refresh button) it updates that message.
+    */
+    sendBaseHqMessage: async function (rustplus, interaction = null, force = false) {
+        const BaseHq = require('./baseHq.js');
         const instance = Client.client.getInstance(rustplus.guildId);
 
-        const content = {
-            embeds: [await DiscordEmbeds.getUpdateServerInformationEmbed(rustplus)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/server_info_logo.png')
-            )]
+        const content = BaseHq.build(Client.client, rustplus);
+        if (!content) return;
+
+        const signature = JSON.stringify(content.components.map(c => c.toJSON()));
+        const now = Date.now();
+        if (!interaction && !force && rustplus.baseHqSignature === signature &&
+            now - (rustplus.baseHqSentAt || 0) < 10 * 60 * 1000) {
+            return;
         }
 
         const message = await module.exports.sendMessage(rustplus.guildId, content,
-            instance.informationMessageId.server, instance.channelId.information);
+            instance.informationMessageId.hq, instance.channelId.information, interaction);
+        rustplus.baseHqSignature = signature;
+        rustplus.baseHqSentAt = now;
 
-        if (message.id !== instance.informationMessageId.server) {
-            instance.informationMessageId.server = message.id;
-            Client.client.setInstance(rustplus.guildId, instance);
-        }
-    },
-
-    sendUpdateTeamInformationMessage: async function (rustplus) {
-        const instance = Client.client.getInstance(rustplus.guildId);
-
-        const content = {
-            embeds: [DiscordEmbeds.getUpdateTeamInformationEmbed(rustplus)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/team_info_logo.png')
-            )]
-        }
-
-        const message = await module.exports.sendMessage(rustplus.guildId, content,
-            instance.informationMessageId.team, instance.channelId.information);
-
-        if (message.id !== instance.informationMessageId.team) {
-            instance.informationMessageId.team = message.id;
+        if (!interaction && message && message.id !== instance.informationMessageId.hq) {
+            instance.informationMessageId.hq = message.id;
             Client.client.setInstance(rustplus.guildId, instance);
         }
     },

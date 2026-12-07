@@ -25,6 +25,7 @@ const Constants = require('../util/constants.js');
 const DiscordTools = require('./discordTools.js');
 const InstanceUtils = require('../util/instanceUtils.js');
 const Timer = require('../util/timer');
+const Upkeep = require('../util/upkeep.js');
 const Utils = require('../util/utils.js');
 
 module.exports = {
@@ -271,9 +272,9 @@ module.exports = {
         let length = description.length;
         for (const player of players) {
             const presence = (player.steam && player.steam.presence) || 'unknown';
-            const seconds = player.steam && player.steam.since ? Math.max(0, (now - player.steam.since) / 1000) : null;
-            const since = seconds === null ? '' :
-                ` (${seconds < 60 ? '<1m' : Timer.secondsToFullScale(seconds, 's').trim()})`;
+            /* Live "since" in each reader's client; never in the future. */
+            const since = player.steam && player.steam.since ?
+                ` <t:${Math.floor(Math.min(now, player.steam.since) / 1000)}:R>` : '';
             let name = `${player.name || '-'}`;
             const nameMax = Constants.EMBED_FIELD_MAX_WIDTH_LENGTH_3 * 2;
             if (name.length > nameMax) name = `${name.substring(0, nameMax - 2)}..`;
@@ -315,10 +316,8 @@ module.exports = {
         description += `**${Client.client.intlGet(guildId, 'lastTrigger')}:** `;
 
         if (entity.lastTrigger !== null) {
-            const lastTriggerDate = new Date(entity.lastTrigger * 1000);
-            const timeSinceTriggerSeconds = Math.floor((new Date() - lastTriggerDate) / 1000);
-            const time = Timer.secondsToFullScale(timeSinceTriggerSeconds);
-            description += `${time}`;
+            /* Rendered by each reader's Discord client, so it stays current without edits. */
+            description += `<t:${Math.floor(entity.lastTrigger)}:R>`;
         }
 
         return module.exports.getEmbed({
@@ -389,17 +388,19 @@ module.exports = {
             }
 
             let upkeep = null;
-            if (seconds === 0) {
+            if (seconds <= 0) {
                 upkeep = `:warning:\`${Client.client.intlGet(guildId, 'decayingCap')}\`:warning:`;
                 instance.serverList[serverId].storageMonitors[entityId].upkeep =
                     Client.client.intlGet(guildId, 'decayingCap');
             }
             else {
                 let upkeepTime = Timer.secondsToFullScale(seconds);
-                upkeep = `\`${upkeepTime}\``;
+                /* Live countdown in each reader's own time zone. */
+                upkeep = `<t:${expiry}:R> (<t:${expiry}:f>)`;
                 instance.serverList[serverId].storageMonitors[entityId].upkeep = `${upkeepTime}`;
             }
             description += `\n**${Client.client.intlGet(guildId, 'upkeep')}** ${upkeep}`;
+            description += module.exports.getUpkeepRunwayText(guildId, entity, items, expiry);
             Client.client.setInstance(guildId, instance);
         }
 
@@ -431,6 +432,103 @@ module.exports = {
                 { name: Client.client.intlGet(guildId, 'item'), value: itemName, inline: true },
                 { name: Client.client.intlGet(guildId, 'quantity'), value: itemQuantity, inline: true }
             ],
+            timestamp: true
+        });
+    },
+
+    /* Extra TC lines: the resource that runs out first and the upkeep per day (empty until known). */
+    getUpkeepRunwayText: function (guildId, entity, items, expiry) {
+        const now = Math.floor(Date.now() / 1000);
+        const summary = Upkeep.summarize(entity.upkeepHistory, now, expiry, items);
+        if (!summary.ratesKnown) {
+            return expiry > now ? `\n${Client.client.intlGet(guildId, 'upkeepLearning')}` : '';
+        }
+        let text = '';
+        if (summary.limiting !== null && summary.runway > 0) {
+            text += `\n**${Client.client.intlGet(guildId, 'upkeepRunsOutFirst')}** ` +
+                `\`${Client.client.items.getName(summary.limiting)}\``;
+        }
+        const perDay = Upkeep.UPKEEP_ITEM_IDS
+            .filter(id => summary.perDay[id] > 0)
+            .map(id => `\`${summary.perDay[id]} ${Client.client.items.getName(id)}\``);
+        if (perDay.length > 0) {
+            text += `\n**${Client.client.intlGet(guildId, 'upkeepPerDay')}** ${perDay.join(' ')}`;
+        }
+        return text;
+    },
+
+    /* /upkeep without an item: every Tool Cupboard monitor with its runway and a top-up for `days`. */
+    getBaseUpkeepEmbed: function (guildId, rustplus, days) {
+        const UpkeepReport = require('../util/upkeepReport.js');
+        const intl = (key, vars) => Client.client.intlGet(guildId, key, vars);
+        const hours = days * 24;
+        const cupboards = UpkeepReport.toolCupboards(Client.client, rustplus, hours);
+        const duration = UpkeepReport.formatHours(hours);
+
+        const fields = [];
+        let color = Constants.COLOR_ACTIVE;
+        for (const tc of cupboards.slice(0, 25)) {
+            const grid = tc.location ? ` (${tc.location})` : '';
+            let value;
+            if (!tc.reachable) {
+                value = intl('upkeepUnreachable');
+            }
+            else if (tc.decaying) {
+                value = `:warning: **${intl('decayingCap')}**`;
+                color = Constants.COLOR_INACTIVE;
+            }
+            else {
+                value = `${intl('upkeep')} <t:${tc.expiry}:R> (<t:${tc.expiry}:f>)`;
+                if (tc.limiting) value += `\n${intl('upkeepFirstOut', { item: tc.limiting })}`;
+                if (tc.need === null) value += `\n${intl('upkeepLearning')}`;
+                else if (Object.keys(tc.need).length === 0) value += `\n${intl('upkeepEnoughFor', { time: duration })}`;
+                else {
+                    value += `\n${intl('upkeepTopUpFor', { time: duration })}: ` +
+                        Object.entries(tc.need).map(([item, n]) => `\`+${n} ${item}\``).join(' ');
+                }
+                if (tc.runway < 6 * 3600) color = Constants.COLOR_INACTIVE;
+                else if (tc.runway < 24 * 3600 && color !== Constants.COLOR_INACTIVE) color = Constants.COLOR_WARNING;
+            }
+            fields.push({ name: `${tc.name}${grid}`, value: value.slice(0, 1024), inline: false });
+        }
+
+        return module.exports.getEmbed({
+            title: intl('upkeepBaseTitle'),
+            color: cupboards.length === 0 ? Constants.COLOR_DEFAULT : color,
+            description: cupboards.length === 0 ? intl('noToolCupboardWereFound') : null,
+            fields: fields,
+            footer: { text: intl('upkeepEstimateFooter') },
+            timestamp: true
+        });
+    },
+
+    getUpkeepAlertEmbed: function (guildId, serverId, entityId, hours) {
+        const instance = Client.client.getInstance(guildId);
+        const entity = instance.serverList[serverId].storageMonitors[entityId];
+        const rustplus = Client.client.rustplusInstances[guildId];
+        const grid = entity.location !== null ? ` (${entity.location})` : '';
+        const state = rustplus && rustplus.storageMonitors[entityId] ? rustplus.storageMonitors[entityId] : null;
+
+        let description = `**ID** \`${entityId}\``;
+        if (state && state.expiry) {
+            description += `\n**${Client.client.intlGet(guildId, 'upkeep')}** <t:${state.expiry}:R> (<t:${state.expiry}:f>)`;
+            const now = Math.floor(Date.now() / 1000);
+            const summary = Upkeep.summarize(entity.upkeepHistory, now, state.expiry, state.items);
+            const need = Upkeep.topUp(summary, 72);
+            description += module.exports.getUpkeepRunwayText(guildId, entity, state.items, state.expiry);
+            if (need && Object.keys(need).length > 0) {
+                const list = Upkeep.UPKEEP_ITEM_IDS.filter(id => need[id] > 0)
+                    .map(id => `\`+${need[id]} ${Client.client.items.getName(id)}\``);
+                description += `\n**${Client.client.intlGet(guildId, 'upkeepTopUpFor', { time: '3d' })}** ${list.join(' ')}`;
+            }
+        }
+
+        return module.exports.getEmbed({
+            title: Client.client.intlGet(guildId, 'upkeepLow', { device: `${entity.name}${grid}`, hours: hours }),
+            color: hours <= 6 ? Constants.COLOR_INACTIVE : Constants.COLOR_WARNING,
+            description: description,
+            thumbnail: `attachment://${entity.image}`,
+            footer: { text: `${entity.server}` },
             timestamp: true
         });
     },
@@ -752,161 +850,6 @@ module.exports = {
                 iconURL: (png !== null) ? png : Constants.DEFAULT_SERVER_IMG,
                 url: `${Constants.STEAM_PROFILES_URL}${steamId}`
             }
-        });
-    },
-
-    getUpdateServerInformationEmbed: async function (rustplus) {
-        const guildId = rustplus.guildId;
-        const instance = Client.client.getInstance(guildId);
-
-        const time = await rustplus.getCommandTime(true);
-        const timeLeftTitle = Client.client.intlGet(rustplus.guildId, 'timeTill', {
-            event: rustplus.time.isDay() ? Constants.NIGHT_EMOJI : Constants.DAY_EMOJI
-        });
-        const playersFieldName = Client.client.intlGet(guildId, 'players');
-        const timeFieldName = Client.client.intlGet(guildId, 'time');
-        const wipeFieldName = Client.client.intlGet(guildId, 'wipe');
-        const mapSizeFieldName = Client.client.intlGet(guildId, 'mapSize');
-        const mapSeedFieldName = Client.client.intlGet(guildId, 'mapSeed');
-        const mapSaltFieldName = Client.client.intlGet(guildId, 'mapSalt');
-        const mapFieldName = Client.client.intlGet(guildId, 'map');
-
-        const embed = module.exports.getEmbed({
-            title: Client.client.intlGet(guildId, 'serverInfo'),
-            color: Constants.COLOR_DEFAULT,
-            thumbnail: 'attachment://server_info_logo.png',
-            footer: { text: instance.serverList[rustplus.serverId].title },
-            fields: [
-                { name: playersFieldName, value: `\`${await rustplus.getCommandPop(true)}\``, inline: true },
-                { name: timeFieldName, value: `\`${time[0]}\``, inline: true },
-                { name: wipeFieldName, value: `\`${await rustplus.getCommandWipe(true)}\``, inline: true }],
-            timestamp: true
-        });
-
-        if (time[1] !== null) {
-            embed.addFields(
-                { name: timeLeftTitle, value: `\`${time[1]}\``, inline: true },
-                { name: '\u200B', value: '\u200B', inline: true },
-                { name: '\u200B', value: '\u200B', inline: true });
-        }
-        else {
-            embed.addFields({ name: '\u200B', value: '\u200B', inline: false });
-        }
-
-        embed.addFields(
-            { name: mapSizeFieldName, value: `\`${rustplus.info.mapSize}\``, inline: true },
-            { name: mapSeedFieldName, value: `\`${rustplus.info.seed}\``, inline: true },
-            { name: mapSaltFieldName, value: `\`${rustplus.info.salt}\``, inline: true },
-            { name: mapFieldName, value: `\`${rustplus.info.map}\``, inline: true });
-
-        if (instance.serverList[rustplus.serverId].connect !== null) {
-            embed.addFields({
-                name: Client.client.intlGet(guildId, 'connect'),
-                value: `\`${instance.serverList[rustplus.serverId].connect}\``,
-                inline: false
-            });
-        }
-
-        return embed;
-    },
-
-    getUpdateTeamInformationEmbed: function (rustplus) {
-        const guildId = rustplus.guildId;
-        const instance = Client.client.getInstance(guildId);
-
-        const title = Client.client.intlGet(guildId, 'teamMemberInfo');
-        const teamMemberFieldName = Client.client.intlGet(guildId, 'teamMember');
-        const statusFieldName = Client.client.intlGet(guildId, 'status');
-        const locationFieldName = Client.client.intlGet(guildId, 'location');
-        const footer = instance.serverList[rustplus.serverId].title;
-
-        let totalCharacters = title.length + teamMemberFieldName.length + statusFieldName.length + locationFieldName.length + footer.length;
-        let fieldIndex = 0;
-        let teammateName = [''], teammateStatus = [''], teammateLocation = [''];
-        let teammateNameCharacters = 0, teammateStatusCharacters = 0, teammateLocationCharacters = 0;
-        for (const player of rustplus.team.players) {
-            let name = player.name === '' ? '-' : `[${player.name}](${Constants.STEAM_PROFILES_URL}${player.steamId})`;
-            name += (player.teamLeader) ? `${Constants.LEADER_EMOJI}\n` : '\n';
-            let status = '';
-            let location = (player.isOnline || player.isAlive) ? `${player.pos.string}\n` : '-\n';
-
-            if (player.isOnline) {
-                const isAfk = player.getAfkSeconds() >= Constants.AFK_TIME_SECONDS;
-                const afkTime = player.getAfkTime('dhs');
-
-                status += (isAfk) ? Constants.AFK_EMOJI : Constants.ONLINE_EMOJI;
-                status += (player.isAlive) ? ((isAfk) ? Constants.SLEEPING_EMOJI : Constants.ALIVE_EMOJI) :
-                    Constants.DEAD_EMOJI;
-                status += (Object.keys(instance.serverListLite[rustplus.serverId]).includes(player.steamId)) ?
-                    Constants.PAIRED_EMOJI : '';
-                status += (isAfk) ? ` ${afkTime}\n` : '\n';
-            }
-            else {
-                const offlineTime = player.getOfflineTime('s');
-                status += Constants.OFFLINE_EMOJI;
-                status += (player.isAlive) ? Constants.SLEEPING_EMOJI : Constants.DEAD_EMOJI;
-                status += (Object.keys(instance.serverListLite[rustplus.serverId]).includes(player.steamId)) ?
-                    Constants.PAIRED_EMOJI : '';
-                status += (offlineTime !== null) ? offlineTime : '';
-                status += '\n';
-            }
-
-            if (totalCharacters + (name.length + status.length + location.length) >=
-                Constants.EMBED_MAX_TOTAL_CHARACTERS) {
-                break;
-            }
-
-            if ((teammateNameCharacters + name.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS ||
-                (teammateStatusCharacters + status.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS ||
-                (teammateLocationCharacters + location.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS) {
-                fieldIndex += 1;
-
-                teammateName.push('');
-                teammateStatus.push('');
-                teammateLocation.push('');
-
-                teammateNameCharacters = 0;
-                teammateStatusCharacters = 0;
-                teammateLocationCharacters = 0;
-            }
-
-            teammateNameCharacters += name.length;
-            teammateStatusCharacters += status.length;
-            teammateLocationCharacters += location.length;
-
-            totalCharacters += name.length + status.length + location.length;
-
-            teammateName[fieldIndex] += name;
-            teammateStatus[fieldIndex] += status;
-            teammateLocation[fieldIndex] += location;
-        }
-
-        const fields = [];
-        for (let i = 0; i < (fieldIndex + 1); i++) {
-            fields.push({
-                name: i === 0 ? teamMemberFieldName : '\u200B',
-                value: teammateName[i] !== '' ? teammateName[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
-            fields.push({
-                name: i === 0 ? statusFieldName : '\u200B',
-                value: teammateStatus[i] !== '' ? teammateStatus[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
-            fields.push({
-                name: i === 0 ? locationFieldName : '\u200B',
-                value: teammateLocation[i] !== '' ? teammateLocation[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
-        }
-
-        return module.exports.getEmbed({
-            title: title,
-            color: Constants.COLOR_DEFAULT,
-            thumbnail: 'attachment://team_info_logo.png',
-            footer: { text: footer },
-            fields: fields,
-            timestamp: true
         });
     },
 
