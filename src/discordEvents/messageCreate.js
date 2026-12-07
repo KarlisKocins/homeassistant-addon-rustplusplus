@@ -54,7 +54,13 @@ module.exports = {
                 user: `${message.author.username} (${message.author.id})`,
                 message: message.cleanContent
             }));
+            /* Tell the sender whether it went to the game: ✅ sent, 🔇 bot muted in game, 💤 no
+               teammate online (the game drops team messages then). */
+            let reaction = '✅';
+            if (rustplus.generalSettings.muteInGameBotMessages) reaction = '🔇';
+            else if (rustplus.team === null || rustplus.team.allOffline) reaction = '💤';
             await rustplus.sendInGameMessage(`${message.author.username}: ${message.cleanContent}`);
+            await message.react(reaction).catch(() => { });
         }
     },
 }

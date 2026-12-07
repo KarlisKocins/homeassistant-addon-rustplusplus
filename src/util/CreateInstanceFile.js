@@ -101,6 +101,12 @@ module.exports = (client, guild) => {
         }
         delete instance.marketSubscriptionList;
 
+        /* 3.9.0: #settings became three panels; rebuild it once. */
+        if (!Array.isArray(instance.settingsPanelMessageIds)) {
+            instance.settingsPanelMessageIds = [];
+            if (!instance.firstTime) instance.rebuildSettingsMenu = true;
+        }
+
         if (!instance.hasOwnProperty('channelId')) {
             instance.channelId = {
                 category: null,

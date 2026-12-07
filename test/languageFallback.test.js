@@ -61,6 +61,8 @@ test('Russian is no longer shipped', () => {
     const actors = JSON.parse(Fs.readFileSync(Path.join(ROOT, 'src', 'staticFiles', 'actors.json'), 'utf8'));
     assert.strictEqual(Object.hasOwn(actors, 'ru'), false);
 
-    const logos = Fs.readdirSync(Path.join(ROOT, 'src', 'resources', 'images', 'settings'));
+    /* The per-language settings header images were removed in 3.9.0 (settings became panels). */
+    const logoDir = Path.join(ROOT, 'src', 'resources', 'images', 'settings');
+    const logos = Fs.existsSync(logoDir) ? Fs.readdirSync(logoDir) : [];
     assert.deepStrictEqual(logos.filter(file => file.endsWith('_ru.png')), []);
 });

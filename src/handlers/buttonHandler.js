@@ -24,6 +24,7 @@ const Battlemetrics = require('../structures/Battlemetrics.js');
 const Config = require('../../config');
 const DiscordEmbeds = require('../discordTools/discordEmbeds.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const SettingsPanel = require('../discordTools/settingsPanel.js');
 const DiscordTools = require('../discordTools/discordTools.js');
 const SmartSwitchGroupHandler = require('./smartSwitchGroupHandler.js');
 const DiscordButtons = require('../discordTools/discordButtons.js');
@@ -80,6 +81,9 @@ module.exports = async (client, interaction) => {
         client.log(client.intlGet(null, 'warningCap'), str);
         return;
     }
+
+    /* On a #settings panel, answer with the whole re-rendered panel instead of the control's own row. */
+    SettingsPanel.interceptPanelAnswer(client, guildId, interaction);
 
     if (interaction.customId === 'BaseHqRefresh') {
         if (rustplus && rustplus.isOperational) {
@@ -470,7 +474,10 @@ module.exports = async (client, interaction) => {
         const groupsToUpdate = [];
         for (const [entityId, content] of Object.entries(server.switches)) {
             if (!content.reachable) {
-                await DiscordTools.deleteMessageById(guildId, instance.channelId.switches, content.messageId);
+                if (content.messageId) {
+                    await DiscordTools.deleteMessageById(guildId, instance.channelId.switches, content.messageId);
+                }
+                DiscordMessages.refreshDevicePanels(guildId, ids.serverId, 'switches');
                 delete server.switches[entityId];
                 if (Client.ha) Client.ha.removeDiscovery(ids.serverId, entityId, 'switch');
 
@@ -646,7 +653,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'switches');
             return;
         }
 
@@ -707,7 +714,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'switches');
             return;
         }
 
@@ -724,12 +731,15 @@ module.exports = async (client, interaction) => {
         }
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'switches');
             return;
         }
 
-        await DiscordTools.deleteMessageById(guildId, instance.channelId.switches,
-            server.switches[ids.entityId].messageId);
+        if (server.switches[ids.entityId].messageId) {
+            await DiscordTools.deleteMessageById(guildId, instance.channelId.switches,
+                server.switches[ids.entityId].messageId);
+        }
+        const deletedName = server.switches[ids.entityId].name;
 
         delete server.switches[ids.entityId];
         if (Client.ha) Client.ha.removeDiscovery(ids.serverId, ids.entityId, 'switch');
@@ -748,6 +758,11 @@ module.exports = async (client, interaction) => {
             }
         }
         client.setInstance(guildId, instance);
+        DiscordMessages.refreshDevicePanels(guildId, ids.serverId, 'switches');
+        if (!interaction.replied && !interaction.deferred) {
+            await DiscordMessages.closeDeviceCard(interaction,
+                client.intlGet(guildId, 'panelDeviceDeleted', { name: deletedName }));
+        }
     }
     else if (interaction.customId.startsWith('SmartAlarmEveryone')) {
         const ids = JSON.parse(interaction.customId.replace('SmartAlarmEveryone', ''));
@@ -944,7 +959,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'groups');
             return;
         }
 
@@ -985,7 +1000,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'groups');
             return;
         }
 
@@ -1002,7 +1017,7 @@ module.exports = async (client, interaction) => {
         }
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'groups');
             return;
         }
 
@@ -1012,11 +1027,19 @@ module.exports = async (client, interaction) => {
         }
 
         if (server.switchGroups.hasOwnProperty(ids.groupId)) {
-            await DiscordTools.deleteMessageById(guildId, instance.channelId.switchGroups,
-                server.switchGroups[ids.groupId].messageId);
+            if (server.switchGroups[ids.groupId].messageId) {
+                await DiscordTools.deleteMessageById(guildId, instance.channelId.switchGroups,
+                    server.switchGroups[ids.groupId].messageId);
+            }
+            const deletedName = server.switchGroups[ids.groupId].name;
 
             delete server.switchGroups[ids.groupId];
             client.setInstance(guildId, instance);
+            DiscordMessages.refreshDevicePanels(guildId, ids.serverId, 'groups');
+            if (!interaction.replied && !interaction.deferred) {
+                await DiscordMessages.closeDeviceCard(interaction,
+                    client.intlGet(guildId, 'panelDeviceDeleted', { name: deletedName }));
+            }
         }
     }
     else if (interaction.customId.startsWith('GroupAddSwitch')) {
@@ -1024,7 +1047,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'groups');
             return;
         }
 
@@ -1036,7 +1059,7 @@ module.exports = async (client, interaction) => {
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'groups');
             return;
         }
 

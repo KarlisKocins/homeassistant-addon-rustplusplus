@@ -614,6 +614,7 @@ class WebServer {
 
                 // Delete local object
                 delete server.switches[entityId];
+                require('../discordTools/discordMessages.js').refreshDevicePanels(guildId, serverId, 'switches');
                 const Client = require('../../index.js');
                 if (Client.ha) Client.ha.removeDiscovery(serverId, entityId, 'switch');
 
