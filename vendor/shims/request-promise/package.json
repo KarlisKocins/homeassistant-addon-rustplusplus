@@ -1,0 +1,7 @@
+{
+  "name": "request-promise",
+  "version": "4.2.6-rpp.1",
+  "description": "rustplusplus shim: the subset of request-promise that @liamcottle/push-receiver uses, on Node's fetch. Replaces the deprecated request package.",
+  "main": "index.js",
+  "license": "MIT"
+}

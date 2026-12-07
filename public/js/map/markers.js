@@ -106,65 +106,6 @@ const Methods = class {
         });
     }
 
-    drawPersistentPatrolMarkers(ctx) {
-        if (!this.persistentPatrolMarkers?.length) return;
-
-        const now = Date.now();
-        this.persistentPatrolMarkers.forEach(marker => {
-            if (marker.expiresAt <= now) return;
-
-            // Skip grid-only positions as they're shown in minimap info bar
-            if (marker.isGridPosition) return;
-
-            // For world coordinates (if available)
-            if (!marker.x || !marker.y) return;
-
-            const { x, y } = this.worldToCanvas(marker.x, marker.y);
-            const size = 25 / this.scale;
-
-            // Pulsing circle
-            const pulsePhase = (now % 2000) / 2000;
-            const pulseSize = size * (1 + 0.4 * Math.sin(pulsePhase * Math.PI * 2));
-            const opacity = 0.5 + 0.3 * Math.sin(pulsePhase * Math.PI * 2);
-
-            ctx.fillStyle = `rgba(255, 69, 0, ${opacity})`;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-            ctx.lineWidth = 3 / this.scale;
-            ctx.beginPath();
-            ctx.arc(x, y, pulseSize, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Draw explosion emoji
-            ctx.font = `bold ${32 / this.scale}px Arial`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 2 / this.scale;
-            ctx.strokeText('💥', x, y);
-            ctx.fillText('💥', x, y);
-
-            // Draw label
-            if (this.scale > 0.5) {
-                const timeLeft = Math.ceil((marker.expiresAt - now) / 60000);
-                const timeText = timeLeft > 1 ? `${timeLeft}m` : '<1m';
-
-                ctx.font = `bold ${14 / this.scale}px Arial`;
-                ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-                ctx.lineWidth = 3 / this.scale;
-                ctx.strokeText(`Patrol Down - ${marker.location}`, x, y + size + 12 / this.scale);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText(`Patrol Down - ${marker.location}`, x, y + size + 12 / this.scale);
-
-                ctx.font = `bold ${12 / this.scale}px Arial`;
-                ctx.fillStyle = '#ff4500';
-                ctx.strokeText(`⏱️ ${timeText}`, x, y + size + 26 / this.scale);
-                ctx.fillText(`⏱️ ${timeText}`, x, y + size + 26 / this.scale);
-            }
-        });
-    }
-
     drawPlayerTrails(ctx) {
         const players = this.serverData.team?.players || [];
         if (!players.length) return;

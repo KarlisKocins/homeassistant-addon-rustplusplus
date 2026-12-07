@@ -47,7 +47,6 @@ const Methods = class {
         if (!this.serverData) return;
         this.updateServerInfo();
         this.updateTeamList();
-        this.updateEventsList();
         this.updateTelemetry();
     }
 
@@ -383,77 +382,6 @@ const Methods = class {
         });
     }
 
-    /* Classify a plain event string into a severity + icon for the feed */
-    classifyEvent(text) {
-        const l = (text || '').toLowerCase();
-        if (l.includes('heli') || l.includes('helicopter') || l.includes('helicóptero')) return { sev: 'sev-crit', icon: '🚁' };
-        if (l.includes('chinook')) return { sev: 'sev-info', icon: '🚁' };
-        if (l.includes('destroyed') || l.includes('bradley')) return { sev: 'sev-good', icon: '💥' };
-        if (l.includes('cargo') || l.includes('barco')) return { sev: 'sev-warn', icon: '🚢' };
-        if (l.includes('crate') || l.includes('caja')) return { sev: 'sev-warn', icon: '📦' };
-        if (l.includes('oil') || l.includes('rig')) return { sev: 'sev-warn', icon: '🛢️' };
-        if (l.includes('vendor') || l.includes('vendedor') || l.includes('shop')) return { sev: 'sev-info', icon: '🛒' };
-        if (l.includes('deep sea')) return { sev: 'sev-info', icon: '🌊' };
-        return { sev: 'sev-info', icon: '📡' };
-    }
-
-    updateEventsList() {
-        const events = this.serverData?.events?.all || [];
-        const eventsList = document.getElementById('eventsList');
-        eventsList.innerHTML = events.length === 0 ? '<div class="timeline-empty">No recent events</div>' : '';
-
-        // First load: initialize without creating notifications
-        if (!this.previousEvents) {
-            this.previousEvents = [...events];
-
-            events.slice(0, 10).forEach(event => {
-                eventsList.appendChild(this.createTimelineItem(event));
-            });
-            return;
-        }
-
-        // Compare with previous events (only after first load)
-        const newEvents = events.filter(event => !this.previousEvents.includes(event));
-
-        // Create notifications only for truly new events
-        newEvents.forEach(event => {
-            if (this.notificationManager) {
-                let eventType = 'cargo';
-                const eventLower = event.toLowerCase();
-
-                if (eventLower.includes('cargo') || eventLower.includes('barco')) {
-                    eventType = 'cargo';
-                } else if (eventLower.includes('heli') || eventLower.includes('helicóptero') || eventLower.includes('helicopter')) {
-                    eventType = 'heli';
-                } else if (eventLower.includes('crate') || eventLower.includes('caja')) {
-                    eventType = 'crate';
-                } else if (eventLower.includes('raid') || eventLower.includes('ataque')) {
-                    eventType = 'raid';
-                }
-
-                this.notificationManager.addNotification(eventType, event);
-            }
-        });
-
-        this.previousEvents = [...events];
-
-        events.slice(0, 10).forEach(event => {
-            eventsList.appendChild(this.createTimelineItem(event));
-        });
-    }
-
-    createTimelineItem(eventText) {
-        const { sev, icon } = this.classifyEvent(eventText);
-        const div = document.createElement('div');
-        div.className = `feed-item ${sev}`;
-        div.innerHTML = `
-            <div class="stripe"></div>
-            <div class="fic">${icon}</div>
-            <div class="ftxt"><div class="fh">${this.escapeHtml(eventText)}</div></div>
-            <div class="fwhen">now</div>`;
-        return div;
-    }
-
     /* Populate the telemetry strip above the map from live server data */
     updateTelemetry() {
         const strip = document.getElementById('telemetryStrip');
@@ -505,17 +433,6 @@ const Methods = class {
             const d = Math.floor(ageS / 86400), hh = Math.floor((ageS % 86400) / 3600);
             set('tmWipe', d > 0 ? `${d}<small>d</small> ${hh}<small>h</small>` : `${hh}<small>h</small>`);
             set('tmWipeSub', 'ago' + (info.seed ? ` · seed ${info.seed}` : ''));
-        }
-
-        // Latest event
-        const events = data.events?.all || [];
-        if (events.length) {
-            const { icon } = this.classifyEvent(events[0]);
-            set('tmEvent', `${icon} ${this.escapeHtml(events[0])}`);
-            set('tmEventSub', `${events.length} recent`);
-        } else {
-            set('tmEvent', 'Quiet');
-            set('tmEventSub', 'No recent events');
         }
     }
 

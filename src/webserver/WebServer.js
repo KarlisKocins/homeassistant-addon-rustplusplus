@@ -27,10 +27,9 @@ const StatisticsTracker = require('../statistics/StatisticsTracker');
 const setupStatisticsRoutes = require('./StatisticsRoutes');
 const Auth = require('./Auth');
 const AuthTokens = require('../util/authTokens');
-const RustRelay = require('../util/rustRelay');
 const RustLogin = require('../util/rustLogin');
 const RustAccount = require('../util/rustAccount');
-const Userscript = require('./userscript');
+const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
 
 // Cache node-fetch import to avoid dynamic import on every request
@@ -118,8 +117,12 @@ class WebServer {
             10, 5 * 60 * 1000, 'Too many login attempts. Please try again later.');
 
         this.app.post('/api/auth/login', loginRateLimit, (req, res) => {
+            if (this.auth.loginsBlocked()) {
+                return res.status(429).json({ success: false, error: 'Too many failed logins. Please try again later.' });
+            }
             const password = req.body?.password;
             if (!this.auth.checkPassword(password)) {
+                this.auth.recordFailedLogin();
                 return res.status(401).json({ success: false, error: 'Invalid password' });
             }
             res.set('Set-Cookie', this.auth.sessionCookieValue(req));
@@ -151,8 +154,6 @@ class WebServer {
             20, 5 * 60 * 1000, 'Too many token updates. Please try again later.');
         const listRateLimit = createRateLimitMiddleware(
             120, 5 * 60 * 1000, 'Too many requests. Please try again later.');
-        const pushRateLimit = createRateLimitMiddleware(
-            10, 5 * 60 * 1000, 'Too many token pushes. Please try again later.');
 
         this.app.get('/api/credentials', listRateLimit, (req, res) => {
             const guilds = [];
@@ -162,42 +163,7 @@ class WebServer {
                 const guild = this.client.guilds.cache.get(guildId);
                 guilds.push({ guildId: guildId, guildName: guild ? guild.name : guildId, accounts: accounts });
             }
-            res.json({ loginUrl: RustRelay.LOGIN_URL, webuiPort: this.port, guilds: guilds });
-        });
-
-        /* The companion userscript for one account. Generating it replaces that account's push key,
-           so a script downloaded earlier stops working. */
-        this.app.post('/api/credentials/:guildId/:steamId/userscript', tokenRateLimit, (req, res) => {
-            const { guildId, steamId } = req.params;
-            if (!/^\d{1,32}$/.test(guildId) || !hasOwn(this.client.instances, guildId)) {
-                return res.status(404).json({ error: 'Guild instance not found' });
-            }
-
-            const baseUrl = Userscript.normaliseBaseUrl(req.body ? req.body.baseUrl : undefined);
-            if (!baseUrl) return res.status(400).json({ error: 'Enter the WebUI address, e.g. http://192.168.1.10:3001' });
-
-            const key = AuthTokens.createPushKey(guildId, steamId);
-            if (!key) return res.status(404).json({ error: 'No credentials registered for that account' });
-
-            res.json({
-                filename: `rustplusplus-token-${steamId}.user.js`,
-                script: Userscript.buildUserscript({ baseUrl: baseUrl, key: key, steamId: steamId })
-            });
-        });
-
-        /* Called by the userscript from the Facepunch login page, so there is no WebUI session: the
-           push key is the credential. Throttled per client address. */
-        this.app.post('/api/relay-token/push', pushRateLimit, (req, res) => {
-            const key = req.body ? req.body.key : undefined;
-            const token = req.body ? req.body.token : undefined;
-            if (typeof key !== 'string' || typeof token !== 'string' || token.length === 0 || token.length > 4096) {
-                return res.status(400).json({ error: 'key and token are required' });
-            }
-
-            const result = AuthTokens.pushToken(this.client, key, token);
-            if (!result.ok) return res.status(result.status).json({ error: result.error });
-
-            res.json({ success: true, expiresAt: result.expiresAt });
+            res.json({ guilds: guilds });
         });
 
         /* Get a token through the add-on: Steam QR login (approved in the Steam mobile app), then
@@ -232,6 +198,25 @@ class WebServer {
             }
             return { credentials: { accountName, password, steamGuardCode } };
         };
+        /* Opt-in automatic renewal: with autoRenew: true in the body the login also keeps the Steam
+           refresh token (see tokenRenewal.js). Wraps the onToken of a login so the refresh token is
+           only stored once the Rust+ token itself was accepted. */
+        const loginDeps = (req, login) => ({
+            credentials: login.credentials,
+            keepRefreshToken: !!(req.body && req.body.autoRenew === true)
+        });
+        const withRenewal = (guildId, save) => async (found, extra) => {
+            const saved = await save(found);
+            if (saved && saved.ok && extra && extra.steamRefreshToken) {
+                const renewal = TokenRenewal.enable(guildId, found.steamId, extra.steamRefreshToken);
+                if (renewal.ok) saved.autoRenewUntil = renewal.until;
+                else {
+                    this.client.log(this.client.intlGet(null, 'warningCap'),
+                        `Automatic renewal not turned on for ${found.steamId}: ${renewal.error}`, 'warn');
+                }
+            }
+            return saved;
+        };
         const loginStarted = (result) => ({
             loginId: result.loginId,
             qrImage: result.qrImage,
@@ -247,11 +232,18 @@ class WebServer {
             const login = loginCredentials(req, res);
             if (!login) return;
 
-            const result = await RustLogin.startLogin(account.owner, (found) =>
-                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token),
-            { credentials: login.credentials });
+            const result = await RustLogin.startLogin(account.owner, withRenewal(account.guildId, (found) =>
+                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token)),
+            loginDeps(req, login));
             if (!result.ok) return res.status(502).json({ error: result.error });
             res.json(loginStarted(result));
+        });
+
+        /* Turn automatic renewal off: deletes the stored Steam refresh token. */
+        this.app.delete('/api/credentials/:guildId/:steamId/auto-renew', tokenRateLimit, (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+            res.json({ success: true, removed: TokenRenewal.disable(account.guildId, account.steamId) });
         });
 
         this.app.post('/api/credentials/:guildId/:steamId/steam-login/:loginId/code', tokenRateLimit, async (req, res) => {
@@ -323,9 +315,9 @@ class WebServer {
             const login = loginCredentials(req, res);
             if (!login) return;
 
-            const result = await RustLogin.startLogin(`${guild.id}:add`, (found) =>
-                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId),
-            { credentials: login.credentials });
+            const result = await RustLogin.startLogin(`${guild.id}:add`, withRenewal(guild.id, (found) =>
+                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId)),
+            loginDeps(req, login));
             if (!result.ok) return res.status(502).json({ error: result.error });
             res.json(loginStarted(result));
         });
@@ -437,50 +429,6 @@ class WebServer {
             }
         });
 
-        /* Get item icon (proxied from rusthelp CDN, cached in memory) */
-        this.itemIconCache = new Map();
-        this.app.get('/api/items/icon/:itemId', async (req, res) => {
-            const itemId = `${parseInt(req.params.itemId, 10)}`;
-
-            const cached = this.itemIconCache.get(itemId);
-            if (cached !== undefined) {
-                if (cached === null) return res.status(404).json({ error: 'Icon not found' });
-                res.set('Content-Type', 'image/png');
-                res.set('Cache-Control', 'public, max-age=604800, immutable');
-                return res.send(cached);
-            }
-
-            const shortname = this.client.items.getShortName(itemId);
-            if (!shortname) {
-                this.itemIconCache.set(itemId, null);
-                return res.status(404).json({ error: 'Unknown item' });
-            }
-
-            try {
-                const fetch = await getFetch();
-                /* The CDN rejects requests without a browser-like User-Agent */
-                const response = await fetch(
-                    `https://cdn.rusthelp.com/images/256/${encodeURIComponent(shortname)}.png`,
-                    { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) rustplusplus-addon' } });
-
-                if (!response.ok) {
-                    /* Negative-cache real 404s so we do not hammer the CDN;
-                       transient errors are not cached and can be retried */
-                    if (response.status === 404) this.itemIconCache.set(itemId, null);
-                    return res.status(404).json({ error: 'Icon not found' });
-                }
-
-                const buffer = Buffer.from(await response.arrayBuffer());
-                this.itemIconCache.set(itemId, buffer);
-
-                res.set('Content-Type', 'image/png');
-                res.set('Cache-Control', 'public, max-age=604800, immutable');
-                res.send(buffer);
-            } catch (error) {
-                res.status(404).json({ error: 'Icon not found' });
-            }
-        });
-
         /* Get map image for a specific guild */
         this.app.get('/api/map/:guildId', (req, res) => {
             const { guildId } = req.params;
@@ -515,41 +463,6 @@ class WebServer {
             res.json(switches);
         });
 
-        /* Get notification settings for a specific guild */
-        this.app.get('/api/server/:guildId/notification-settings', (req, res) => {
-            const { guildId } = req.params;
-            const instance = this.client.getInstance(guildId);
-            if (!instance) {
-                return res.status(404).json({ error: 'Guild instance not found' });
-            }
-            res.json(instance.notificationSettings || {});
-        });
-
-        /* Update notification settings for a specific guild */
-        this.app.post('/api/server/:guildId/notification-settings', async (req, res) => {
-            const { guildId } = req.params;
-            const settings = req.body;
-            const instance = this.client.getInstance(guildId);
-            if (!instance) {
-                return res.status(404).json({ error: 'Guild instance not found' });
-            }
-
-            if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
-                return res.status(400).json({ error: 'Invalid settings payload' });
-            }
-
-            for (const [key, value] of Object.entries(settings)) {
-                if (!isSafeObjectKey(key)) continue;
-                if (hasOwn(instance.notificationSettings, key) && instance.notificationSettings[key]) {
-                    instance.notificationSettings[key].discord = value;
-                }
-            }
-
-            this.client.setInstance(guildId, instance);
-            res.json({ success: true, settings: instance.notificationSettings });
-        });
-
-        /* Toggle a switch */
         this.app.post('/api/switch/:guildId/:entityId', async (req, res) => {
             const { guildId, entityId } = req.params;
             const { active } = req.body; // Expect boolean or 'toggle' or undefined (if simple toggle supported?)
@@ -1219,25 +1132,9 @@ class WebServer {
                 }))
             } : null,
             mapMarkers: rustplus.mapMarkers ? {
-                players: rustplus.mapMarkers.players,
-                vendingMachines: rustplus.mapMarkers.vendingMachines.map(vm => ({
-                    ...vm,
-                    sellOrders: vm.sellOrders.map(order => ({
-                        ...order,
-                        itemName: this.getItemNameCached(order.itemId),
-                        currencyName: this.getItemNameCached(order.currencyId)
-                    }))
-                })),
-                ch47s: rustplus.mapMarkers.ch47s,
-                cargoShips: rustplus.mapMarkers.cargoShips,
-                patrolHelicopters: rustplus.mapMarkers.patrolHelicopters,
-                genericRadiuses: rustplus.mapMarkers.genericRadiuses,
-                travelingVendors: rustplus.mapMarkers.travelingVendors,
-                patrolHelicopterDestroyedLocation: rustplus.mapMarkers.patrolHelicopterDestroyedLocation,
-                timeSincePatrolHelicopterWasDestroyed: rustplus.mapMarkers.timeSincePatrolHelicopterWasDestroyed
+                players: rustplus.mapMarkers.players
             } : null,
             markers: rustplus.markers || {},
-            events: rustplus.events || { all: [], cargo: [], heli: [], small: [], large: [], chinook: [] },
             switches: serverInfo?.switches || {},
             switchGroups: serverInfo?.switchGroups || {},
             trackers: this.enrichTrackersWithPlayerData(guildId, instance.trackers || {})
@@ -1248,18 +1145,6 @@ class WebServer {
         this.lastCacheUpdate[guildId] = now;
 
         return data;
-    }
-
-    /* Item catalog is static: memoize name lookups instead of hitting getName
-       twice per sell order on every rebuild */
-    getItemNameCached(itemId) {
-        if (!this.itemNameCache) this.itemNameCache = new Map();
-        let name = this.itemNameCache.get(itemId);
-        if (name === undefined) {
-            name = this.client.items.getName(itemId);
-            this.itemNameCache.set(itemId, name);
-        }
-        return name;
     }
 
     enrichTrackersWithPlayerData(guildId, trackers) {

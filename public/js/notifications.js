@@ -6,21 +6,6 @@ export class NotificationManager {
             // Core/FCM
             death: true,
             raid: true,
-            // Bot Settings (mapped to notificationSettingsTemplate keys)
-            cargoShipDetectedSetting: true,
-            cargoShipLeftSetting: true,
-            cargoShipEgressSetting: true,
-            cargoShipDockingAtHarborSetting: true,
-            patrolHelicopterDetectedSetting: true,
-            patrolHelicopterLeftSetting: true,
-            patrolHelicopterDestroyedSetting: true,
-            lockedCrateOilRigUnlockedSetting: true,
-            heavyScientistCalledSetting: true,
-            chinook47DetectedSetting: true,
-            travelingVendorDetectedSetting: true,
-            travelingVendorHaltedSetting: true,
-            travelingVendorLeftSetting: true,
-            vendingMachineDetectedSetting: true,
             achievement: true
         };
         // Temp settings buffer for cancel functionality
@@ -131,29 +116,6 @@ export class NotificationManager {
                 this.settings = { ...this.settings, ...JSON.parse(saved) };
             } catch (e) { console.error('Error loading notification settings', e); }
         }
-
-        // Also try to sync from server if possible
-        this.syncSettingsFromServer();
-    }
-
-    async syncSettingsFromServer() {
-        if (!window.rustplusUI?.currentGuildId) return;
-
-        try {
-            const res = await fetch(`${window.RPP_BASE}/api/server/${window.rustplusUI.currentGuildId}/notification-settings`);
-            if (res.ok) {
-                const serverSettings = await res.json();
-                // Map server settings (discord toggle) to our simple local settings
-                for (const [key, config] of Object.entries(serverSettings)) {
-                    if (this.settings.hasOwnProperty(key)) {
-                        this.settings[key] = config.discord;
-                    }
-                }
-                this.renderSettingsInputs();
-            }
-        } catch (e) {
-            console.error('Failed to sync settings from server', e);
-        }
     }
 
     loadNotifications() {
@@ -222,30 +184,9 @@ export class NotificationManager {
         });
     }
 
-    async saveSettingsChanges() {
+    saveSettingsChanges() {
         this.settings = { ...this.tempSettings };
         this.saveSettings();
-
-        // Push settings to server
-        if (window.rustplusUI?.currentGuildId) {
-            try {
-                // Prepare settings to update (ignoring fcm keys like death/raid for the bot core sync)
-                const botSettings = {};
-                Object.keys(this.settings).forEach(key => {
-                    if (key.endsWith('Setting')) {
-                        botSettings[key] = this.settings[key];
-                    }
-                });
-
-                await fetch(`${window.RPP_BASE}/api/server/${window.rustplusUI.currentGuildId}/notification-settings`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(botSettings)
-                });
-            } catch (e) {
-                console.error('Failed to save settings to server', e);
-            }
-        }
 
         this.closeSettingsPanel();
 

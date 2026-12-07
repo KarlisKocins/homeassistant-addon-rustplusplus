@@ -7,7 +7,6 @@
     The token is a login secret and is never logged or returned by any API.
 */
 
-const Crypto = require('crypto');
 
 const InstanceUtils = require('./instanceUtils.js');
 const RustRelay = require('./rustRelay.js');
@@ -64,55 +63,6 @@ function getAccountHealth(guildId, steamId, credentials = readCredentials(guildI
     };
 }
 
-/*
-    Push keys let the companion userscript store a token without a WebUI login: the userscript runs
-    on the Facepunch login page, outside any session. A key belongs to one account and can do one
-    thing, store a token for that account (which still has to be a valid, unexpired token for that
-    Steam id). Only a hash is stored; the key itself exists in the downloaded script. Creating a new
-    key replaces the old one.
-*/
-function hashPushKey(key) {
-    return Crypto.createHash('sha256').update(key).digest('hex');
-}
-
-function createPushKey(guildId, steamId) {
-    const credentials = readCredentials(guildId);
-    const account = getAccount(credentials, steamId);
-    if (!account) return null;
-
-    const key = `${guildId}.${steamId}.${Crypto.randomBytes(24).toString('hex')}`;
-    account.rustplus_push_key = hashPushKey(key);
-    InstanceUtils.writeCredentialsFile(guildId, credentials);
-    return key;
-}
-
-/* The account a push key belongs to, or null if the key is malformed, unknown or replaced. */
-function verifyPushKey(key) {
-    if (typeof key !== 'string' || key.length > 256) return null;
-    const match = key.match(/^(\d{1,32})\.(\d{17})\.[0-9a-f]{48}$/);
-    if (!match) return null;
-
-    const [, guildId, steamId] = match;
-    const credentials = readCredentials(guildId);
-    const account = getAccount(credentials, steamId);
-    const stored = account ? account.rustplus_push_key : null;
-    if (typeof stored !== 'string') return null;
-
-    const expected = Buffer.from(stored, 'hex');
-    const actual = Buffer.from(hashPushKey(key), 'hex');
-    if (expected.length !== actual.length || !Crypto.timingSafeEqual(expected, actual)) return null;
-    return { guildId, steamId };
-}
-
-/* Store a token on behalf of the userscript. Returns { ok, error, status } with an HTTP status. */
-function pushToken(client, key, rawToken) {
-    const owner = verifyPushKey(key);
-    if (!owner) return { ok: false, status: 401, error: 'Unknown or replaced push key.' };
-
-    const saved = saveAuthToken(client, owner.guildId, owner.steamId, rawToken);
-    return saved.ok ? { ...saved, status: 200 } : { ...saved, status: 400 };
-}
-
 /* Accounts (without secrets) of a guild, for the WebUI. */
 function listAccounts(guildId) {
     const credentials = readCredentials(guildId);
@@ -126,7 +76,7 @@ function listAccounts(guildId) {
             status: health.status,
             expiresAt: health.expiresAt,
             rejected: health.rejected,
-            autoPush: typeof getAccount(credentials, steamId).rustplus_push_key === 'string'
+            autoRenew: require('./tokenRenewal.js').status(credentials[steamId])
         };
     });
 }
@@ -312,9 +262,12 @@ async function checkAllTokens(client) {
 function startTokenWatcher(client) {
     if (client.tokenWatcher) return;
 
-    const run = () => checkAllTokens(client).catch((e) => {
-        client.log(client.intlGet(null, 'errorCap'), `Rust+ token check failed: ${e.message}`, 'error');
-    });
+    /* Opt-in renewal first, so a token it renews is not warned about. */
+    const run = () => require('./tokenRenewal.js').renewDueTokens(client)
+        .then(() => checkAllTokens(client))
+        .catch((e) => {
+            client.log(client.intlGet(null, 'errorCap'), `Rust+ token check failed: ${e.message}`, 'error');
+        });
     client.tokenWatcher = setInterval(run, WATCH_INTERVAL_MS);
     client.tokenWatcher.unref();
     run();
@@ -326,9 +279,6 @@ module.exports = {
     listAccounts,
     publishAccountHealth,
     saveAuthToken,
-    createPushKey,
-    verifyPushKey,
-    pushToken,
     notifyOwner,
     onRelayBlocked,
     checkAllTokens,

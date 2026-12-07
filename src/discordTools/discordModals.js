@@ -57,34 +57,6 @@ module.exports = {
         return modal;
     },
 
-    getCustomTimersEditModal(guildId, serverId) {
-        const instance = Client.client.getInstance(guildId);
-        const server = instance.serverList[serverId];
-        const identifier = JSON.stringify({ "serverId": serverId });
-
-        const modal = module.exports.getModal({
-            customId: `CustomTimersEdit${identifier}`,
-            title: Client.client.intlGet(guildId, 'customTimerEditDesc')
-        });
-
-        modal.addComponents(
-            new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
-                customId: 'CargoShipEgressTime',
-                label: Client.client.intlGet(guildId, 'customTimerEditCargoShipEgressLabel'),
-                value: `${server.cargoShipEgressTimeMs / 1000}`,
-                style: Discord.TextInputStyle.Short
-            })),
-            new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
-                customId: 'OilRigCrateUnlockTime',
-                label: Client.client.intlGet(guildId, 'customTimerEditCrateOilRigUnlockLabel'),
-                value: `${server.oilRigLockedCrateUnlockTimeMs / 1000}`,
-                style: Discord.TextInputStyle.Short
-            }))
-        );
-
-        return modal;
-    },
-
     getSmartSwitchEditModal(guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].switches[entityId];

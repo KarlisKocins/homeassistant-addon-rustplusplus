@@ -184,6 +184,12 @@ QR code and the "Open in the Steam app" button need the Steam phone app.
 Do the same again: `/credentials login` in Discord, or **Get token with the Steam app** in the WebUI.
 The account is kept; only its token is renewed.
 
+Or let the add-on do it: tick **Renew the token automatically** in the WebUI, or use
+`/credentials login auto_renew:True`. This keeps your Steam login in the add-on data for about 200 days,
+which also gives web access to your Steam account, so read
+[Automatic renewal](../DOCS.md#rust-auth-token-relay-connection) first. It is off by default, and
+`/credentials stop_auto_renew` turns it off again.
+
 ### Still have a credentials file from the credential application?
 
 That works too: `/credentials add` with the values from the application, then add a token with one of
@@ -213,12 +219,12 @@ Once connected, you can set up various features:
 - Smart switch automation includes `AUTO-NIGHT-ANY-ONLINE` (on only at night while any teammate is online; off during daytime or when all teammates are offline)
 
 ### Notifications
-- Configure event notifications (heli, cargo ship, etc.)
+- Choose the in-game notifications (teammate connections, AFK, deaths) in `#settings`
 - Set up team chat bridging
 
 ### Information Channels
 - The bot will create information channels automatically
-- These show server status, events, and team information
+- These show server status and team information
 
 ### Discord Bot Presence
 - When connected, the bot's Discord status displays the server name and online teammate count

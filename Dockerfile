@@ -20,7 +20,7 @@ RUN \
 WORKDIR /app
 
 COPY package*.json ./
-COPY vendor/rustplus.js-089cfd3d.tgz ./vendor/rustplus.js-089cfd3d.tgz
+COPY vendor ./vendor
 
 # Install npm dependencies from lockfile for reproducible and faster installs.
 # Foreground scripts + info logs make slow native builds (e.g. aarch64) visible.
@@ -33,11 +33,9 @@ FROM $BUILD_FROM
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# graphicsmagick is required at runtime by the `gm` package
 RUN \
     apk add --no-cache \
-        nodejs \
-        graphicsmagick
+        nodejs
 
 WORKDIR /app
 

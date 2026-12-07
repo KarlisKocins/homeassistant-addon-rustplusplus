@@ -20,12 +20,24 @@ const SESSION_COOKIE = 'rpp_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;      /* 7 days */
 const STATS_TTL_MS = 12 * 60 * 60 * 1000;            /* 12 hours */
 const HA_INGRESS_ADDRESSES = ['172.30.32.2', '::ffff:172.30.32.2'];
+/* Failed password logins allowed from all addresses together per window. The per-address limit
+   does not help behind a reverse proxy (every client has the proxy's address) or against many
+   addresses. Reaching it blocks direct logins for the window; ingress is not affected. */
+const FAILED_LOGIN_LIMIT = 30;
+const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const SHORT_PASSWORD = 12;
 
 class Auth {
     constructor(client) {
         this.client = client;
         this.secret = this.loadOrCreateSecret();
         this.password = this.resolvePassword();
+        /* Session cookies are signed with a key bound to the configured password, so changing
+           webui_password ends every session signed before. (A generated token is not bound: it
+           changes on each restart, which would log everyone out.) */
+        const configured = typeof Config.webui.password === 'string' ? Config.webui.password : '';
+        this.signingKey = Crypto.scryptSync(`webui-session:${configured}`, this.secret, 32);
+        this.failedLogins = [];
     }
 
     /* Persist a random secret under /data so cookies stay valid across restarts */
@@ -58,6 +70,10 @@ class Auth {
     resolvePassword() {
         const configured = Config.webui.password;
         if (typeof configured === 'string' && configured.length > 0) {
+            if (configured.length < SHORT_PASSWORD) {
+                this.client.log('WARNING', `WebUI: webui_password is shorter than ${SHORT_PASSWORD} characters. ` +
+                    'If the WebUI can be reached from the internet, use a long random password.');
+            }
             return configured;
         }
 
@@ -72,7 +88,7 @@ class Auth {
     }
 
     hmac(payload) {
-        return Crypto.createHmac('sha256', this.secret).update(payload).digest('hex');
+        return Crypto.createHmac('sha256', this.signingKey).update(payload).digest('hex');
     }
 
     signToken(scope, expiresAt) {
@@ -103,6 +119,20 @@ class Auth {
             return false;
         }
         return Crypto.timingSafeEqual(a, b);
+    }
+
+    /* Whether password logins are paused because of too many failures from all addresses. */
+    loginsBlocked(now = Date.now()) {
+        this.failedLogins = this.failedLogins.filter(at => at > now - FAILED_LOGIN_WINDOW_MS);
+        return this.failedLogins.length >= FAILED_LOGIN_LIMIT;
+    }
+
+    recordFailedLogin(now = Date.now()) {
+        this.failedLogins.push(now);
+        if (this.failedLogins.length === FAILED_LOGIN_LIMIT) {
+            this.client.log('WARNING', `WebUI: ${FAILED_LOGIN_LIMIT} failed logins in ` +
+                `${FAILED_LOGIN_WINDOW_MS / 60000} minutes; password logins are paused. Someone may be guessing the password.`);
+        }
     }
 
     parseCookies(cookieHeader) {
@@ -176,9 +206,7 @@ class Auth {
             '/style.css',
             '/api/auth/login',
             '/api/auth/status',
-            '/api/health',
-            /* Authenticated by its own per-account push key, see authTokens.pushToken */
-            '/api/relay-token/push'
+            '/api/health'
         ]);
 
         return (req, res, next) => {

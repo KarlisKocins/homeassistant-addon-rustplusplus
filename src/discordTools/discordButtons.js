@@ -85,11 +85,6 @@ module.exports = {
             label: Client.client.intlGet(guildId, 'deleteUnreachableDevicesCap'),
             style: PRIMARY
         });
-        const customTimersButton = module.exports.getButton({
-            customId: `CustomTimersEdit${identifier}`,
-            label: Client.client.intlGet(guildId, 'customTimersCap'),
-            style: PRIMARY
-        });
         const trackerButton = module.exports.getButton({
             customId: `CreateTracker${identifier}`,
             label: Client.client.intlGet(guildId, 'createTrackerCap'),
@@ -127,7 +122,7 @@ module.exports = {
                     connectionButton, linkButton, battlemetricsButton, editButton, deleteButton
                 ),
                 new Discord.ActionRowBuilder().addComponents(
-                    customTimersButton, trackerButton, groupButton
+                    trackerButton, groupButton
                 ),
                 new Discord.ActionRowBuilder().addComponents(
                     deleteUnreachableDevicesButton
@@ -140,7 +135,7 @@ module.exports = {
                     connectionButton, linkButton, editButton, deleteButton
                 ),
                 new Discord.ActionRowBuilder().addComponents(
-                    customTimersButton, groupButton
+                    groupButton
                 ),
                 new Discord.ActionRowBuilder().addComponents(
                     deleteUnreachableDevicesButton
@@ -291,27 +286,6 @@ module.exports = {
                 customId: 'RecycleDelete',
                 style: SECONDARY,
                 emoji: '🗑️'
-            }));
-    },
-
-    getNotificationButtons: function (guildId, setting, discordActive, inGameActive, voiceActive) {
-        const identifier = JSON.stringify({ "setting": setting });
-
-        return new Discord.ActionRowBuilder().addComponents(
-            module.exports.getButton({
-                customId: `DiscordNotification${identifier}`,
-                label: Client.client.intlGet(guildId, 'discordCap'),
-                style: discordActive ? SUCCESS : DANGER
-            }),
-            module.exports.getButton({
-                customId: `InGameNotification${identifier}`,
-                label: Client.client.intlGet(guildId, 'inGameCap'),
-                style: inGameActive ? SUCCESS : DANGER
-            }),
-            module.exports.getButton({
-                customId: `VoiceNotification${identifier}`,
-                label: Client.client.intlGet(guildId, 'voiceCap'),
-                style: voiceActive ? SUCCESS : DANGER
             }));
     },
 
@@ -490,17 +464,6 @@ module.exports = {
                 customId: 'MapWipeNotifyEveryone',
                 label: '@everyone',
                 style: everyone ? SUCCESS : DANGER
-            }));
-    },
-
-    getItemAvailableNotifyInGameButton: function (guildId, enabled) {
-        return new Discord.ActionRowBuilder().addComponents(
-            module.exports.getButton({
-                customId: 'ItemAvailableNotifyInGame',
-                label: enabled ?
-                    Client.client.intlGet(guildId, 'enabledCap') :
-                    Client.client.intlGet(guildId, 'disabledCap'),
-                style: enabled ? SUCCESS : DANGER
             }));
     },
 

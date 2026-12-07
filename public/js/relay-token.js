@@ -2,10 +2,10 @@
     Rust+ relay token panel (Settings view).
 
     Lists the registered Steam accounts with the state of their Rust+ auth token, gets a new token
-    through a Steam QR login run by the add-on, links to the Facepunch login where a token comes
-    from, lets the user paste one, and offers a per-account
-    userscript that saves the token automatically after every login. The token is write-only: the server never sends it back. The page is
-    built with textContent only, never innerHTML, since guild names come from Discord.
+    through a Steam login run by the add-on (QR code or name, password and Steam Guard), adds new
+    accounts, and lets the user paste a token obtained elsewhere. The token is write-only: the
+    server never sends it back. The page is built with textContent only, never innerHTML, since
+    guild names come from Discord.
 */
 
 const PANEL_ID = 'relayTokenPanel';
@@ -145,6 +145,16 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
     codeGo.type = 'submit';
     codeForm.append(code, codeGo);
 
+    /* Opt-in: keep the Steam login so the add-on renews the Rust+ token by itself. */
+    const renewLabel = element('label', 'relay-token-renew');
+    const renew = element('input');
+    renew.type = 'checkbox';
+    renewLabel.append(renew, element('span', null, ' Renew the token automatically'));
+    const renewHelp = element('p', 'relay-token-help',
+        'Optional. The add-on then keeps this Steam login (a Steam refresh token, valid about 200 days) in its ' +
+        'data folder and uses it to get a new Rust+ token before the old one runs out. Whoever can read the ' +
+        'add-on data could use your Steam account on the web with it. Turn it off any time; that deletes it.');
+
     const cancel = element('button', 'relay-token-cancel', 'Cancel');
     cancel.type = 'button';
     cancel.hidden = true;
@@ -155,6 +165,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
     let timer = null;
     const busy = (on) => {
         start.disabled = on;
+        renew.disabled = on;
         passwordToggle.disabled = on;
         passwordGo.disabled = on;
         cancel.hidden = !on;
@@ -178,7 +189,8 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
             const status = await api('GET', `${base}/${encodeURIComponent(loginId)}`);
             if (status.state === 'done') {
                 stop();
-                show(done(status), false);
+                show(done(status) + (status.autoRenewUntil
+                    ? ` Automatic renewal is on until ${new Date(status.autoRenewUntil * 1000).toLocaleDateString()}.` : ''), false);
                 await refresh();
                 return;
             }
@@ -208,6 +220,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
         show('Starting the login...', false);
         try {
             const body = { ...(getBody ? getBody() : {}), ...extra };
+            if (renew.checked) body.autoRenew = true;
             const login = await api('POST', base, body);
             loginId = login.loginId;
             if (login.qrUrl) {
@@ -274,7 +287,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
         if (id) await api('DELETE', `${base}/${encodeURIComponent(id)}`).catch(() => { /* gone anyway */ });
     });
 
-    box.append(start, passwordToggle, form, qr, codeForm, cancel, message);
+    box.append(renewLabel, renewHelp, start, passwordToggle, form, qr, codeForm, cancel, message);
     return box;
 }
 
@@ -354,29 +367,37 @@ async function saveToken(guildId, steamId, token) {
     return body;
 }
 
-async function downloadUserscript(guildId, steamId, baseUrl) {
-    const response = await fetch(url(`/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(steamId)}/userscript`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseUrl })
-    });
-    if (response.status === 401) {
-        window.location.href = 'login.html';
-        throw new Error('Authentication required');
+/* "Automatic renewal: on until ..." with a Turn off button, or why it stopped. */
+function buildRenewalState(guildId, account, refresh) {
+    const renewal = account.autoRenew || {};
+    if (!renewal.enabled && !renewal.lastError) return null;
+    const box = element('div', 'relay-token-renewal');
+    if (renewal.enabled) {
+        const until = renewal.until ? new Date(renewal.until * 1000).toLocaleDateString() : '-';
+        box.append(element('span', null, `Automatic renewal: on (Steam login valid until ${until}).`));
+        if (renewal.lastError) box.append(element('span', 'relay-token-problem', ` Last attempt failed: ${renewal.lastError}`));
+        const off = element('button', 'relay-token-cancel', 'Turn off');
+        off.type = 'button';
+        off.addEventListener('click', async () => {
+            off.disabled = true;
+            try {
+                await api('DELETE', `/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(account.steamId)}/auto-renew`);
+                await refresh();
+            }
+            catch (error) {
+                off.disabled = false;
+                box.append(element('span', 'relay-token-problem', ` ${error.message}`));
+            }
+        });
+        box.append(off);
     }
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || response.statusText);
-
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([body.script], { type: 'text/javascript' }));
-    link.download = body.filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    else {
+        box.append(element('span', 'relay-token-problem', `Automatic renewal stopped: ${renewal.lastError}`));
+    }
+    return box;
 }
 
-function buildAccount(guildId, account, refresh, webuiPort, webuiLoginUrl) {
+function buildAccount(guildId, account, refresh) {
     const row = element('div', 'relay-token-account');
     const status = describe(account);
 
@@ -418,46 +439,8 @@ function buildAccount(guildId, account, refresh, webuiPort, webuiLoginUrl) {
     button.addEventListener('click', submit);
     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
 
-    /* Automatic saving: a userscript with this account's push key. It talks to the add-on's own
-       port directly, since the Facepunch page cannot reach Home Assistant ingress. */
-    const auto = element('details', 'relay-token-auto');
-    auto.append(element('summary', null, account.autoPush ? 'Automatic saving (installed)' : 'Automatic saving'));
-    auto.append(element('p', 'relay-token-help',
-        'Install Tampermonkey or Violentmonkey, then download and open this script. After that, logging in ' +
-        'at the Facepunch login page saves the token here by itself. Downloading a new script replaces the old one.'));
-    const facepunch = element('a', null, 'Facepunch login page');
-    facepunch.href = webuiLoginUrl;
-    facepunch.target = '_blank';
-    facepunch.rel = 'noopener noreferrer';
-    auto.append(facepunch);
-    const address = element('input', 'relay-token-input');
-    address.type = 'url';
-    address.value = `http://${location.hostname}:${webuiPort}`;
-    address.setAttribute('aria-label', 'Address of Rust++ as reachable from your browser');
-    const download = element('button', 'relay-token-save', 'Download userscript');
-    download.type = 'button';
-    const autoMessage = element('div', 'relay-token-message');
-    autoMessage.setAttribute('role', 'status');
-    download.addEventListener('click', async () => {
-        download.disabled = true;
-        autoMessage.className = 'relay-token-message';
-        autoMessage.textContent = '';
-        try {
-            await downloadUserscript(guildId, account.steamId, address.value);
-            autoMessage.textContent = 'Downloaded. Open the file with your userscript manager to install it.';
-            await refresh();
-        }
-        catch (error) {
-            autoMessage.className = 'relay-token-message relay-token-problem';
-            autoMessage.textContent = error.message;
-        }
-        finally {
-            download.disabled = false;
-        }
-    });
-    auto.append(address, download, autoMessage);
-
-    row.append(head, buildSteamLogin(guildId, account, refresh), input, button, message, auto);
+    const renewal = buildRenewalState(guildId, account, refresh);
+    row.append(head, ...(renewal ? [renewal] : []), buildSteamLogin(guildId, account, refresh), input, button, message);
     return row;
 }
 
@@ -487,7 +470,7 @@ async function render(panel) {
         const section = element('div', 'relay-token-guild');
         if (guilds.length > 1) section.append(element('h4', null, guild.guildName));
         for (const account of guild.accounts) {
-            section.append(buildAccount(guild.guildId, account, refresh, data.webuiPort, data.loginUrl));
+            section.append(buildAccount(guild.guildId, account, refresh));
         }
         if (guild.accounts.length === 0) {
             section.append(element('p', 'relay-token-empty', 'No Rust+ account is registered yet.'));

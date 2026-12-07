@@ -293,7 +293,6 @@ const Methods = class {
     drawMinimapStatusBar(ctx, size) {
         const info = this.serverData.info;
         const time = this.serverData.time;
-        const markers = this.serverData.mapMarkers;
         if (!info || !time) return;
 
         // Single line status bar
@@ -325,58 +324,6 @@ const Methods = class {
         text = `${timeIcon} ${gameTime}`;
         ctx.fillText(text, x, y);
         x += ctx.measureText(text).width;
-
-        // Events
-        if (markers?.patrolHelicopters?.length > 0) {
-            markers.patrolHelicopters.forEach(heli => {
-                const grid = this.worldToGrid(heli.x, heli.y);
-                ctx.fillStyle = '#888';
-                ctx.fillText(' | ', x, y);
-                x += ctx.measureText(' | ').width;
-                ctx.fillStyle = '#ff4444';
-                text = `🚁 ${grid}`;
-                ctx.fillText(text, x, y);
-                x += ctx.measureText(text).width;
-            });
-        }
-
-        if (markers?.cargoShips?.length > 0) {
-            markers.cargoShips.forEach(cargo => {
-                const grid = this.worldToGrid(cargo.x, cargo.y);
-                ctx.fillStyle = '#888';
-                ctx.fillText(' | ', x, y);
-                x += ctx.measureText(' | ').width;
-                ctx.fillStyle = '#ffd700';
-                text = `🚢 ${grid}`;
-                ctx.fillText(text, x, y);
-                x += ctx.measureText(text).width;
-            });
-        }
-
-        if (markers?.ch47s?.length > 0) {
-            markers.ch47s.forEach(ch47 => {
-                const grid = this.worldToGrid(ch47.x, ch47.y);
-                ctx.fillStyle = '#888';
-                ctx.fillText(' | ', x, y);
-                x += ctx.measureText(' | ').width;
-                ctx.fillStyle = '#9c27b0';
-                text = `🚁CH47 ${grid}`;
-                ctx.fillText(text, x, y);
-                x += ctx.measureText(text).width;
-            });
-        }
-
-        const patrolDeath = this.persistentPatrolMarkers?.find(m => m.type === 'heli' && m.expiresAt > Date.now());
-        if (patrolDeath) {
-            const timeLeft = Math.ceil((patrolDeath.expiresAt - Date.now()) / 60000);
-            ctx.fillStyle = '#888';
-            ctx.fillText(' | ', x, y);
-            x += ctx.measureText(' | ').width;
-            ctx.fillStyle = '#ff6644';
-            text = `💥 ${patrolDeath.location} ${timeLeft}m`;
-            ctx.fillText(text, x, y);
-            x += ctx.measureText(text).width;
-        }
     }
 
     async enterPictureInPicture() {

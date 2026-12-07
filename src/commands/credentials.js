@@ -30,6 +30,7 @@ const AuthTokens = require('../util/authTokens.js');
 const DiscordSteamLogin = require('../util/discordSteamLogin.js');
 const InstanceUtils = require('../util/instanceUtils.js');
 const RustRelay = require('../util/rustRelay.js');
+const TokenRenewal = require('../util/tokenRenewal.js');
 
 module.exports = {
     name: 'credentials',
@@ -71,7 +72,14 @@ module.exports = {
                     .setRequired(false)))
             .addSubcommand(subcommand => subcommand
                 .setName('login')
-                .setDescription(client.intlGet(guildId, 'commandsCredentialsLoginDesc')))
+                .setDescription(client.intlGet(guildId, 'commandsCredentialsLoginDesc'))
+                .addBooleanOption(option => option
+                    .setName('auto_renew')
+                    .setDescription(client.intlGet(guildId, 'commandsCredentialsAutoRenewDesc'))
+                    .setRequired(false)))
+            .addSubcommand(subcommand => subcommand
+                .setName('stop_auto_renew')
+                .setDescription(client.intlGet(guildId, 'commandsCredentialsStopAutoRenewDesc')))
             .addSubcommand(subcommand => subcommand
                 .setName('get_token')
                 .setDescription(client.intlGet(guildId, 'commandsCredentialsGetTokenDesc')))
@@ -130,9 +138,15 @@ module.exports = {
             } break;
 
             case 'login': {
-                DiscordSteamLogin.runDiscordLogin(client, interaction).catch((e) => {
+                DiscordSteamLogin.runDiscordLogin(client, interaction, {
+                    autoRenew: interaction.options.getBoolean('auto_renew') === true
+                }).catch((e) => {
                     client.log(client.intlGet(null, 'errorCap'), `Discord Steam login failed: ${e.message}`, 'error');
                 });
+            } break;
+
+            case 'stop_auto_renew': {
+                await stopAutoRenew(client, interaction);
             } break;
 
             case 'get_token': {
@@ -419,5 +433,20 @@ async function setTokenCredentials(client, interaction, verifyId) {
         date: saved.expiresAt ? new Date(saved.expiresAt * 1000).toISOString().slice(0, 10) : '-'
     });
     await client.interactionEditReply(interaction, DiscordEmbeds.getActionInfoEmbed(0, str));
+    client.log(client.intlGet(null, 'infoCap'), str);
+}
+
+/* Turn automatic token renewal off for the member's own Rust+ accounts (deletes the Steam refresh token). */
+async function stopAutoRenew(client, interaction) {
+    const guildId = interaction.guildId;
+    const credentials = InstanceUtils.readCredentialsFile(guildId);
+    const own = Object.keys(credentials).filter(e => e !== 'hoster' && credentials[e] &&
+        credentials[e].discord_user_id === interaction.member.user.id);
+    const stopped = own.filter(steamId => TokenRenewal.disable(guildId, steamId));
+
+    const str = stopped.length > 0
+        ? client.intlGet(guildId, 'credentialsAutoRenewStopped', { steamIds: stopped.join(', ') })
+        : client.intlGet(guildId, 'credentialsAutoRenewNotOn');
+    await client.interactionEditReply(interaction, DiscordEmbeds.getActionInfoEmbed(stopped.length > 0 ? 0 : 1, str));
     client.log(client.intlGet(null, 'infoCap'), str);
 }

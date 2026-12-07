@@ -141,7 +141,7 @@ test('full QR login: token read from the postMessage page and handed to onToken'
     steam.emit('authenticated');
 
     const status = await waitFor(start.loginId, 'g:s');
-    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42, created: false, guard: null });
+    assert.deepStrictEqual(status, { state: 'done', error: null, steamId: STEAM_ID, expiresAt: 42, autoRenewUntil: null, created: false, guard: null });
     assert.deepStrictEqual(saved, [{ token, steamId: STEAM_ID }]);
     assert.ok(!JSON.stringify(status).includes(token), 'status never carries the token');
 
@@ -399,4 +399,55 @@ test('an error in the rust-plus redirect is reported', async () => {
     steam.emit('authenticated');
     const status = await waitFor(start.loginId, 'g:s');
     assert.strictEqual(status.error, 'Facepunch did not give a token (failed). Try again.');
+});
+
+test('keepRefreshToken: the Steam refresh token goes to onToken, and autoRenewUntil to the status', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    steam.refreshToken = 'REFRESH';
+    const extras = [];
+
+    const start = await RustLogin.startLogin('g:s', async (found, extra) => { extras.push(extra); return { ok: true, expiresAt: 42, autoRenewUntil: 99 }; },
+        { http, createSteamSession: () => steam, toQr: async (text) => text, keepRefreshToken: true });
+    steam.emit('authenticated');
+    const status = await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(status.state, 'done');
+    assert.strictEqual(status.autoRenewUntil, 99);
+    assert.deepStrictEqual(extras, [{ steamRefreshToken: 'REFRESH' }]);
+    assert.ok(!JSON.stringify(status).includes('REFRESH'));
+});
+
+test('without keepRefreshToken onToken never sees the refresh token', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    steam.refreshToken = 'REFRESH';
+    const args = [];
+
+    const start = await RustLogin.startLogin('g:s', async (...a) => { args.push(a); return { ok: true }; },
+        { http, createSteamSession: () => steam, toQr: async (text) => text });
+    steam.emit('authenticated');
+    await waitFor(start.loginId, 'g:s');
+    assert.strictEqual(args.length, 1);
+    assert.strictEqual(args[0].length, 1);
+});
+
+test('renewWithRefreshToken: web cookies from the refresh token, then the Facepunch sign-in', async () => {
+    const token = makeToken(STEAM_ID);
+    const http = fakeHttp({ tokenPage: `<script>window.ReactNativeWebView.postMessage(JSON.stringify({"SteamId":"${STEAM_ID}","Token":"${token}"}));</script>` });
+    const steam = fakeSteam();
+    let usedToken = null;
+    const getWebCookies = steam.getWebCookies;
+    steam.getWebCookies = async () => { usedToken = steam.refreshToken; return getWebCookies(); };
+
+    const found = await RustLogin.renewWithRefreshToken('REFRESH', { http, createSteamSession: () => steam });
+    assert.strictEqual(usedToken, 'REFRESH');
+    assert.deepStrictEqual(found, { token, steamId: STEAM_ID });
+});
+
+test('renewWithRefreshToken: a refused refresh token rejects', async () => {
+    const steam = fakeSteam();
+    steam.getWebCookies = async () => { throw new Error('AccessDenied'); };
+    await assert.rejects(RustLogin.renewWithRefreshToken('BAD', { http: fakeHttp(), createSteamSession: () => steam }), /AccessDenied/);
 });

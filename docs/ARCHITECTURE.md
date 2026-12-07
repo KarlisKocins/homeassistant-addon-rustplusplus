@@ -50,7 +50,7 @@ Its socket events are handled by one file per event in [`src/rustplusEvents/`](.
   `pollingIntervalMs` (default 10 000 ms, from `RPP_POLLING_INTERVAL`, which the add-on options do not expose,
   so in the add-on it stays at 10 s). Each poll in
   [`pollingHandler.js`](../src/handlers/pollingHandler.js) fetches server info, map markers, team info and
-  time, then runs the handlers in order: team, smart switches, time, vending machines, then (after updating
+  time, then runs the handlers in order: team, smart switches, time, then (after updating
   the stored info, markers and time) the Home Assistant publish, information, storage monitors and smart
   alarms.
 - **Chat.** In [`message.js`](../src/rustplusEvents/message.js), team chat messages are filtered (blacklist,

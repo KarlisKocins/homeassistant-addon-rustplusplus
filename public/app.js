@@ -5,8 +5,6 @@ import { NotificationManager } from './js/notifications.js';
 import { SwitchesModalManager } from './js/switches-modal.js';
 import { TrackersModalManager } from './js/trackers-modal.js';
 import { MapReplay } from './js/map-replay.js';
-import { VendingManager } from './js/vending.js';
-import { EventPredictionManager } from './js/event-predictions.js';
 import { AchievementManager } from './js/achievements.js';
 
 export class RustPlusWebUI {
@@ -24,7 +22,6 @@ export class RustPlusWebUI {
 
         // Statistics manager
         this.statisticsManager = null;
-        this.vendingManager = null;
 
         // Map replay system
         this.mapReplay = null;
@@ -32,24 +29,6 @@ export class RustPlusWebUI {
         // Player colors (persistent across sessions)
         this.playerColors = {};
         this.playerColorRequestKey = '';
-
-        // Initialize marker images
-        this.markerImages = {
-            shop: new Image(),
-            shopIcon: new Image(),
-            chinook: new Image(),
-            heli: new Image(),
-            cargo: new Image()
-        };
-        this.markerImages.shop.src = window.RPP_BASE + '/images/markers/shop.png';
-        this.markerImages.shopIcon.src = window.RPP_BASE + '/images/markers/shop_icon.png';
-        this.markerImages.chinook.src = window.RPP_BASE + '/images/markers/chinook.png';
-        this.markerImages.heli.src = window.RPP_BASE + '/images/markers/heli.png';
-        this.markerImages.cargo.src = window.RPP_BASE + '/images/markers/cargo.png';
-
-        // Offscreen canvas reused for tinting monochrome marker icons
-        this._pinTintCanvas = document.createElement('canvas');
-        this._pinTintCtx = this._pinTintCanvas.getContext('2d');
 
         // Trail duration setting (in milliseconds) - default 10 minutes
         this.trailDuration = parseInt(localStorage.getItem('trailDuration')) || 600000;
@@ -185,8 +164,6 @@ export class RustPlusWebUI {
             showMonuments: true,
             showGrid: true,
             showMarkers: false,
-            showVendingMachines: false,
-            showEvents: false,
             showDeathMarkers: false,
             showHeatmap: false
         };
@@ -203,10 +180,6 @@ export class RustPlusWebUI {
         // Recent team deaths (always shown for 5 minutes, separate from death markers option)
         this.recentTeamDeaths = [];
         this.TEAM_DEATH_DURATION = 5 * 60 * 1000; // 5 minutes in milliseconds
-
-        // Persistent patrol markers (5-minute expiry)
-        this.persistentPatrolMarkers = [];
-        this.PATROL_MARKER_DURATION = 5 * 60 * 1000; // 5 minutes in milliseconds
 
         this.playerTrails = {};
         this.playerTrailStartTime = {}; // Track when player trails should start recording
@@ -244,8 +217,7 @@ export class RustPlusWebUI {
         this.switchesManager = new SwitchesModalManager(this);
         this.trackersManager = new TrackersModalManager(this);
 
-        // Event Prediction & Achievement managers
-        this.eventPredictions = new EventPredictionManager(this.apiClient);
+        // Achievement manager
         this.achievementManager = new AchievementManager(this.apiClient);
 
         // Expose to global scope for onclick handlers in HTML templates
@@ -300,14 +272,8 @@ export class RustPlusWebUI {
         // Initialize map replay system
         this.mapReplay = new MapReplay(this);
 
-        // Initialize vending manager
-        this.vendingManager = new VendingManager(this);
-
         // Setup statistics button (will be enabled when server is selected)
         this.setupStatisticsButton();
-
-        // Shop hover cards on the map (mixin: js/map/shop-hover.js)
-        this.setupShopHover();
 
         // Make globally accessible for statistics panel
         window.rustplusUI = this;

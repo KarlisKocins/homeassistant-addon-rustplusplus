@@ -30,14 +30,12 @@ module.exports = (client, guild) => {
             firstTime: true,
             role: null,
             generalSettings: client.readGeneralSettingsTemplate(),
-            notificationSettings: client.readNotificationSettingsTemplate(),
             channelId: {
                 category: null,
                 information: null,
                 servers: null,
                 settings: null,
                 commands: null,
-                events: null,
                 teamchat: null,
                 switches: null,
                 switchGroups: null,
@@ -52,7 +50,6 @@ module.exports = (client, guild) => {
             informationMessageId: {
                 map: null,
                 server: null,
-                event: null,
                 team: null,
                 battlemetricsPlayers: null
             },
@@ -60,11 +57,6 @@ module.exports = (client, guild) => {
             serverList: {},
             serverListLite: {},
             trackers: {},
-            marketSubscriptionList: {
-                all: [],
-                buy: [],
-                sell: []
-            },
             teamChatColors: {},
             blacklist: {
                 discordIds: [],
@@ -97,32 +89,16 @@ module.exports = (client, guild) => {
             }
         }
 
-        if (!instance.hasOwnProperty('notificationSettings')) {
-            instance.notificationSettings = client.readNotificationSettingsTemplate();
+        /* Facepunch stopped sending event and vending machine markers to Rust+ (Power Trip, 6 August
+           2026). Their notification settings and market subscriptions are gone: drop them, and have
+           the settings channel rebuilt once without their buttons. */
+        if (instance.hasOwnProperty('notificationSettings') ||
+            instance.generalSettings.hasOwnProperty('itemAvailableInVendingMachineNotifyInGame')) {
+            delete instance.notificationSettings;
+            delete instance.generalSettings.itemAvailableInVendingMachineNotifyInGame;
+            instance.rebuildSettingsMenu = true;
         }
-        else {
-            const notificationSettings = client.readNotificationSettingsTemplate();
-
-            for (const [key, value] of Object.entries(notificationSettings)) {
-                if (!instance.notificationSettings.hasOwnProperty(key)) {
-                    instance.notificationSettings[key] = value;
-                }
-                else {
-                    for (const [setting, settingValue] of Object.entries(value)) {
-                        if (!instance.notificationSettings[key].hasOwnProperty(setting)) {
-                            instance.notificationSettings[key][setting] = settingValue;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (instance.notificationSettings.hasOwnProperty('fertilizerScrapMaxStockSetting') &&
-            instance.notificationSettings.fertilizerScrapMaxStockSetting.image !==
-            'fertilizer_scrap_max_stock_logo.png') {
-            instance.notificationSettings.fertilizerScrapMaxStockSetting.image =
-                'fertilizer_scrap_max_stock_logo.png';
-        }
+        delete instance.marketSubscriptionList;
 
         if (!instance.hasOwnProperty('channelId')) {
             instance.channelId = {
@@ -131,7 +107,6 @@ module.exports = (client, guild) => {
                 servers: null,
                 settings: null,
                 commands: null,
-                events: null,
                 teamchat: null,
                 switches: null,
                 switchGroups: null,
@@ -150,7 +125,6 @@ module.exports = (client, guild) => {
             if (!instance.channelId.hasOwnProperty('servers')) instance.channelId.servers = null;
             if (!instance.channelId.hasOwnProperty('settings')) instance.channelId.settings = null;
             if (!instance.channelId.hasOwnProperty('commands')) instance.channelId.commands = null;
-            if (!instance.channelId.hasOwnProperty('events')) instance.channelId.events = null;
             if (!instance.channelId.hasOwnProperty('teamchat')) instance.channelId.teamchat = null;
             if (!instance.channelId.hasOwnProperty('switches')) instance.channelId.switches = null;
             if (!instance.channelId.hasOwnProperty('switchGroups')) instance.channelId.switchGroups = null;
@@ -167,7 +141,6 @@ module.exports = (client, guild) => {
             instance.informationMessageId = {
                 map: null,
                 server: null,
-                event: null,
                 team: null,
                 battlemetricsPlayers: null
             }
@@ -175,7 +148,6 @@ module.exports = (client, guild) => {
         else {
             if (!instance.informationMessageId.hasOwnProperty('map')) instance.informationMessageId.map = null;
             if (!instance.informationMessageId.hasOwnProperty('server')) instance.informationMessageId.server = null;
-            if (!instance.informationMessageId.hasOwnProperty('event')) instance.informationMessageId.event = null;
             if (!instance.informationMessageId.hasOwnProperty('team')) instance.informationMessageId.team = null;
             if (!instance.informationMessageId.hasOwnProperty('team'))
                 instance.informationMessageId.battlemetricsPlayers = null;
@@ -185,14 +157,6 @@ module.exports = (client, guild) => {
         if (!instance.hasOwnProperty('serverList')) instance.serverList = {};
         if (!instance.hasOwnProperty('serverListLite')) instance.serverListLite = {};
         if (!instance.hasOwnProperty('trackers')) instance.trackers = {};
-        if (!instance.hasOwnProperty('marketSubscriptionList')) instance.marketSubscriptionList = {
-            all: [],
-            buy: [],
-            sell: []
-        }
-        if (!instance.marketSubscriptionList.hasOwnProperty('all')) instance.marketSubscriptionList['all'] = [];
-        if (!instance.marketSubscriptionList.hasOwnProperty('buy')) instance.marketSubscriptionList['buy'] = [];
-        if (!instance.marketSubscriptionList.hasOwnProperty('sell')) instance.marketSubscriptionList['sell'] = [];
         if (!instance.hasOwnProperty('teamChatColors')) instance.teamChatColors = {};
         if (!instance.hasOwnProperty('blacklist')) instance.blacklist = {
             discordIds: [],
@@ -219,6 +183,9 @@ module.exports = (client, guild) => {
     /* Check every serverList for missing keys */
     for (const [serverId, content] of Object.entries(instance.serverList)) {
         if (!content.hasOwnProperty('customCameraGroups')) content.customCameraGroups = {};
+        /* Timers of the removed Cargo Ship and Oil Rig crate notifications */
+        delete content.cargoShipEgressTimeMs;
+        delete content.oilRigLockedCrateUnlockTimeMs;
     }
 
     client.setInstance(guild.id, instance);

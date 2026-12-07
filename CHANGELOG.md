@@ -1,5 +1,45 @@
 # Changelog
 
+## v3.7.0 (2026-12-07)
+
+### Added
+
+- **Automatic token renewal (opt-in, off by default).** Tick **Renew the token automatically** at the
+  WebUI Steam login, or use `/credentials login auto_renew:True`, and the add-on renews the Rust+ token
+  about 4 days before it runs out. It keeps the Steam refresh token of that login (about 200 days) in
+  the guild's credentials file. That token gives web access to the Steam account, so read
+  [Automatic renewal](DOCS.md#rust-auth-token-relay-connection) first. Turn it off in the WebUI or
+  with `/credentials stop_auto_renew`; failures are told to the owner by DM.
+- **Daily live check of the login.** A scheduled GitHub workflow walks the logged-out part of the
+  Facepunch and Steam login every day and opens an issue when either side changes.
+
+### Removed
+
+- **Features Facepunch broke in the Power Trip update (6 Aug 2026):** vending machine search and
+  notifications (`/market`, `!market`), the WebUI Shops Browser and Insta-Profit, and event
+  notifications and predictions (cargo ship, patrol helicopter, CH47, oil rigs, traveling vendor, deep
+  sea) with their text commands (`!cargo`, `!heli`, `!chinook`, `!small`, `!large`, `!events`,
+  `!deepsea`, `!vendor`). Their settings are removed from existing instances and the settings
+  menu is rebuilt once. The bot no longer creates the **#events** channel; an existing one can be
+  deleted by hand.
+- **The "Automatic saving" token userscript** and its endpoint. It no longer worked after Facepunch's
+  login rework; use `/credentials login` or the WebUI Steam login.
+
+### Security
+
+- **All Dependabot alerts fixed** (`npm audit`: 0). `rustplus.js` is vendored without its CLI, jimp is
+  updated to 2.x, and the outdated `request`, `request-promise` and `uuid` used by the push receiver are
+  replaced by small built-in shims. GraphicsMagick is no longer installed.
+- The credentials file is now written readable by its owner only.
+- **WebUI hardening for direct access:** changing `webui_password` ends all existing sessions; password
+  logins pause after 30 failures in 15 minutes from all addresses together (per-address limits do not
+  help behind a reverse proxy); a warning is logged for a `webui_password` shorter than 12 characters.
+  DOCS now explains why the WebUI port should not be forwarded to the internet.
+- WebUI rate limits now use `express-rate-limit`. IPv6 clients are counted per network, so rotating
+  addresses no longer gets around a limit.
+- Renewal errors are cleaned of the Steam refresh token and anything shaped like a JWT before they
+  are stored, logged, sent or shown.
+
 ## v3.6.3 (2026-12-06)
 
 ### Fixed

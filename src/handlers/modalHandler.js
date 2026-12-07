@@ -44,31 +44,7 @@ module.exports = async (client, interaction) => {
         return;
     }
 
-    if (interaction.customId.startsWith('CustomTimersEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('CustomTimersEdit', ''));
-        const server = instance.serverList[ids.serverId];
-        const cargoShipEgressTime = parseInt(interaction.fields.getTextInputValue('CargoShipEgressTime'));
-        const oilRigCrateUnlockTime = parseInt(interaction.fields.getTextInputValue('OilRigCrateUnlockTime'));
-
-        if (!server) {
-            interaction.deferUpdate();
-            return;
-        }
-
-        if (cargoShipEgressTime && ((cargoShipEgressTime * 1000) !== server.cargoShipEgressTimeMs)) {
-            server.cargoShipEgressTimeMs = cargoShipEgressTime * 1000;
-        }
-        if (oilRigCrateUnlockTime && ((oilRigCrateUnlockTime * 1000) !== server.oilRigLockedCrateUnlockTimeMs)) {
-            server.oilRigLockedCrateUnlockTimeMs = oilRigCrateUnlockTime * 1000;
-        }
-        client.setInstance(guildId, instance);
-
-        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'modalValueChange', {
-            id: `${verifyId}`,
-            value: `${server.cargoShipEgressTimeMs}, ${server.oilRigLockedCrateUnlockTimeMs}`
-        }));
-    }
-    else if (interaction.customId.startsWith('ServerEdit')) {
+    if (interaction.customId.startsWith('ServerEdit')) {
         const ids = JSON.parse(interaction.customId.replace('ServerEdit', ''));
         const server = instance.serverList[ids.serverId];
         const battlemetricsId = interaction.fields.getTextInputValue('ServerBattlemetricsId');

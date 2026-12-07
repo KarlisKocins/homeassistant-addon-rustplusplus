@@ -16,7 +16,7 @@ const Methods = class {
                     this.savePersistentControls(); // Save on change
 
                     this.needsRender = true;
-                    const staticControls = ['showGrid', 'showMonuments', 'showVendingMachines'];
+                    const staticControls = ['showGrid', 'showMonuments'];
                     if (staticControls.includes(key)) {
                         this.dirtyStatic = true;
                     }
@@ -183,13 +183,6 @@ const Methods = class {
             this.minimapPanY = 0;
             this.dirtyDynamic = true;
             this.needsRender = true;
-        });
-
-        // Predictions nav button
-        document.getElementById('predictionsNavBtn')?.addEventListener('click', () => {
-            if (this.currentGuildId && this.eventPredictions) {
-                this.eventPredictions.show(this.currentGuildId, this.serverData?.serverId);
-            }
         });
 
         // Raid Planner nav button

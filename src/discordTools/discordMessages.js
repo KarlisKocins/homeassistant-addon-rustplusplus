@@ -332,18 +332,6 @@ module.exports = {
         }
     },
 
-    sendDiscordEventMessage: async function (guildId, serverId, text, image, color) {
-        const instance = Client.client.getInstance(guildId);
-
-        const content = {
-            embeds: [DiscordEmbeds.getEventEmbed(guildId, serverId, text, image, color)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', `resources/images/events/${image}`))]
-        }
-
-        await module.exports.sendMessage(guildId, content, null, instance.channelId.events);
-    },
-
     sendActivityNotificationMessage: async function (guildId, serverId, color, text, steamId, title = null, everyone = false) {
         const instance = Client.client.getInstance(guildId);
 
@@ -431,25 +419,6 @@ module.exports = {
         }
     },
 
-    sendUpdateEventInformationMessage: async function (rustplus) {
-        const instance = Client.client.getInstance(rustplus.guildId);
-
-        const content = {
-            embeds: [await DiscordEmbeds.getUpdateEventInformationEmbed(rustplus)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/event_info_logo.png')
-            )]
-        }
-
-        const message = await module.exports.sendMessage(rustplus.guildId, content,
-            instance.informationMessageId.event, instance.channelId.information);
-
-        if (message.id !== instance.informationMessageId.event) {
-            instance.informationMessageId.event = message.id;
-            Client.client.setInstance(rustplus.guildId, instance);
-        }
-    },
-
     sendUpdateTeamInformationMessage: async function (rustplus) {
         const instance = Client.client.getInstance(rustplus.guildId);
 
@@ -500,18 +469,6 @@ module.exports = {
         }
 
         await Client.client.interactionEditReply(interaction, content);
-    },
-
-    sendItemAvailableInVendingMachineMessage: async function (rustplus, str) {
-        const instance = Client.client.getInstance(rustplus.guildId);
-
-        const content = {
-            embeds: [DiscordEmbeds.getItemAvailableVendingMachineEmbed(
-                rustplus.guildId, rustplus.serverId, str
-            )]
-        }
-
-        await module.exports.sendMessage(rustplus.guildId, content, null, instance.channelId.activity);
     },
 
     sendHelpMessage: async function (interaction) {

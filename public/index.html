@@ -37,12 +37,6 @@
                 <h1 data-i18n="header.title">Rust++</h1>
                 <div class="header-separator"></div>
                 <nav class="header-nav">
-                    <button id="shopsButton" class="header-nav-btn" data-i18n="header.shops">
-                        Shops Browser
-                    </button>
-                    <button id="instaProfitNavBtn" class="header-nav-btn" data-i18n="header.instaProfit">
-                        Insta Profit
-                    </button>
                     <button id="switchesNavBtn" class="header-nav-btn" data-i18n="header.switches">
                         Smart Switches
                     </button>
@@ -50,7 +44,6 @@
                         Trackers
                     </button>
                     <!-- Feature buttons -->
-                    <button id="predictionsNavBtn" class="header-nav-btn">Predictions</button>
                     <button id="raidPlannerNavBtn" class="header-nav-btn">Raid Planner</button>
                 </nav>
             </div>
@@ -100,51 +93,6 @@
                             </div>
                             <div class="settings-view-body">
                                 <div class="settings-section">
-                                    <h4 data-i18n="notifications.category.cargo">Cargo Ship</h4>
-                                    <label><input type="checkbox" id="notify_cargoShipDetectedSetting"> <span
-                                            data-i18n="notifications.type.detected">Detected</span></label>
-                                    <label><input type="checkbox" id="notify_cargoShipDockingAtHarborSetting"> <span
-                                            data-i18n="notifications.type.docking">Docking</span></label>
-                                    <label><input type="checkbox" id="notify_cargoShipEgressSetting"> <span
-                                            data-i18n="notifications.type.egress">Egress</span></label>
-                                    <label><input type="checkbox" id="notify_cargoShipLeftSetting"> <span
-                                            data-i18n="notifications.type.left">Left</span></label>
-                                </div>
-
-                                <div class="settings-section">
-                                    <h4 data-i18n="notifications.category.heli">Patrol Heli</h4>
-                                    <label><input type="checkbox" id="notify_patrolHelicopterDetectedSetting"> <span
-                                            data-i18n="notifications.type.detected">Detected</span></label>
-                                    <label><input type="checkbox" id="notify_patrolHelicopterLeftSetting"> <span
-                                            data-i18n="notifications.type.left">Left</span></label>
-                                    <label><input type="checkbox" id="notify_patrolHelicopterDestroyedSetting"> <span
-                                            data-i18n="notifications.type.destroyed">Destroyed</span></label>
-                                </div>
-
-                                <div class="settings-section">
-                                    <h4 data-i18n="notifications.category.oil_rig">Oil Rig</h4>
-                                    <label><input type="checkbox" id="notify_lockedCrateOilRigUnlockedSetting"> <span
-                                            data-i18n="notifications.type.crate">Locked Crate</span></label>
-                                    <label><input type="checkbox" id="notify_heavyScientistCalledSetting"> <span
-                                            data-i18n="notifications.type.scientists">Heavies Called</span></label>
-                                </div>
-
-                                <div class="settings-section">
-                                    <h4 data-i18n="notifications.category.vendor">Traveling Vendor</h4>
-                                    <label><input type="checkbox" id="notify_travelingVendorDetectedSetting"> <span
-                                            data-i18n="notifications.type.detected">Detected</span></label>
-                                    <label><input type="checkbox" id="notify_travelingVendorHaltedSetting"> <span
-                                            data-i18n="notifications.type.halted">Halted</span></label>
-                                    <label><input type="checkbox" id="notify_travelingVendorLeftSetting"> <span
-                                            data-i18n="notifications.type.left">Left</span></label>
-                                </div>
-
-                                <div class="settings-section">
-                                    <h4 data-i18n="notifications.category.other">Other Events</h4>
-                                    <label><input type="checkbox" id="notify_chinook47DetectedSetting"> <span
-                                            data-i18n="notifications.type.chinook">Chinook</span></label>
-                                    <label><input type="checkbox" id="notify_vendingMachineDetectedSetting"> <span
-                                            data-i18n="notifications.type.vending">New Shop</span></label>
                                     <label><input type="checkbox" id="notify_raid"> <span
                                             data-i18n="notifications.filter.raid">Raids (FCM)</span></label>
                                     <label><input type="checkbox" id="notify_death"> <span
@@ -211,11 +159,6 @@
                     <div class="dash-card">
                         <div class="dash-head"><h2 data-i18n="team.title">Squad</h2><span class="eyebrow" id="squadCount"></span></div>
                         <div class="dash-body"><div id="teamList" class="squad-roster"></div></div>
-                    </div>
-
-                    <div class="dash-card">
-                        <div class="dash-head"><h2 data-i18n="events.title">Event Feed</h2><span class="eyebrow" data-i18n="events.live">Live</span></div>
-                        <div class="dash-body"><div id="eventsList" class="event-feed"></div></div>
                     </div>
 
                     <div class="info-panel">
@@ -328,11 +271,6 @@
                             <label><input type="checkbox" id="showMarkers"> <span
                                     data-i18n="controls.customMarkers">Custom
                                     Markers</span></label>
-                            <label><input type="checkbox" id="showVendingMachines"> <span
-                                    data-i18n="controls.vending">Vending
-                                    Machines</span></label>
-                            <label><input type="checkbox" id="showEvents"> <span data-i18n="controls.events">Events
-                                    (Cargo/Heli)</span></label>
 
                             <label><input type="checkbox" id="showDeathMarkers"> <span
                                     data-i18n="controls.deathMarkers">Death
@@ -418,12 +356,6 @@
                         <div class="stat-value" id="tmWipe">—</div>
                         <div class="stat-sub" id="tmWipeSub"></div>
                     </div>
-                    <div class="stat-tile">
-                        <div class="accent-strip" style="background:var(--danger)"></div>
-                        <div class="stat-label"><span class="eyebrow" data-i18n="telemetry.event">Latest Event</span></div>
-                        <div class="stat-value" id="tmEvent" style="font-size:15px">—</div>
-                        <div class="stat-sub" id="tmEventSub"></div>
-                    </div>
                 </div>
                 <div id="mapWrapper" style="position: relative;">
                     <canvas id="map-background-canvas"
@@ -502,65 +434,6 @@
 
     <script src="socket.io/socket.io.js"></script>
     <script type="module" src="js/main.js"></script>
-    <div id="vendingModal" class="vending-modal">
-        <div class="vending-modal-content">
-            <div class="vending-header">
-                <h2 data-i18n="vending.title">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round"
-                        style="vertical-align: middle; margin-right: 8px;">
-                        <circle cx="9" cy="21" r="1" />
-                        <circle cx="20" cy="21" r="1" />
-                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                    </svg>
-                    Shops Browser
-                </h2>
-                <button class="close-vending-btn">&times;</button>
-            </div>
-            <div class="vending-controls">
-                <input type="text" id="vendingSearch" placeholder="Search items (e.g. AK-47)..."
-                    data-i18n-placeholder="vending.search">
-                <div class="vending-stats">
-                    <span id="vendingCount">0</span> <span data-i18n="vending.found">shops found</span>
-                </div>
-                <label class="hide-empty-label">
-                    <input type="checkbox" id="hideEmptyShops">
-                    <span data-i18n="vending.hideEmpty">Hide empty shops</span>
-                </label>
-            </div>
-            <div class="vending-list" id="vendingList">
-                <!-- Vending machines will be injected here -->
-                <div class="vending-loading" data-i18n="vending.loading">Loading shops...</div>
-            </div>
-        </div>
-    </div>
-
-    <div id="instaProfitModal" class="vending-modal">
-        <div class="vending-modal-content">
-            <div class="vending-header">
-                <h2 data-i18n="instaProfit.title">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round"
-                        style="vertical-align: middle; margin-right: 8px;">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                    </svg>
-                    Insta Profit
-                </h2>
-                <button class="close-vending-btn">&times;</button>
-            </div>
-            <div class="vending-controls">
-                <input type="text" id="instaProfitSearch" placeholder="Search routes (item/shop)..."
-                    data-i18n-placeholder="instaProfit.search">
-                <div class="vending-stats">
-                    <span id="instaProfitCount">0</span> <span data-i18n="instaProfit.found">routes found</span>
-                </div>
-            </div>
-            <div class="vending-list insta-profit-list" id="instaProfitList">
-                <div class="vending-loading" data-i18n="instaProfit.loading">Loading routes...</div>
-            </div>
-        </div>
-    </div>
-
     <!-- Smart Switches Modal (Mirrors Vending Modal Style) -->
     <div id="switchesModal" class="vending-modal">
         <div class="vending-modal-content">
@@ -800,17 +673,6 @@
             </div>
         </div>
     </div>
-    <!-- Predictions Modal -->
-    <div id="predictionsModal" class="modal-overlay" style="display:none;">
-        <div class="modal-container predictions-modal-container">
-            <div class="modal-header">
-                <h2>🔮 Event Predictions</h2>
-                <button class="close-modal-btn" onclick="window.rustplusUI?.eventPredictions?.hide()">&times;</button>
-            </div>
-            <div id="predictionsContent" class="modal-body predictions-body"></div>
-        </div>
-    </div>
-
     <!-- Raid Planner Modal -->
     <div id="raidPlannerModal" class="modal-overlay" style="display:none;">
         <div class="modal-container raid-planner-modal-container">

@@ -1,0 +1,7 @@
+{
+  "name": "request",
+  "version": "2.88.2-rpp.1",
+  "description": "rustplusplus shim: @liamcottle/push-receiver lists the deprecated request package but only calls it through request-promise, which is shimmed on fetch.",
+  "main": "index.js",
+  "license": "MIT"
+}
