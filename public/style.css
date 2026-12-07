@@ -5263,3 +5263,119 @@ footer {
 .relay-token-renew + .relay-token-help { margin: 0; font-size: 11px; }
 .relay-token-renewal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
     color: var(--text-secondary); }
+
+
+/* ==================== TOUCH + PHONE LAYOUT (3.9.0) ==================== */
+
+/* The map handles its own gestures (pan, pinch, double-tap). */
+#map-dynamic-canvas {
+    touch-action: none;
+}
+
+.mobile-tab-bar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .container {
+        height: 100dvh;
+    }
+
+    /* Full-bleed map; the tab bar replaces the footer. */
+    footer {
+        display: none;
+    }
+
+    .mobile-tab-bar {
+        display: flex;
+        position: relative;
+        z-index: 950;
+        background: var(--bg-secondary);
+        border-top: 1px solid var(--border);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .mobile-tab-bar button {
+        flex: 1;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        background: none;
+        border: none;
+        color: var(--text-secondary);
+        font-size: 0.7rem;
+        cursor: pointer;
+    }
+
+    .mobile-tab-bar button span[aria-hidden] {
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+
+    .mobile-tab-bar button.active {
+        color: var(--accent);
+    }
+
+    /* The drawer sits above the map but below the tab bar. */
+    .sidebar {
+        bottom: calc(52px + env(safe-area-inset-bottom)) !important;
+        overflow-y: auto;
+        max-width: 88vw;
+    }
+
+    .sidebar-overlay.active {
+        bottom: calc(52px + env(safe-area-inset-bottom));
+    }
+
+    /* The minimap duplicates the map on a phone. */
+    .minimap-panel {
+        display: none;
+    }
+
+    /* Telemetry: one swipeable row instead of a four-column grid. */
+    .telemetry-strip.active {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 8px;
+        padding: 8px 8px 0 8px;
+        scrollbar-width: none;
+    }
+
+    .telemetry-strip .stat-tile {
+        flex: 0 0 46%;
+        scroll-snap-align: start;
+        padding: 8px 10px;
+    }
+
+    /* One row along the bottom of the map, clear of the telemetry row. */
+    .map-controls {
+        top: auto;
+        right: auto;
+        left: 0.5rem;
+        bottom: 0.5rem;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .map-controls button {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* Hover lift does not make sense for touch. */
+    .map-controls button:hover {
+        transform: none;
+    }
+
+    .sidebar-nav .nav-btn,
+    .controls-panel label {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+    }
+}

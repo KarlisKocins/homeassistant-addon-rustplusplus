@@ -1,5 +1,6 @@
 /* Extracted from app.js - methods are verbatim; they are copied onto RustPlusWebUI.prototype below. */
 import { RustPlusWebUI } from '../../app.js';
+import { nightAlpha } from './living-math.js';
 
 const Methods = class {
     startRenderLoop() {
@@ -7,8 +8,9 @@ const Methods = class {
             this._rafId = null;
             const elapsed = timestamp - this.lastRenderTime;
 
-            // Only render at most 60fps
-            if (elapsed < 16 && !this.dirtyStatic && !this.dirtyDynamic) {
+            // Only render at most 60fps (30fps while only gliding pins move)
+            const minFrame = this.mapAnimating && !this.dirtyDynamic ? 33 : 16;
+            if (elapsed < minFrame && !this.dirtyStatic && !this.dirtyDynamic) {
                 this._rafId = requestAnimationFrame(render);
                 return;
             }
@@ -24,6 +26,8 @@ const Methods = class {
                 this.needsRender = false;
                 this.dirtyDynamic = false;
                 this.lastRenderTime = timestamp;
+                // Keep drawing while pins glide or a death fades
+                if (this.mapAnimating) this.needsRender = true;
             }
 
             this._rafId = requestAnimationFrame(render);
@@ -103,6 +107,8 @@ const Methods = class {
         }
 
         // Normal rendering
+        this.mapAnimating = false;
+        if (this.controls.showNightTint) this.drawNightTint(ctx);
         // Draw recent team deaths (always visible for 5 minutes)
         if (!this.mapReplay?.isReplayMode) this.drawRecentTeamDeaths(ctx);
         // Draw historical death markers (only when enabled)
@@ -239,6 +245,14 @@ const Methods = class {
                 }
             }
         });
+    }
+
+    /* Darken the map at in-game night (fades over an in-game hour at dusk and dawn). */
+    drawNightTint(ctx) {
+        const alpha = nightAlpha(this.serverData.time);
+        if (alpha <= 0) return;
+        ctx.fillStyle = `rgba(8, 14, 40, ${alpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, this.mapImage.width, this.mapImage.height);
     }
 
     drawCustomMarkers(ctx) {

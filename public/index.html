@@ -234,6 +234,8 @@
                             <label><input type="checkbox" id="showTrails" checked> <span
                                     data-i18n="controls.trails">Player
                                     Trails</span></label>
+                            <label><input type="checkbox" id="showNightTint" checked> <span
+                                    data-i18n="controls.nightTint">Darken at night</span></label>
                             <div id="trailDurationConfig"
                                 style="margin: 8px 0 8px 20px; padding: 8px; background: var(--bg-primary); border-radius: 4px;">
                                 <label
@@ -329,6 +331,7 @@
                     });
                 </script>
             </aside>
+            <div id="sidebarOverlay" class="sidebar-overlay"></div>
 
             <main class="map-container">
                 <div class="telemetry-strip" id="telemetryStrip">
@@ -376,6 +379,14 @@
                 </div>
             </main>
         </div>
+
+        <nav id="mobileTabBar" class="mobile-tab-bar" aria-label="Sections">
+            <button type="button" data-tab="map" class="active"><span aria-hidden="true">🗺️</span><span data-i18n="mobile.map">Map</span></button>
+            <button type="button" data-tab="squad" data-view="view-dashboard"><span aria-hidden="true">👥</span><span data-i18n="mobile.squad">Squad</span></button>
+            <button type="button" data-tab="chat" data-view="view-chat"><span aria-hidden="true">💬</span><span data-i18n="sidebar.chat">Chat</span></button>
+            <button type="button" data-tab="settings" data-view="view-settings"><span aria-hidden="true">⚙️</span><span data-i18n="sidebar.settings">Settings</span></button>
+            <button type="button" data-tab="more"><span aria-hidden="true">☰</span><span data-i18n="mobile.more">More</span></button>
+        </nav>
 
         <footer>
             <div class="footer-left">
