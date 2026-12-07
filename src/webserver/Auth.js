@@ -227,6 +227,8 @@ class Auth {
         const publicPaths = new Set([
             '/login.html',
             '/style.css',
+            '/img/favicon.png',
+            '/img/apple-touch-icon.png',
             '/api/auth/login',
             '/api/auth/status',
             '/api/health'

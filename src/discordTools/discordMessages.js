@@ -137,7 +137,7 @@ module.exports = {
             components: [DiscordButtons.getSmartAlarmButtons(guildId, serverId, entityId),
                 require('./discordSelectMenus.js').getSmartAlarmModeSelectMenu(guildId, serverId, entityId)],
             files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))]
+                Path.join(__dirname, '..', `resources/images/electrics/${require('../util/alarmModes.js').imageFor(entity)}`))]
         }
 
         const message = await module.exports.sendMessage(guildId, content, entity.messageId,
@@ -440,7 +440,7 @@ module.exports = {
         const content = {
             embeds: [await DiscordEmbeds.getSmartAlarmNotFoundEmbed(guildId, serverId, entityId)],
             files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))],
+                Path.join(__dirname, '..', `resources/images/electrics/${require('../util/alarmModes.js').imageFor(entity)}`))],
             content: entity.everyone ? '@everyone' : ''
         }
 
@@ -454,7 +454,7 @@ module.exports = {
         const content = {
             embeds: [await DiscordEmbeds.getAlarmEmbed(guildId, serverId, entityId)],
             files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))],
+                Path.join(__dirname, '..', `resources/images/electrics/${require('../util/alarmModes.js').imageFor(entity)}`))],
             content: entity.everyone ? '@everyone' : ''
         }
 
