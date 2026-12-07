@@ -144,6 +144,13 @@ const Methods = class {
             this.needsRender = true;
         });
 
+        // Wall display: the same page with ?mode=wall (keeps the HA ingress path)
+        document.getElementById('wallModeNavBtn')?.addEventListener('click', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'wall');
+            window.location.href = url.toString();
+        });
+
         // Raid Planner nav button
         document.getElementById('raidPlannerNavBtn')?.addEventListener('click', () => {
             if (window.raidPlanner) {

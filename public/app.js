@@ -290,6 +290,9 @@ export class RustPlusWebUI {
         // Add window resize listener
         window.addEventListener('resize', () => this.handleResize());
         this.handleResize();
+
+        // ?mode=wall: the wall display layout (js/wall.js)
+        this.setupWallMode();
     }
 
     escapeHtml(text) {

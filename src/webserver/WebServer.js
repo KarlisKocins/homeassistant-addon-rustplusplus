@@ -31,6 +31,7 @@ const RustLogin = require('../util/rustLogin');
 const RustAccount = require('../util/rustAccount');
 const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
+const UpkeepReport = require('../util/upkeepReport');
 
 // Cache node-fetch import to avoid dynamic import on every request
 let _fetch = null;
@@ -1169,7 +1170,8 @@ class WebServer {
             markers: rustplus.markers || {},
             switches: serverInfo?.switches || {},
             switchGroups: serverInfo?.switchGroups || {},
-            trackers: this.enrichTrackersWithPlayerData(guildId, instance.trackers || {})
+            trackers: this.enrichTrackersWithPlayerData(guildId, instance.trackers || {}),
+            base: this.getBaseSummary(rustplus, serverInfo)
         };
 
         // Cache the data
@@ -1177,6 +1179,33 @@ class WebServer {
         this.lastCacheUpdate[guildId] = now;
 
         return data;
+    }
+
+    /* Tool Cupboard runways and Smart Alarms, slimmed for the wall display. */
+    getBaseSummary(rustplus, serverInfo) {
+        let toolCupboards = [];
+        try {
+            toolCupboards = UpkeepReport.toolCupboards(this.client, rustplus).map(tc => ({
+                name: tc.name,
+                location: tc.location,
+                reachable: tc.reachable,
+                expiry: tc.expiry,
+                runway: tc.runway,
+                decaying: tc.decaying
+            }));
+        }
+        catch (e) {
+            toolCupboards = [];
+        }
+        const alarms = Object.entries(serverInfo?.alarms || {}).map(([entityId, alarm]) => ({
+            entityId: entityId,
+            name: alarm.name,
+            location: alarm.location || null,
+            active: Boolean(alarm.active),
+            reachable: alarm.reachable !== false,
+            lastTrigger: alarm.lastTrigger || null
+        }));
+        return { toolCupboards: toolCupboards, alarms: alarms };
     }
 
     enrichTrackersWithPlayerData(guildId, trackers) {

@@ -27,6 +27,7 @@ import './core/assets.js';
 import './panels/guilds.js';
 import './panels/ui.js';
 import './map-tools.js';
+import './wall.js';
 
 /* StatisticsManager prototype mixins (class defined via app.js import above) */
 import './stats/pin.js';
