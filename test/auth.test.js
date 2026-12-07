@@ -64,3 +64,29 @@ test('ingress addresses recognized', () => {
     assert.strictEqual(auth.isIngressRequest({ socket: { remoteAddress: '::ffff:172.30.32.2' } }), true);
     assert.strictEqual(auth.isIngressRequest({ socket: { remoteAddress: '203.0.113.7' } }), false);
 });
+
+test('changing webui_password ends sessions signed with the old one', () => {
+    const Config = require('../config');
+    const before = Config.webui.password;
+    const token = auth.signToken('session', Date.now() + 60000);
+    try {
+        Config.webui.password = 'a-new-long-password';
+        const changed = new Auth(mockClient);
+        assert.strictEqual(changed.verifyToken('session', token), false);
+        Config.webui.password = before;
+        assert.strictEqual(new Auth(mockClient).verifyToken('session', token), true, 'same password, same key');
+    }
+    finally {
+        Config.webui.password = before;
+    }
+});
+
+test('password logins pause after too many failures from all addresses', () => {
+    const limited = new Auth(mockClient);
+    const now = Date.now();
+    for (let i = 0; i < 29; i++) limited.recordFailedLogin(now);
+    assert.strictEqual(limited.loginsBlocked(now), false);
+    limited.recordFailedLogin(now);
+    assert.strictEqual(limited.loginsBlocked(now), true);
+    assert.strictEqual(limited.loginsBlocked(now + 16 * 60 * 1000), false, 'the window passes');
+});

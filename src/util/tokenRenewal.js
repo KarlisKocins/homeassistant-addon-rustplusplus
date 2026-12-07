@@ -104,6 +104,15 @@ function status(credential) {
 /* A failure that will not go away by retrying with the same refresh token: Steam's EResult names
    for a refused token (case-sensitive, so Facepunch's "expired" wording is not caught), or a token
    of another account. */
+/* An error text with the refresh token, and anything else shaped like a JWT, cut out. The reason is
+   stored, logged, sent by DM and shown in the WebUI, so it must never carry a login secret even if
+   a library puts one in its error message. */
+function redact(text, refreshToken) {
+    let clean = `${text}`;
+    if (typeof refreshToken === 'string' && refreshToken.length > 0) clean = clean.split(refreshToken).join('[redacted]');
+    return clean.replace(/eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g, '[redacted]').slice(0, 300);
+}
+
 function isPermanent(error) {
     return /\b(AccessDenied|Revoked|Expired|InvalidSignature)\b|belongs to/.test(error && error.message || `${error}`);
 }
@@ -165,12 +174,12 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
         return 'renewed';
     }
     catch (e) {
-        const reason = e && e.message ? e.message : `${e}`;
+        const reason = redact(e && e.message ? e.message : `${e}`, credential.steam_refresh_token);
         const fresh = readCredentials(guildId);
         const account = getAccount(fresh, steamId);
         if (!account) return 'failed';
 
-        const permanent = isPermanent(e);
+        const permanent = isPermanent(reason);
         const firstTime = account.steam_refresh_token_error !== reason;
         account.steam_refresh_token_error = reason;
         account.steam_refresh_token_retry_at = now + RETRY_AFTER_MS;
@@ -196,7 +205,8 @@ async function renewDueTokens(client, deps = {}) {
                 await renewAccount(client, guildId, steamId, deps);
             }
             catch (e) {
-                client.log(client.intlGet(null, 'errorCap'), `Token renewal of ${steamId} failed: ${e.message}`, 'error');
+                client.log(client.intlGet(null, 'errorCap'),
+                    `Token renewal of ${steamId} failed: ${redact(e && e.message, credentials[steamId].steam_refresh_token)}`, 'error');
             }
         }
     }
@@ -205,6 +215,7 @@ async function renewDueTokens(client, deps = {}) {
 module.exports = {
     RENEW_BEFORE_MS,
     parseSteamRefreshToken,
+    redact,
     enable,
     disable,
     status,

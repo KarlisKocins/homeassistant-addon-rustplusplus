@@ -117,8 +117,12 @@ class WebServer {
             10, 5 * 60 * 1000, 'Too many login attempts. Please try again later.');
 
         this.app.post('/api/auth/login', loginRateLimit, (req, res) => {
+            if (this.auth.loginsBlocked()) {
+                return res.status(429).json({ success: false, error: 'Too many failed logins. Please try again later.' });
+            }
             const password = req.body?.password;
             if (!this.auth.checkPassword(password)) {
+                this.auth.recordFailedLogin();
                 return res.status(401).json({ success: false, error: 'Invalid password' });
             }
             res.set('Set-Cookie', this.auth.sessionCookieValue(req));

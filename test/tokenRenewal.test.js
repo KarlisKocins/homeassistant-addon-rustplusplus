@@ -210,3 +210,23 @@ test('renewDueTokens goes over opted-in accounts only and never throws', async (
     });
     assert.deepStrictEqual(renewed, [STEAM_ID]);
 });
+
+test('redact removes the refresh token and JWT-shaped text', () => {
+    const token = refreshToken();
+    assert.strictEqual(TokenRenewal.redact(`bad ${token} here`, token), 'bad [redacted] here');
+    assert.strictEqual(TokenRenewal.redact(`other ${jwt({ a: 1 })}`, token), 'other [redacted]');
+    assert.strictEqual(TokenRenewal.redact('AccessDenied', token), 'AccessDenied');
+});
+
+test('a failure whose message carries the token never stores, logs or sends it', async () => {
+    const token = refreshToken();
+    setAccount({ steam_refresh_token: token });
+    await TokenRenewal.renewAccount(fakeClient, GUILD, STEAM_ID, {
+        now: () => NOW,
+        renew: async (t) => { throw new Error(`request failed: refresh_token=${t}`); },
+        saveAuthToken: () => ({ ok: true })
+    });
+    assert.strictEqual(stored().steam_refresh_token_error, 'request failed: refresh_token=[redacted]');
+    assert.ok(!JSON.stringify(fakeClient.sent).includes(token));
+    assert.ok(!JSON.stringify(fakeClient.logs).includes(token));
+});

@@ -31,6 +31,12 @@
   updated to 2.x, and the outdated `request`, `request-promise` and `uuid` used by the push receiver are
   replaced by small built-in shims. GraphicsMagick is no longer installed.
 - The credentials file is now written readable by its owner only.
+- **WebUI hardening for direct access:** changing `webui_password` ends all existing sessions; password
+  logins pause after 30 failures in 15 minutes from all addresses together (per-address limits do not
+  help behind a reverse proxy); a warning is logged for a `webui_password` shorter than 12 characters.
+  DOCS now explains why the WebUI port should not be forwarded to the internet.
+- Renewal errors are cleaned of the Steam refresh token and anything shaped like a JWT before they
+  are stored, logged, sent or shown.
 
 ## v3.6.3 (2026-12-06)
 

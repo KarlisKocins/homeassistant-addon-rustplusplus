@@ -106,9 +106,11 @@ Rust+ token by itself about 4 days before it runs out, with the same Facepunch s
 
 Read this before you turn it on:
 
-- What is kept is a **Steam refresh token**. Whoever has it can use your Steam account on the web
-  (store, community, market) until it expires, about **200 days** after the login. It does not carry
-  your password or Steam Guard, but treat it like a password.
+- What is kept is a **Steam refresh token**. Whoever has it can be logged in to your Steam account on
+  the web (store, community, market) until it expires, about **200 days** after the login, and could
+  for example spend Steam Wallet funds. It does not carry your password, and with the Steam mobile
+  authenticator, trades and market listings still need your confirmation in the Steam app. Treat it
+  like a password.
 - It is stored only in the add-on data, in the guild's file under `credentials/` (readable by the
   add-on only), and is never logged, shown or sent anywhere except to Steam. Add-on backups contain it.
 - Steam does not let it be renewed, so after about 200 days automatic renewal stops and you log in once
@@ -116,6 +118,10 @@ Read this before you turn it on:
 - Turn it off at any time: **Turn off** under the account in the WebUI **Rust+ relay token** panel, or
   `/credentials stop_auto_renew` in Discord. This deletes the stored Steam login. To revoke it on
   Steam's side as well, use **Deauthorize all other devices** on the **Manage Steam Guard** page of your Steam account.
+- Nothing in the WebUI, Discord or Home Assistant can show it, so it can only be read from the add-on's
+  files: by a Home Assistant administrator with file access (for example the Samba or SSH add-on) or
+  from a backup. Keep backups encrypted (Home Assistant's default backup encryption key) and do not
+  turn renewal on in a Home Assistant install other people administer.
 
 If a renewal fails the owner gets a Discord DM. A failure that may be temporary is retried every
 6 hours; if Steam refuses the stored login, it is deleted and the DM says renewal stopped. The normal
@@ -285,6 +291,23 @@ There are two ways to open the WebUI:
 
 - **Through Home Assistant (recommended)**: use the add-on's **Open Web UI** button or the sidebar panel (ingress). No extra login is needed — Home Assistant's own authentication protects it.
 - **Directly** at `http://HOME_ASSISTANT_IP:<webui_port>`: a login is required. Set `webui_password` in the configuration, or use the random access token printed prominently in the add-on log at startup (a new token is generated on every restart until a password is set).
+
+**Reaching the WebUI from the internet.** The add-on uses the host network, so the WebUI port is open on
+every network interface of the Home Assistant machine. Keep it that way only on your home network:
+
+- Away from home, open the WebUI through Home Assistant (ingress), for example with Home Assistant
+  Cloud or your existing Home Assistant HTTPS address. Home Assistant's login, including two-factor
+  authentication, then protects it.
+- Do **not** forward `webui_port` on your router. The direct WebUI is plain HTTP, so the password and
+  the session cookie would cross the internet unencrypted.
+- If you must put the direct WebUI behind your own reverse proxy, use HTTPS and a long random
+  `webui_password` (the add-on warns about one shorter than 12 characters). After 30 failed logins
+  in 15 minutes from all addresses together, password logins pause for the rest of that window; ingress
+  keeps working. Changing `webui_password` ends all existing WebUI sessions.
+
+The WebUI never returns a stored Rust+ token, Steam refresh token or credentials file, so even someone
+who gets into it cannot read them. They could still pair, change and switch your devices, and start a
+Steam login (which only works if you approve it in the Steam app).
 
 WebUI highlights:
 
