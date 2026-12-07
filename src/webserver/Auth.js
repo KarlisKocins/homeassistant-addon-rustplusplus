@@ -229,6 +229,7 @@ class Auth {
             '/style.css',
             '/img/favicon.png',
             '/img/apple-touch-icon.png',
+            '/img/login_bg.jpg',
             '/api/auth/login',
             '/api/auth/status',
             '/api/health'

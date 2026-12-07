@@ -1,3 +1,5 @@
+![Rust++: Rust+ Discord bot for Home Assistant](docs/media/banner.jpg)
+
 # RustPlusPlus Discord Bot Add-on
 
 [![Release](https://img.shields.io/github/v/release/KarlisKocins/homeassistant-addon-rustplusplus)](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/releases)

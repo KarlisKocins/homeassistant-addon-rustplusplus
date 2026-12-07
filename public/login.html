@@ -17,7 +17,9 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            background: var(--bg);
+            /* Dark overlay keeps the form readable over the picture. */
+            background: linear-gradient(rgba(12, 12, 14, 0.45), rgba(12, 12, 14, 0.75)),
+                url('img/login_bg.jpg') 72% 50% / cover no-repeat, var(--bg);  /* 72%: the base, on narrow screens */
             color: var(--text);
             font-family: Arial, Helvetica, sans-serif;
             min-height: 100vh;
@@ -26,7 +28,9 @@
             justify-content: center;
         }
         .login-card {
-            background: var(--panel);
+            background: rgba(36, 40, 46, 0.86);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 2rem;
