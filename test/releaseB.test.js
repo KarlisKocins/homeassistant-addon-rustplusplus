@@ -455,16 +455,6 @@ describe('pictures', () => {
     const Fs = require('node:fs');
     const IncidentMessages = require('../src/discordTools/raidIncidentMessages.js');
 
-    test('alarm cards use the mode picture unless a custom one was chosen', () => {
-        assert.strictEqual(AlarmModes.imageFor({ image: 'smart_alarm.png', mode: 'state' }), 'smart_alarm_power.png');
-        assert.strictEqual(AlarmModes.imageFor({ image: 'smart_alarm.png', mode: 'rig' }), 'smart_alarm_rig.png');
-        assert.strictEqual(AlarmModes.imageFor({ image: 'smart_alarm.png', mode: 'incident' }), 'smart_alarm.png');
-        assert.strictEqual(AlarmModes.imageFor({ image: 'autoturret.png', mode: 'state' }), 'autoturret.png');
-        for (const name of ['smart_alarm_power.png', 'smart_alarm_rig.png']) {
-            assert.ok(Fs.existsSync(Path.join(__dirname, '..', 'src/resources/images/electrics', name)), name);
-        }
-    });
-
     test('the raid card picture follows its state, and the file is attached', () => {
         instance = freshInstance('incident');
         const now = Date.now();

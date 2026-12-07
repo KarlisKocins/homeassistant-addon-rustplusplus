@@ -26,12 +26,4 @@ function haDeviceClass(alarm) {
     return modeOf(alarm) === 'state' ? 'power' : 'safety';
 }
 
-/* Picture for the alarm's cards: the mode's own picture, unless a custom one was chosen with /alarm. */
-const MODE_IMAGES = { state: 'smart_alarm_power.png', rig: 'smart_alarm_rig.png' };
-function imageFor(alarm) {
-    const image = alarm && alarm.image ? alarm.image : 'smart_alarm.png';
-    if (image !== 'smart_alarm.png') return image;
-    return MODE_IMAGES[modeOf(alarm)] || image;
-}
-
-module.exports = { MODES, SNOOZE_MS, modeOf, isSnoozed, haDeviceClass, imageFor };
+module.exports = { MODES, SNOOZE_MS, modeOf, isSnoozed, haDeviceClass };

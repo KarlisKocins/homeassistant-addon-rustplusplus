@@ -341,7 +341,7 @@ module.exports = {
             title: `${entity.name}${grid}`,
             color: entity.active ? Constants.COLOR_ACTIVE : Constants.COLOR_DEFAULT,
             description: description,
-            thumbnail: `attachment://${require('../util/alarmModes.js').imageFor(entity)}`,
+            thumbnail: `attachment://${entity.image}`,
             footer: { text: `${entity.server}` },
             fields: [{
                 name: Client.client.intlGet(guildId, 'message'),
@@ -610,7 +610,7 @@ module.exports = {
             color: Constants.COLOR_INACTIVE,
             description: `**ID**: \`${entityId}\`\n` +
                 `${Client.client.intlGet(guildId, 'statusNotFound')} ${Constants.NOT_FOUND_EMOJI}`,
-            thumbnail: `attachment://${type === 'alarms' ? require('../util/alarmModes.js').imageFor(entity) : entity.image}`,
+            thumbnail: `attachment://${entity.image}`,
             footer: { text: `${entity.server}` }
         });
     },
@@ -737,7 +737,7 @@ module.exports = {
             }),
             color: Constants.COLOR_INACTIVE,
             description: `**ID** \`${entityId}\``,
-            thumbnail: `attachment://${require('../util/alarmModes.js').imageFor(entity)}`,
+            thumbnail: `attachment://${entity.image}`,
             footer: { text: `${entity.server}` },
             timestamp: true
         });
@@ -795,7 +795,7 @@ module.exports = {
 
         return module.exports.getEmbed({
             color: Constants.COLOR_DEFAULT,
-            thumbnail: `attachment://${require('../util/alarmModes.js').imageFor(entity)}`,
+            thumbnail: `attachment://${entity.image}`,
             title: `${entity.name}${grid}`,
             footer: { text: entity.server },
             timestamp: true,
