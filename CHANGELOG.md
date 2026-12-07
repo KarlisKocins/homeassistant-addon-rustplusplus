@@ -12,11 +12,6 @@
   - A picture on the empty Raids card.
   - A README banner.
 
-### Fixed
-
-- WebUI sessions could be signed with a key other than the saved one when two processes created the
-  session secret at the same time on a fresh install.
-
 ## v3.10.0 (2026-12-07)
 
 ### Added
