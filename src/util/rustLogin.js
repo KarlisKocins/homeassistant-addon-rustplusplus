@@ -614,5 +614,7 @@ module.exports = {
     steamCommunityJar,
     storeCookies,
     cookieHeader,
+    /* For scripts/live-login-check.js, which runs these steps against the real sites. */
+    _live: { request, beginFacepunchLogin, LoginError, STEAM_ORIGIN, APP_RETURN_URL, USER_AGENT },
     _sessions: sessions
 };
