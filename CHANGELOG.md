@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.10.1 (2026-12-07)
+
+### Changed
+
+- **New artwork.**
+  - Add-on store icon and logo.
+  - New bot avatar (the bot sets it at its next start).
+  - Pictures on the raid card for raid in progress, snoozed and over.
+  - A tab icon for the WebUI, and a background on the WebUI login page.
+  - A picture on the empty Raids card.
+  - A README banner.
+
 ## v3.10.0 (2026-12-07)
 
 ### Added

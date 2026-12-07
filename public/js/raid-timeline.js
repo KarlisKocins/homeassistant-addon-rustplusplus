@@ -127,7 +127,12 @@ function render(card, guildId, data) {
     card.classList.toggle('raid-live', Boolean(data.active));
 
     if (!data.active && history.length === 0) {
-        body.append(element('p', 'raid-empty',
+        const picture = element('img', 'raid-empty-img');
+        picture.src = url('/img/raids_empty.png');
+        picture.alt = '';
+        picture.width = 120;
+        picture.height = 120;
+        body.append(picture, element('p', 'raid-empty',
             'No raids yet. Set a Smart Alarm to "Raid incident" mode on its card in Discord (#alarms).'));
         return;
     }

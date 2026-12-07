@@ -10,6 +10,7 @@
 */
 
 const Discord = require('discord.js');
+const Path = require('path');
 
 const Constants = require('../util/constants.js');
 const RaidIncident = require('../util/raidIncident.js');
@@ -81,8 +82,12 @@ function buildCard(client, guildId, serverId, incident, now = Date.now()) {
         lines.push(`-# ${intl('incidentEndsAfterQuiet', { minutes: RaidIncident.QUIET_MS / 60000 })}`);
     }
 
+    /* The card's picture follows its state: raid on, snoozed, over. */
+    const picture = ended ? 'raid_over.png' : snoozed.length > 0 ? 'snoozed.png' : 'raid_active.png';
+
     const embed = new Discord.EmbedBuilder()
         .setColor(ended ? Constants.COLOR_GREY : Constants.COLOR_INACTIVE)
+        .setThumbnail(`attachment://${picture}`)
         .setTitle(title)
         .setDescription(lines.join('\n').slice(0, 4000))
         .setFooter({ text: server ? `${server.title}`.slice(0, 2048) : `${serverId}` })
@@ -110,7 +115,8 @@ function buildCard(client, guildId, serverId, incident, now = Date.now()) {
                     })))));
         }
     }
-    return { embeds: [embed], components: components };
+    const files = [new Discord.AttachmentBuilder(Path.join(__dirname, '..', 'resources/images/incident', picture), { name: picture })];
+    return { embeds: [embed], components: components, files: files };
 }
 
 async function fetchChannel(client, channelId) {

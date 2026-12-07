@@ -448,3 +448,29 @@ describe('raid timeline (WebUI)', () => {
         assert.deepStrictEqual(data.itemNames, { 7: 'item7' });
     });
 });
+
+/* ------------------------------------------------------------ pictures */
+
+describe('pictures', () => {
+    const Fs = require('node:fs');
+    const IncidentMessages = require('../src/discordTools/raidIncidentMessages.js');
+
+    test('the raid card picture follows its state, and the file is attached', () => {
+        instance = freshInstance('incident');
+        const now = Date.now();
+        const incident = RaidIncident.open('100', { name: 'Core' }, now, {});
+        const picture = (card) => card.embeds[0].data.thumbnail.url;
+        let card = IncidentMessages.buildCard(client, 'g1', 's1', incident, now);
+        assert.strictEqual(picture(card), 'attachment://raid_active.png');
+        assert.strictEqual(card.files[0].name, 'raid_active.png');
+        assert.ok(Fs.existsSync(card.files[0].attachment));
+
+        instance.serverList.s1.alarms[100].snoozedUntil = now + 60_000;
+        assert.strictEqual(picture(IncidentMessages.buildCard(client, 'g1', 's1', incident, now)), 'attachment://snoozed.png');
+
+        incident.endedAt = now;
+        card = IncidentMessages.buildCard(client, 'g1', 's1', incident, now);
+        assert.strictEqual(picture(card), 'attachment://raid_over.png');
+        assert.ok(Fs.existsSync(card.files[0].attachment));
+    });
+});

@@ -1,3 +1,5 @@
+![Rust++: Rust+ Discord bot for Home Assistant](docs/media/banner.jpg)
+
 # RustPlusPlus Discord Bot Add-on
 
 [![Release](https://img.shields.io/github/v/release/KarlisKocins/homeassistant-addon-rustplusplus)](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/releases)
@@ -5,10 +7,6 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Architectures](https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-green.svg)
 [![Open your Home Assistant instance and show the add add-on repository dialog.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FKarlisKocins%2Fhomeassistant-addon-rustplusplus)
-
-<p align="center">
-  <img width="640" height="426" alt="Rust++ + Home Assistant image" src="https://github.com/user-attachments/assets/4d53bf8a-ef7c-42b0-803f-43db6f301b38" />
-</p>
 
 <p align="center">
   <a href="docs/media/rustplusplus-raid.mp4" title="Watch the full video with sound">
