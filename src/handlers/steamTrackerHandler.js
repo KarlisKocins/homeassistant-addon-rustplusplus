@@ -15,8 +15,9 @@
 const Constants = require('../util/constants.js');
 const SteamApi = require('../util/steamApi.js');
 
-/* Edit the tracker messages at least this often, so "for 12 min" stays current. */
-const REFRESH_EVERY_RUNS = 5;
+/* Re-send the tracker messages this often (runs of a minute) even without changes, so a deleted
+   message comes back. Times are Discord timestamps and need no refresh. */
+const REFRESH_EVERY_RUNS = 30;
 
 /* Which service drives trackers: BattleMetrics when its key is set, else Steam, else none. */
 function trackerSource() {

@@ -3,6 +3,8 @@ import { StatisticsManager } from '../statistics.js';
 
 const Methods = class {
     async loadOverview() {
+        /* Called once at start-up too, before the statistics panel exists. */
+        if (!document.getElementById('statisticsBody')) return;
         try {
             const t = (key) => window.rustplusUI?.languageManager?.get(key) || key;
             const teamData = window.rustplusUI?.serverData?.team;

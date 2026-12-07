@@ -36,6 +36,12 @@ module.exports = {
 			.addStringOption(option => option
 				.setName('id')
 				.setDescription(client.intlGet(guildId, 'theIdOfTheItem'))
+				.setRequired(false))
+			.addIntegerOption(option => option
+				.setName('days')
+				.setDescription(client.intlGet(guildId, 'commandsUpkeepDaysDesc'))
+				.setMinValue(1)
+				.setMaxValue(14)
 				.setRequired(false));
 	},
 
@@ -113,9 +119,17 @@ module.exports = {
 			}
 		}
 		else if (upkeepItemName === null && upkeepItemId === null) {
-			const str = client.intlGet(guildId, 'noNameIdGiven');
-			await client.interactionEditReply(interaction, DiscordEmbeds.getActionInfoEmbed(1, str));
-			client.log(client.intlGet(guildId, 'warningCap'), str);
+			/* No item: show the runway of the base's Tool Cupboards and, with days, the top-up. */
+			const rustplus = client.rustplusInstances[guildId];
+			if (!rustplus || !rustplus.isOperational) {
+				const str = client.intlGet(guildId, 'notConnectedToRustServer');
+				await client.interactionEditReply(interaction, DiscordEmbeds.getActionInfoEmbed(1, str));
+				return;
+			}
+			const days = interaction.options.getInteger('days');
+			await client.interactionEditReply(interaction, {
+				embeds: [DiscordEmbeds.getBaseUpkeepEmbed(guildId, rustplus, days === null ? 3 : days)]
+			});
 			return;
 		}
 

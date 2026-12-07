@@ -18,22 +18,8 @@
 
 */
 
-const Discord = require('discord.js');
-const Fs = require('fs');
-const Path = require('path');
-
-const Constants = require('../util/constants.js');
-const DiscordButtons = require('./discordButtons.js');
-const DiscordEmbeds = require('./discordEmbeds.js');
-const DiscordSelectMenus = require('./discordSelectMenus.js');
 const DiscordTools = require('./discordTools.js');
-
-/* Not every language has its own header image (pt has none), so fall back to English rather
-   than attaching a file that does not exist, which drops the whole header message. */
-function getSettingsLogoPath(name, language) {
-    const path = Path.join(__dirname, '..', `resources/images/settings/${name}_${language}.png`);
-    return Fs.existsSync(path) ? path : Path.join(__dirname, '..', `resources/images/settings/${name}_en.png`);
-}
+const SettingsPanel = require('./settingsPanel.js');
 
 module.exports = async (client, guild, forced = false) => {
     const instance = client.getInstance(guild.id);
@@ -45,241 +31,21 @@ module.exports = async (client, guild, forced = false) => {
         return;
     }
 
-    /* rebuildSettingsMenu: set once by CreateInstanceFile when the event notification settings were
-       removed, so the old buttons for them disappear from the channel. */
+    /* rebuildSettingsMenu: set once by CreateInstanceFile when the settings layout changed (event
+       notification settings removed in 3.7.0, panels in 3.9.0), so the channel is rebuilt. */
     if (instance.firstTime || forced || instance.rebuildSettingsMenu) {
         await DiscordTools.clearTextChannel(guild.id, instance.channelId.settings, 100);
 
-        await setupGeneralSettings(client, guild.id, channel);
+        const ids = [];
+        for (const panel of SettingsPanel.build(client, guild.id)) {
+            const message = await client.messageSend(channel, panel);
+            if (message) ids.push(message.id);
+        }
 
-        instance.firstTime = false;
-        delete instance.rebuildSettingsMenu;
-        client.setInstance(guild.id, instance);
+        const fresh = client.getInstance(guild.id);
+        fresh.settingsPanelMessageIds = ids;
+        fresh.firstTime = false;
+        delete fresh.rebuildSettingsMenu;
+        client.setInstance(guild.id, fresh);
     }
-
 };
-
-async function setupGeneralSettings(client, guildId, channel) {
-    const instance = client.getInstance(guildId);
-
-    await client.messageSend(channel, {
-        files: [new Discord.AttachmentBuilder(
-            getSettingsLogoPath('general_settings_logo', instance.generalSettings.language))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'selectLanguageSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-            fields: [
-                {
-                    name: client.intlGet(guildId, 'noteCap'),
-                    value: client.intlGet(guildId, 'selectLanguageExtendSetting'),
-                    inline: true
-                }]
-        })],
-        components: [DiscordSelectMenus.getLanguageSelectMenu(guildId, instance.generalSettings.language)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'commandsVoiceGenderDesc'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordSelectMenus.getVoiceGenderSelectMenu(guildId, instance.generalSettings.voiceGender)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'selectInGamePrefixSetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordSelectMenus.getPrefixSelectMenu(guildId, instance.generalSettings.prefix)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'selectTrademarkSetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordSelectMenus.getTrademarkSelectMenu(guildId, instance.generalSettings.trademark)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldCommandsEnabledSetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordButtons.getInGameCommandsEnabledButton(guildId,
-            instance.generalSettings.inGameCommandsEnabled)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldBotBeMutedSetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordButtons.getBotMutedInGameButton(guildId, instance.generalSettings.muteInGameBotMessages)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'inGameTeamNotificationsSetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordButtons.getInGameTeammateNotificationsButtons(guildId)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'commandDelaySetting'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordSelectMenus.getCommandDelaySelectMenu(guildId, instance.generalSettings.commandDelay)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldSmartAlarmNotifyNotConnectedSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-            fields: [
-                {
-                    name: client.intlGet(guildId, 'noteCap'),
-                    value: client.intlGet(guildId, 'smartAlarmNotifyExtendSetting'),
-                    inline: true
-                }]
-        })],
-        components: [
-            DiscordButtons.getFcmAlarmNotificationButtons(
-                guildId,
-                instance.generalSettings.fcmAlarmNotificationEnabled,
-                instance.generalSettings.fcmAlarmNotificationEveryone)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldSmartAlarmsNotifyInGameSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-        })],
-        components: [DiscordButtons.getSmartAlarmNotifyInGameButton(guildId,
-            instance.generalSettings.smartAlarmNotifyInGame)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldSmartAlarmsPlaySirenInVoiceSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-            fields: [
-                {
-                    name: client.intlGet(guildId, 'noteCap'),
-                    value: client.intlGet(guildId, 'smartAlarmVoiceSirenExtendSetting'),
-                    inline: true
-                }]
-        })],
-        components: [DiscordButtons.getSmartAlarmVoiceSirenButton(guildId,
-            instance.generalSettings.smartAlarmVoiceSiren)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldSmartSwitchNotifyInGameWhenChangedFromDiscord'),
-            thumbnail: `attachment://settings_logo.png`,
-        })],
-        components: [DiscordButtons.getSmartSwitchNotifyInGameWhenChangedFromDiscordButton(guildId,
-            instance.generalSettings.smartSwitchNotifyInGameWhenChangedFromDiscord)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldLeaderCommandEnabledSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-        })],
-        components: [DiscordButtons.getLeaderCommandEnabledButton(guildId,
-            instance.generalSettings.leaderCommandEnabled)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'shouldLeaderCommandOnlyForPairedSetting'),
-            thumbnail: `attachment://settings_logo.png`,
-        })],
-        components: [DiscordButtons.getLeaderCommandOnlyForPairedButton(guildId,
-            instance.generalSettings.leaderCommandOnlyForPaired)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'mapWipeDetectedNotifySetting', { group: '@everyone' }),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordButtons.getMapWipeNotifyEveryoneButton(instance.generalSettings.mapWipeNotifyEveryone)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'displayInformationBattlemetricsAllOnlinePlayers'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: [DiscordButtons.getDisplayInformationBattlemetricsAllOnlinePlayersButton(guildId,
-            instance.generalSettings.displayInformationBattlemetricsAllOnlinePlayers)],
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-
-    await client.messageSend(channel, {
-        embeds: [DiscordEmbeds.getEmbed({
-            color: Constants.COLOR_SETTINGS,
-            title: client.intlGet(guildId, 'subscribeToChangesBattlemetrics'),
-            thumbnail: `attachment://settings_logo.png`
-        })],
-        components: DiscordButtons.getSubscribeToChangesBattlemetricsButtons(guildId),
-        files: [new Discord.AttachmentBuilder(
-            Path.join(__dirname, '..', 'resources/images/settings_logo.png'))]
-    });
-}

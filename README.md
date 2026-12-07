@@ -43,14 +43,15 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 ### Features
 
 - 🏠 **Home Assistant Integration**: Smart devices auto-discovered via MQTT — control switches, monitor alarms, and view storage directly from your HA dashboard
-- 🔌 **Smart Device Control**: Control Smart Switches and Smart Switch Groups via Discord, in-game chat, or Home Assistant
+- 🔌 **Smart Device Control**: Control Smart Switches and Smart Switch Groups via Discord (one compact panel per channel), in-game chat, or Home Assistant
 - 🚨 **Smart Alarms**: Set up alarms that notify you when triggered — also exposed as binary sensors in HA
-- 📦 **Storage Monitoring**: Monitor Tool Cupboard upkeep and container contents — also exposed as sensors in HA
-- 💬 **Team Communication**: Bridge Discord and in-game team chat
+- 🏠 **Base HQ board**: one live status board in Discord: base state at a glance, team, server and Tool Cupboard upkeep
+- 📦 **Storage Monitoring**: Tool Cupboard upkeep countdowns, low-upkeep alerts at 24h and 6h and `!upkeep 3d` top-up amounts, plus container contents — also exposed as sensors in HA
+- 💬 **Team Communication**: Bridge Discord and in-game team chat, with each player's name and Steam picture in Discord
 - 👥 **Player Tracking**: Track other teams with BattleMetrics (paid API key), or for free with a Steam Web API key: who is playing Rust now, plus `/steam` lookups (hours, bans, account age)
 - 🎮 **Discord Bot Presence**: Bot status shows the connected server name and online teammate count
 - 🛠️ **QoL Commands**: Extensive list of helpful commands for Discord and in-game use
-- 🗺️ **WebUI**: Live map with teammate pins, team statistics with an activity heatmap and player forecast, map replay
+- 🗺️ **WebUI**: Live map with gliding teammate pins and night shading, touch gestures and a phone layout, a wall display mode for an old tablet (latched raid alarm, upkeep tiles), team statistics with an activity heatmap and player forecast, map replay
 - 🔐 **Secured WebUI**: Password/token login on direct access, or open it from the Home Assistant sidebar (ingress) behind HA's own authentication
 
 ## Installation

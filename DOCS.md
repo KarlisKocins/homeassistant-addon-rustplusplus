@@ -347,9 +347,38 @@ Steam login (which only works if you approve it in the Steam app).
 
 WebUI highlights:
 
-- Live map with teammate pins, death markers and a minimap
+- Live map with teammate pins, death markers and a minimap. Pins glide between the 10-second updates
+  with a small arrow for the direction of travel, a teammate who dies fades out, and the map darkens at
+  in-game night (**Darken at night** under Map Controls). With your system's *reduce motion* setting on,
+  pins jump instead of gliding.
 - Team statistics: sessions, deaths, chat history, a 7×24 activity heatmap and a player-count forecast
 - Map replay of recorded team positions (retention controlled by `positions_retention_days`)
+
+**On a phone** (for example in the Home Assistant app): the map fills the screen. Drag to move it, pinch to
+zoom and double-tap to zoom in. A bar at the bottom opens Squad, Chat and Settings as a drawer, and
+**More** holds Switches, Trackers, Raid Planner and the wall display.
+
+#### Wall display
+
+**Wall display** in the menu (or the WebUI address with `?mode=wall`) turns an old tablet or phone into
+a base screen: the whole map on one side, and big tiles on the other with the in-game time and a
+real-time countdown to night or day, the squad, each Tool Cupboard's upkeep (amber under 24 hours, red
+under 6 hours or decaying) and the last Smart Alarm.
+
+- **Raid alarm:** when a Smart Alarm goes off, the whole screen turns red with the alarm's name and stays
+  that way until someone taps it. Browsers only allow sound after the page was touched, so tap
+  **Tap to enable alarm sound** once after opening it to get a beep as well.
+- **Screen on:** it asks the browser to keep the screen on (Wake Lock). Browsers only allow that over
+  HTTPS, so open it through Home Assistant (ingress). The footer says whether it worked; if not, use your
+  tablet's kiosk or "stay awake" setting.
+- **Dimming:** after 10 minutes without a change (a teammate going online or offline, a death, an alarm,
+  day or night) the screen dims; any change or tap brings it back. Use `?mode=wall&dim=30` for another
+  number of minutes, or `dim=0` to never dim. The layout also shifts a few pixels every minute so nothing
+  burns into the screen.
+- The countdown to night or day is measured from the server's clock while the page is open, so it shows
+  after about 20 seconds, and again after each change between day and night.
+- **✕** in the corner leaves the wall display. A direct-access WebUI login lasts 7 days; through Home
+  Assistant, the tablet stays signed in with Home Assistant.
 
 Example optional settings:
 
@@ -379,7 +408,76 @@ positions_retention_days: 14
 - `/pair` - Connect to a Rust server
 - `/map` - View the server map
 - `/players` - See online players
-- `/upkeep` - Check tool cupboard upkeep
+- `/upkeep` - Your Tool Cupboards' upkeep and how much to add (`days:` 1–14), or with `name`/`id` the
+  upkeep cost of a building block or item
+
+### Base HQ board
+
+The top of **#information** is one status board for the connected server (a Discord *Components V2*
+message). It replaced the separate *Server Information* and *Team Member Information* messages in 3.9.0;
+the old messages are deleted once when the add-on updates. The map image stays below it.
+
+- **Colour and status line:** green when all is fine; amber when a Tool Cupboard has less than 24 hours of
+  upkeep or a paired device is unreachable; red when a Tool Cupboard has less than 6 hours or is decaying,
+  or a Smart Alarm went off in the last 15 minutes. The reasons are listed next to the status.
+- **Server:** population and queue, when it was wiped, the in-game time and when night or day starts.
+- **Team:** online players first, with grid, AFK and offline times.
+- **Base:** each Tool Cupboard monitor with when its upkeep ends and which resource runs out first,
+  how many switches are on, and the last alarm.
+- **Refresh** updates it straight away; otherwise it is checked every minute and only edited when
+  something changed.
+
+All times are Discord timestamps: each reader's Discord app shows them in their own time zone and counts
+them down by itself.
+
+### Tool Cupboard upkeep
+
+Put a Storage Monitor on a Tool Cupboard and pair it, and the bot follows its upkeep:
+
+- The Tool Cupboard message shows when upkeep ends as a live countdown, which resource runs out first and
+  the upkeep per day.
+- **Low-upkeep alerts** go to #activity (and in game, if the monitor's in-game notifications are on) when
+  the time left first drops to **24 hours** and again at **6 hours**. Refilling re-arms them. The existing
+  "is decaying" alert at zero is unchanged.
+- **Top-ups:** `/upkeep days:3` in Discord, or `!upkeep 3d` (or `!upkeep 36h`) in team chat, says what to
+  add so each Tool Cupboard lasts that long, for example `For 3d add +3200 Metal Fragments`.
+
+The upkeep per day is learned from what the Tool Cupboard uses, checked every 5 minutes, so it is shown
+after about two hours. Rust+ also gives the exact time left, which caps the estimate: taking resources
+out of a Tool Cupboard cannot make the bot ask for more than the time left allows. Building or upgrading
+raises the cost, and the estimate follows within a few hours.
+
+### Switch and group panels
+
+**#switches** and **#switchgroups** each show one compact panel for the connected server instead of a
+large message per device:
+
+- **#switches:** one line per Smart Switch (on or off, grid, auto mode, in-game command, unreachable)
+  with a single **Turn on** / **Turn off** button. The header counts how many are on.
+- **#switchgroups:** one line per group with how many of its switches are on, and **Turn on** and
+  **Turn off** buttons.
+- **⚙ Manage…** under each panel opens a device's full card (auto mode, day/night offset, edit, delete,
+  add or remove switches, image) as a message only you can see.
+
+A panel page holds 11 switches or 8 groups (a Discord limit); larger bases get more pages. Changes from
+the game, the WebUI, Home Assistant or auto modes update the panel within a couple of seconds, batched
+into one edit. The old per-device messages are deleted once when the add-on updates.
+
+### Settings channel
+
+**#settings** is three panels (General, Notifications and alarms, BattleMetrics) instead of a long column
+of messages with pictures. Every button and menu works as before and the panel updates in place. The
+first panel says who changed a setting last, and when.
+
+### Team chat in Discord
+
+Messages from in-game team chat appear in **#teamchat** under each player's in-game name and Steam
+picture, like a normal Discord conversation. This needs the bot to have the **Manage Webhooks**
+permission in #teamchat (re-invite it or add the permission to its role); without it, the old coloured
+messages are used and the bot logs a warning.
+
+When you write in #teamchat, the bot reacts to say what happened: ✅ sent to the game, 🔇 not sent
+because the bot is muted in game (`!unmute` or the setting), 💤 not sent because no teammate is online.
 
 ### Smart Switch Auto Modes
 

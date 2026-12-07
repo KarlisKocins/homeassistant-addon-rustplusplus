@@ -5263,3 +5263,374 @@ footer {
 .relay-token-renew + .relay-token-help { margin: 0; font-size: 11px; }
 .relay-token-renewal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
     color: var(--text-secondary); }
+
+
+/* ==================== TOUCH + PHONE LAYOUT (3.9.0) ==================== */
+
+/* The map handles its own gestures (pan, pinch, double-tap). */
+#map-dynamic-canvas {
+    touch-action: none;
+}
+
+.mobile-tab-bar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .container {
+        height: 100dvh;
+    }
+
+    /* Full-bleed map; the tab bar replaces the footer. */
+    footer {
+        display: none;
+    }
+
+    .mobile-tab-bar {
+        display: flex;
+        position: relative;
+        z-index: 950;
+        background: var(--bg-secondary);
+        border-top: 1px solid var(--border);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .mobile-tab-bar button {
+        flex: 1;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        background: none;
+        border: none;
+        color: var(--text-secondary);
+        font-size: 0.7rem;
+        cursor: pointer;
+    }
+
+    .mobile-tab-bar button span[aria-hidden] {
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+
+    .mobile-tab-bar button.active {
+        color: var(--accent);
+    }
+
+    /* The drawer sits above the map but below the tab bar. */
+    .sidebar {
+        bottom: calc(52px + env(safe-area-inset-bottom)) !important;
+        overflow-y: auto;
+        max-width: 88vw;
+    }
+
+    .sidebar-overlay.active {
+        bottom: calc(52px + env(safe-area-inset-bottom));
+    }
+
+    /* The minimap duplicates the map on a phone. */
+    .minimap-panel {
+        display: none;
+    }
+
+    /* Telemetry: one swipeable row instead of a four-column grid. */
+    .telemetry-strip.active {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 8px;
+        padding: 8px 8px 0 8px;
+        scrollbar-width: none;
+    }
+
+    .telemetry-strip .stat-tile {
+        flex: 0 0 46%;
+        scroll-snap-align: start;
+        padding: 8px 10px;
+    }
+
+    /* One row along the bottom of the map, clear of the telemetry row. */
+    .map-controls {
+        top: auto;
+        right: auto;
+        left: 0.5rem;
+        bottom: 0.5rem;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .map-controls button {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* Hover lift does not make sense for touch. */
+    .map-controls button:hover {
+        transform: none;
+    }
+
+    .sidebar-nav .nav-btn,
+    .controls-panel label {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+    }
+}
+
+
+/* ==================== WALL DISPLAY (?mode=wall, 3.9.0) ==================== */
+
+.wall-panel,
+.wall-alarm {
+    display: none;
+}
+
+body.wall-mode header,
+body.wall-mode footer,
+body.wall-mode .sidebar,
+body.wall-mode .sidebar-overlay,
+body.wall-mode .mobile-tab-bar,
+body.wall-mode .telemetry-strip,
+body.wall-mode .map-controls {
+    display: none !important;
+}
+
+body.wall-mode .container {
+    height: 100dvh;
+    transition: transform 2s ease, filter 1.5s ease;
+}
+
+body.wall-mode.wall-dim .container {
+    filter: brightness(0.3);
+}
+
+body.wall-mode .wall-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    width: 34%;
+    min-width: 300px;
+    padding: 1.25rem;
+    overflow-y: auto;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border);
+    font-size: 1.15rem;
+}
+
+.wall-panel h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.wall-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.wall-server {
+    font-weight: 700;
+    font-size: 1.1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wall-exit {
+    min-width: 44px;
+    min-height: 44px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    opacity: 0.5;
+}
+
+.wall-time {
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.wall-phase {
+    color: var(--text-secondary);
+}
+
+.wall-squad,
+.wall-tcs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.wall-player {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.wall-face {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    border-radius: 50%;
+    border: 3px solid;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    background: var(--bg-primary);
+}
+
+.wall-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wall-name {
+    font-weight: 700;
+}
+
+.wall-name span,
+.wall-detail,
+.wall-last-alarm span {
+    color: var(--text-secondary);
+    font-weight: 400;
+    font-size: 0.9em;
+}
+
+.wall-player.dead .wall-detail {
+    color: var(--danger);
+}
+
+.wall-player.offline {
+    opacity: 0.45;
+}
+
+.wall-tc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 10px;
+    border-left: 6px solid var(--text-secondary);
+    background: var(--bg-primary);
+}
+
+.wall-runway {
+    font-size: 1.5rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.wall-tc.ok { border-left-color: var(--success); }
+.wall-tc.warn { border-left-color: var(--warning); }
+.wall-tc.warn .wall-runway { color: var(--warning); }
+.wall-tc.danger,
+.wall-tc.decaying { border-left-color: var(--danger); }
+.wall-tc.danger .wall-runway,
+.wall-tc.decaying .wall-runway { color: var(--danger); }
+
+.wall-empty {
+    color: var(--text-secondary);
+    font-size: 0.9em;
+}
+
+.wall-foot {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.wall-sound {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.wall-sound.on {
+    opacity: 0.6;
+}
+
+body.wall-mode .wall-alarm:not([hidden]) {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: #b3160c;
+    color: #fff;
+    text-align: center;
+    cursor: pointer;
+    animation: wall-alarm-pulse 1.2s ease-in-out infinite;
+}
+
+.wall-alarm-title {
+    font-size: 4rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+}
+
+.wall-alarm-name {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.wall-alarm-name span {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 400;
+    opacity: 0.85;
+}
+
+.wall-alarm-hint {
+    margin-top: 2rem;
+    opacity: 0.8;
+}
+
+@keyframes wall-alarm-pulse {
+    0%, 100% { background: #b3160c; }
+    50% { background: #e0261a; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.wall-mode .wall-alarm:not([hidden]) {
+        animation: none;
+    }
+}
+
+/* Portrait tablets and phones: tiles under the map. */
+@media (orientation: portrait) {
+    body.wall-mode .content {
+        flex-direction: column;
+    }
+
+    body.wall-mode .wall-panel {
+        width: auto;
+        min-width: 0;
+        max-height: 45%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+}

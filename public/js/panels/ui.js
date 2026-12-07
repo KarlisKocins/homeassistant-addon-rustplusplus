@@ -48,6 +48,7 @@ const Methods = class {
         this.updateServerInfo();
         this.updateTeamList();
         this.updateTelemetry();
+        this.updateWall();
     }
 
     updateServerInfo() {

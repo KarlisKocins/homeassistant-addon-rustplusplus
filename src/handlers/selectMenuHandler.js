@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const SettingsPanel = require('../discordTools/settingsPanel.js');
 const DiscordSelectMenus = require('../discordTools/discordSelectMenus.js');
 const DiscordTools = require('../discordTools/discordTools.js');
 const { normalizeLanguage } = require('../util/languageFallback.js');
@@ -41,6 +42,9 @@ module.exports = async (client, interaction) => {
         }));
         return;
     }
+
+    /* On a #settings panel, answer with the whole re-rendered panel instead of the control's own row. */
+    SettingsPanel.interceptPanelAnswer(client, guildId, interaction);
 
     if (interaction.customId === 'language') {
         /* An old settings message can still offer a language that is no longer shipped. */
@@ -130,12 +134,36 @@ module.exports = async (client, interaction) => {
             components: [DiscordSelectMenus.getVoiceGenderSelectMenu(guildId, interaction.values[0])]
         });
     }
+    else if (interaction.customId.startsWith('SwitchPanelManage') ||
+        interaction.customId.startsWith('GroupPanelManage')) {
+        /* ⚙ on a device panel: show that device's full card to the member who asked. */
+        const isSwitch = interaction.customId.startsWith('SwitchPanelManage');
+        const ids = JSON.parse(interaction.customId.replace('SwitchPanelManage', '').replace('GroupPanelManage', ''));
+        const server = instance.serverList[ids.serverId];
+        const deviceId = interaction.values[0];
+        const devices = server ? (isSwitch ? server.switches : server.switchGroups) : null;
+
+        if (!devices || !devices.hasOwnProperty(deviceId)) {
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId,
+                isSwitch ? 'switches' : 'groups');
+            return;
+        }
+
+        const content = isSwitch ?
+            DiscordMessages.getSmartSwitchCardContent(guildId, ids.serverId, deviceId) :
+            DiscordMessages.getSmartSwitchGroupCardContent(guildId, ids.serverId, deviceId);
+        await client.interactionReply(interaction, { ...content, flags: Discord.MessageFlags.Ephemeral });
+
+        /* Reset the menu, so the same device can be picked again. */
+        DiscordMessages.forgetPanelMessage(guildId, interaction.message.id);
+        DiscordMessages.refreshDevicePanels(guildId, ids.serverId, isSwitch ? 'switches' : 'groups');
+    }
     else if (interaction.customId.startsWith('AutoDayNightOnOff')) {
         const ids = JSON.parse(interaction.customId.replace('AutoDayNightOnOff', ''));
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
-            await interaction.message.delete();
+            await DiscordMessages.answerStaleDeviceInteraction(interaction, guildId, ids.serverId, 'switches');
             return;
         }
 

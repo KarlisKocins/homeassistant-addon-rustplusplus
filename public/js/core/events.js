@@ -109,48 +109,7 @@ const Methods = class {
         document.getElementById('undoAnnotationBtn')?.addEventListener('click', () => this.undoLastAnnotation());
         document.getElementById('clearAnnotationsBtn')?.addEventListener('click', () => this.clearAnnotations());
 
-        const wrapper = this.dynamicCanvas;
-
-        wrapper.addEventListener('mousedown', (e) => {
-            if (this.isAnnotating) {
-                this.handleAnnotateMouseDown(e);
-                return;
-            }
-            this.isDragging = true;
-            this.lastX = e.clientX;
-            this.lastY = e.clientY;
-        });
-
-        wrapper.addEventListener('mousemove', (e) => {
-            if (this.isAnnotating) {
-                this.handleAnnotateMouseMove(e);
-            }
-            if (this.isDragging) {
-                this.offsetX += (e.clientX - this.lastX) / this.scale;
-                this.offsetY += (e.clientY - this.lastY) / this.scale;
-                this.lastX = e.clientX;
-                this.lastY = e.clientY;
-                /* Pan moves the whole view: the static map layer must redraw
-                   too (previously masked by applyTransform re-dirtying every
-                   frame before it was removed) */
-                this.dirtyStatic = true;
-                this.dirtyDynamic = true;
-                this.needsRender = true;
-            }
-            this.updateCoordinateTooltip(e);
-        });
-
-        wrapper.addEventListener('mouseup', (e) => {
-            if (this.isAnnotating) {
-                this.handleAnnotateMouseUp();
-                return;
-            }
-            this.isDragging = false;
-        });
-        wrapper.addEventListener('mouseleave', () => {
-            this.isDragging = false;
-            this.hideCoordinateTooltip();
-        });
+        this.setupMapPointerGestures(this.dynamicCanvas);
 
         document.getElementById('mapWrapper').addEventListener('wheel', (e) => {
             e.preventDefault();
@@ -183,6 +142,13 @@ const Methods = class {
             this.minimapPanY = 0;
             this.dirtyDynamic = true;
             this.needsRender = true;
+        });
+
+        // Wall display: the same page with ?mode=wall (keeps the HA ingress path)
+        document.getElementById('wallModeNavBtn')?.addEventListener('click', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'wall');
+            window.location.href = url.toString();
         });
 
         // Raid Planner nav button
@@ -245,6 +211,168 @@ const Methods = class {
 
         // Hamburger menu
         document.getElementById('hamburgerBtn')?.addEventListener('click', () => this.toggleMobileNav());
+
+        this.setupMobileTabBar();
+    }
+
+    /*
+        One Pointer Events path for mouse, touch and pen: drag to pan, pinch to zoom (with
+        two-finger pan), double-tap to zoom in. Annotation drawing uses one pointer.
+    */
+    setupMapPointerGestures(canvas) {
+        const pointers = new Map();
+        let pinch = null;
+        let lastTap = { time: 0, x: 0, y: 0 };
+
+        const pan = (dx, dy) => {
+            this.offsetX += dx / this.scale;
+            this.offsetY += dy / this.scale;
+            /* Pan moves the whole view: the static map layer must redraw too */
+            this.dirtyStatic = true;
+            this.dirtyDynamic = true;
+            this.needsRender = true;
+        };
+        const pinchState = () => {
+            const [a, b] = [...pointers.values()];
+            return {
+                distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+                midX: (a.x + b.x) / 2,
+                midY: (a.y + b.y) / 2
+            };
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            canvas.setPointerCapture?.(e.pointerId);
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (this.isAnnotating) {
+                if (pointers.size === 1) this.handleAnnotateMouseDown(e);
+                return;
+            }
+
+            if (pointers.size === 1) {
+                if (e.pointerType !== 'mouse') {
+                    const now = performance.now();
+                    if (now - lastTap.time < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+                        this.zoomAt(e.clientX, e.clientY, 2);
+                        lastTap = { time: 0, x: 0, y: 0 };
+                        return;
+                    }
+                    lastTap = { time: now, x: e.clientX, y: e.clientY };
+                }
+                this.isDragging = true;
+                this.lastX = e.clientX;
+                this.lastY = e.clientY;
+            } else if (pointers.size === 2) {
+                this.isDragging = false;
+                pinch = pinchState();
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const tracked = pointers.get(e.pointerId);
+            if (tracked) {
+                tracked.x = e.clientX;
+                tracked.y = e.clientY;
+            }
+            if (this.isAnnotating) {
+                if (tracked) this.handleAnnotateMouseMove(e);
+            } else if (pointers.size === 2 && pinch) {
+                const next = pinchState();
+                pan(next.midX - pinch.midX, next.midY - pinch.midY);
+                this.zoomAt(next.midX, next.midY, next.distance / pinch.distance);
+                pinch = next;
+            } else if (this.isDragging && tracked) {
+                pan(e.clientX - this.lastX, e.clientY - this.lastY);
+                this.lastX = e.clientX;
+                this.lastY = e.clientY;
+            }
+            if (e.pointerType === 'mouse') this.updateCoordinateTooltip(e);
+        });
+
+        const release = (e) => {
+            if (!pointers.has(e.pointerId)) return;
+            pointers.delete(e.pointerId);
+            if (this.isAnnotating) {
+                if (pointers.size === 0) this.handleAnnotateMouseUp();
+                return;
+            }
+            pinch = null;
+            if (pointers.size === 1) {
+                /* One finger lifted from a pinch: keep panning with the other one. */
+                const [rest] = pointers.values();
+                this.isDragging = true;
+                this.lastX = rest.x;
+                this.lastY = rest.y;
+            } else if (pointers.size === 0) {
+                this.isDragging = false;
+            }
+        };
+        canvas.addEventListener('pointerup', release);
+        canvas.addEventListener('pointercancel', release);
+        canvas.addEventListener('pointerleave', (e) => {
+            if (e.pointerType === 'mouse') this.hideCoordinateTooltip();
+        });
+    }
+
+    /*
+        Phones (under 768 px): a bottom tab bar. Map closes the drawer; Squad, Chat and
+        Settings open the sidebar drawer on that view; More opens the header menu.
+    */
+    setupMobileTabBar() {
+        const bar = document.getElementById('mobileTabBar');
+        const sidebar = document.querySelector('.sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        if (!bar || !sidebar) return;
+
+        const setActive = (tab) => {
+            bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === tab));
+        };
+        const closeDrawer = () => {
+            sidebar.classList.remove('mobile-open');
+            overlay?.classList.remove('active');
+        };
+        const mapTab = bar.querySelector('[data-tab="map"]');
+
+        bar.addEventListener('click', (e) => {
+            const tab = e.target.closest('button');
+            if (!tab) return;
+            const name = tab.dataset.tab;
+            document.querySelector('.header-nav')?.classList.remove('mobile-open');
+
+            if (name === 'map') {
+                closeDrawer();
+                setActive(tab);
+            } else if (name === 'more') {
+                closeDrawer();
+                this.toggleMobileNav();
+                setActive(mapTab);
+            } else {
+                const already = sidebar.classList.contains('mobile-open') && tab.classList.contains('active');
+                if (already) {
+                    closeDrawer();
+                    setActive(mapTab);
+                    return;
+                }
+                document.querySelector(`.nav-btn[data-view="${tab.dataset.view}"]`)?.click();
+                sidebar.classList.add('mobile-open');
+                overlay?.classList.add('active');
+                setActive(tab);
+            }
+        });
+        overlay?.addEventListener('click', () => {
+            closeDrawer();
+            setActive(mapTab);
+        });
+        /* Leaving the phone layout (rotation, resize): drop the drawer state. */
+        window.matchMedia?.('(max-width: 768px)').addEventListener?.('change', (e) => {
+            if (!e.matches) {
+                closeDrawer();
+                setActive(mapTab);
+            }
+            this.handleResize();
+        });
     }
 };
 

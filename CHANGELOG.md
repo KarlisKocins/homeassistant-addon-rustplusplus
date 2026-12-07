@@ -1,5 +1,50 @@
 # Changelog
 
+## v3.9.0 (2026-12-07)
+
+### Added
+
+- **Base HQ board** in #information: one status message (Discord Components V2) for the connected server.
+  Its colour and status line give the base state at a glance (green, amber for a Tool Cupboard under 24h
+  or an unreachable device, red under 6h, decaying or an alarm in the last 15 minutes). Below that are
+  the server, the team and the base: each Tool Cupboard's upkeep, switches on and the last alarm. It has a
+  Refresh button. It replaces the *Server Information* and *Team Member Information* messages, which
+  are deleted once. See [Base HQ board](DOCS.md#base-hq-board).
+- **Tool Cupboard upkeep runway:** which resource runs out first and the upkeep per day, learned from the
+  Tool Cupboard's own use. Alerts go out at 24 hours and 6 hours left, not only when it is already decaying.
+  `/upkeep days:3` and `!upkeep 3d` say what to add. See [Tool Cupboard upkeep](DOCS.md#tool-cupboard-upkeep).
+- **WebUI wall display** (`?mode=wall`, or *Wall display* in the menu): map plus big tiles for the in-game
+  clock with a countdown to night or day, squad, Tool Cupboard upkeep and the last alarm. A Smart Alarm
+  turns the screen red until tapped (with a beep once sound is enabled), it keeps the screen on where the
+  browser allows, dims when nothing changes and shifts against burn-in. See [Wall display](DOCS.md#wall-display).
+- **WebUI on phones:** pinch to zoom, drag and double-tap on the map, and a bottom bar (Map, Squad, Chat,
+  Settings, More). Before this, the map could not be moved by touch and the sidebar could not be opened
+  on a phone.
+- **Living map:** teammate pins glide between updates with an arrow for the direction of travel, a
+  teammate who dies fades out, and the map darkens at in-game night (can be turned off). Respects the
+  system's reduce-motion setting.
+
+### Changed
+
+- **#switches and #switchgroups are compact panels:** one line and one button per switch, on/off buttons
+  per group, and a *⚙ Manage…* menu that opens a device's full card only for you. Many changes at once are
+  batched into one edit. The old per-device messages are deleted once.
+  See [Switch and group panels](DOCS.md#switch-and-group-panels).
+- **#settings is three panels** instead of 18 messages with header images, and shows who changed a
+  setting last.
+- **#teamchat uses a webhook:** in-game messages appear under the player's name and Steam picture (needs
+  *Manage Webhooks* in #teamchat; otherwise the old embeds are kept). Messages you send from Discord get a
+  ✅, 🔇 or 💤 reaction saying whether they reached the game. See [Team chat in Discord](DOCS.md#team-chat-in-discord).
+- **Times are live Discord timestamps** (shown in each reader's time zone and counted down by their
+  Discord app): Tool Cupboard upkeep, Smart Alarm last trigger, Steam tracker "since" times, and the
+  wipe, day/night, AFK and offline times on the Base HQ board. Fewer message edits are needed.
+- `/upkeep` without an item now shows your Tool Cupboards instead of an error.
+
+### Fixed
+
+- Instance files from older versions now get the `battlemetricsPlayers` information message id.
+- WebUI: an error at start-up when the statistics loaded before team data arrived.
+
 ## v3.8.0 (2026-12-07)
 
 ### Added

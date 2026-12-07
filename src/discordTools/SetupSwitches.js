@@ -29,6 +29,8 @@ module.exports = async (client, rustplus) => {
     if (rustplus.isNewConnection) {
         await DiscordTools.clearTextChannel(guildId, instance.channelId.switches, 100);
     }
+    /* The channel may have been cleared: send the panel again even if nothing changed. */
+    DiscordMessages.resetDevicePanelCache(guildId);
 
     for (const entityId in instance.serverList[serverId].switches) {
         const entity = instance.serverList[serverId].switches[entityId];
@@ -50,4 +52,6 @@ module.exports = async (client, rustplus) => {
 
         await DiscordMessages.sendSmartSwitchMessage(guildId, serverId, entityId);
     }
+
+    DiscordMessages.refreshDevicePanels(guildId, rustplus.serverId, 'switches');
 };

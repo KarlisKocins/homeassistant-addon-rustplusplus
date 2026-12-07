@@ -165,7 +165,8 @@ export class RustPlusWebUI {
             showGrid: true,
             showMarkers: false,
             showDeathMarkers: false,
-            showHeatmap: false
+            showHeatmap: false,
+            showNightTint: true
         };
 
         // Annotation state
@@ -184,6 +185,14 @@ export class RustPlusWebUI {
         this.playerTrails = {};
         this.playerTrailStartTime = {}; // Track when player trails should start recording
         this.TRAIL_DELAY = 5000; // Wait 5 seconds before recording trails for new players
+
+        // Living map: pins glide between updates (see js/map/living-math.js)
+        this.playerMotion = {};      // steamId -> motion record
+        this.playerDeadSince = {};   // steamId -> ms when the death was seen
+        this.mapAnimating = false;
+        const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+        this.reduceMotion = Boolean(reduceQuery && reduceQuery.matches);
+        reduceQuery?.addEventListener?.('change', (e) => { this.reduceMotion = e.matches; });
         this.needsRender = true;
         this.lastRenderTime = 0;
         this.dirtyStatic = true;
@@ -281,6 +290,9 @@ export class RustPlusWebUI {
         // Add window resize listener
         window.addEventListener('resize', () => this.handleResize());
         this.handleResize();
+
+        // ?mode=wall: the wall display layout (js/wall.js)
+        this.setupWallMode();
     }
 
     escapeHtml(text) {

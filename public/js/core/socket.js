@@ -50,6 +50,7 @@ const Methods = class {
                 }
             }
             this.serverData = data;
+            this.updatePlayerMotion(data);
 
             // Update serverId in statistics manager and enable stats button once we have server data
             if (this.statisticsManager && data.serverId) {

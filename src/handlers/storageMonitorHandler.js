@@ -20,8 +20,42 @@
 
 const Constants = require('../util/constants.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const Upkeep = require('../util/upkeep.js');
 
 module.exports = {
+    /*
+        Records an upkeep snapshot for a Tool Cupboard and posts a "low upkeep" alert when the
+        runway first drops to 24 or 6 hours. Never throws.
+    */
+    updateUpkeep: async function (rustplus, client, entityId, now = Math.floor(Date.now() / 1000)) {
+        try {
+            const guildId = rustplus.guildId;
+            const serverId = rustplus.serverId;
+            const state = rustplus.storageMonitors[entityId];
+            const instance = client.getInstance(guildId);
+            const entity = instance.serverList[serverId].storageMonitors[entityId];
+            if (!state || !entity || state.capacity === 0) return;
+
+            entity.upkeepHistory = Upkeep.addSnapshot(entity.upkeepHistory, now, state.expiry, state.items);
+            const result = Upkeep.alertLevel(Upkeep.runwaySeconds(state.expiry, now), state.expiry,
+                entity.upkeepAlert === undefined ? null : entity.upkeepAlert);
+            entity.upkeepAlert = result.level;
+            client.setInstance(guildId, instance);
+
+            if (result.alert === null) return;
+            await DiscordMessages.sendUpkeepAlertMessage(guildId, serverId, entityId, result.alert);
+            if (entity.inGame) {
+                rustplus.sendInGameMessage(client.intlGet(guildId, 'upkeepLow', {
+                    device: entity.name,
+                    hours: result.alert
+                }));
+            }
+        }
+        catch (e) {
+            client.log(client.intlGet(null, 'warningCap'), `Upkeep: ${e.message}`, 'warn');
+        }
+    },
+
     handler: async function (rustplus, client) {
         let instance = client.getInstance(rustplus.guildId);
         const guildId = rustplus.guildId;
@@ -87,6 +121,9 @@ module.exports = {
                             else if (info.entityInfo.payload.protectionExpiry !== 0) {
                                 instance.serverList[serverId].storageMonitors[entityId].decaying = false;
                             }
+                            client.setInstance(guildId, instance);
+                            await module.exports.updateUpkeep(rustplus, client, entityId);
+                            instance = client.getInstance(guildId);
                         }
                         else if (info.entityInfo.payload.capacity ===
                             Constants.STORAGE_MONITOR_VENDING_MACHINE_CAPACITY) {

@@ -1,5 +1,6 @@
 /* Extracted from app.js - methods are verbatim; they are copied onto RustPlusWebUI.prototype below. */
 import { RustPlusWebUI } from '../../app.js';
+import { nextMotion, positionAt, deathAlpha } from './living-math.js';
 
 const Methods = class {
     drawDeathMarkers(ctx) {
@@ -138,19 +139,60 @@ const Methods = class {
         });
     }
 
+    /* Called on every serverUpdate: start each online player's glide towards the new position. */
+    updatePlayerMotion(data) {
+        const now = performance.now();
+        const seen = new Set();
+        for (const p of data?.team?.players || []) {
+            if (!p.steamId) continue;
+            seen.add(p.steamId);
+            if (!p.isOnline || !Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x === 0 && p.y === 0)) {
+                delete this.playerMotion[p.steamId];
+                continue;
+            }
+            this.playerMotion[p.steamId] = nextMotion(this.playerMotion[p.steamId], p.x, p.y, now,
+                { reduceMotion: this.reduceMotion });
+
+            if (!p.isAlive && !this.playerDeadSince[p.steamId]) this.playerDeadSince[p.steamId] = now;
+            if (p.isAlive) delete this.playerDeadSince[p.steamId];
+        }
+        for (const id of Object.keys(this.playerMotion)) if (!seen.has(id)) delete this.playerMotion[id];
+        for (const id of Object.keys(this.playerDeadSince)) if (!seen.has(id)) delete this.playerDeadSince[id];
+    }
+
     drawPlayers(ctx) {
         const players = this.serverData.team?.players;
         if (!players) return;
 
         const leaderId = this.serverData.team?.leaderSteamId;
+        const now = performance.now();
 
         players.forEach(p => {
             if (!p.isOnline) return;
 
-            const { x, y } = this.worldToCanvas(p.x, p.y);
+            const motion = this.playerMotion[p.steamId];
+            let wx = p.x;
+            let wy = p.y;
+            if (motion) {
+                const at = positionAt(motion, now);
+                wx = at.x;
+                wy = at.y;
+                if (!at.done) this.mapAnimating = true;
+            }
+            const deadSince = this.playerDeadSince[p.steamId];
+            const alpha = p.isAlive ? 1 : deathAlpha(deadSince, now, this.reduceMotion);
+            if (!p.isAlive && deadSince && alpha > 0.45) this.mapAnimating = true;
+
+            const { x, y } = this.worldToCanvas(wx, wy);
             const playerColor = this.getPlayerColor(p.steamId);
             const isLeader = !!leaderId && p.steamId === leaderId;
 
+            if (p.isAlive && motion && motion.heading !== null) {
+                this.drawHeadingWedge(ctx, x, y, motion.heading, playerColor);
+            }
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
             const labelY = this.drawPlayerCircle(ctx, x, y, p, playerColor, isLeader);
 
             if (this.controls.showPlayerNames && this.scale > 0.7) {
@@ -164,7 +206,30 @@ const Methods = class {
                 ctx.strokeText(p.name, x, labelY);
                 ctx.fillText(p.name, x, labelY);
             }
+            ctx.restore();
         });
+    }
+
+    /* A small arrowhead just outside the pin, pointing the way the player last moved.
+       heading is in world space (y up); the canvas y axis points down. */
+    drawHeadingWedge(ctx, x, y, heading, color) {
+        const angle = -heading;
+        const inner = 13 / this.scale;
+        const tip = 20 / this.scale;
+        const half = 0.42;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(angle) * tip, y + Math.sin(angle) * tip);
+        ctx.lineTo(x + Math.cos(angle + half) * inner, y + Math.sin(angle + half) * inner);
+        ctx.lineTo(x + Math.cos(angle - half) * inner, y + Math.sin(angle - half) * inner);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.9;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.lineWidth = 1 / this.scale;
+        ctx.stroke();
+        ctx.restore();
     }
 
     /* Compact disc centered on the world position: the avatar fills it and the
@@ -173,12 +238,11 @@ const Methods = class {
     drawPlayerCircle(ctx, x, y, p, playerColor, isLeader) {
         const size = 11 / this.scale;
         const ring = 2.5 / this.scale;
-        const color = p.isAlive ? playerColor : `${playerColor}80`;
+        const color = playerColor;
         const avatar = this.playerAvatars[p.steamId];
 
         if (avatar) {
             ctx.save();
-            ctx.globalAlpha = p.isAlive ? 1 : 0.5;
             ctx.beginPath();
             ctx.arc(x, y, size - ring / 2, 0, Math.PI * 2);
             ctx.clip();

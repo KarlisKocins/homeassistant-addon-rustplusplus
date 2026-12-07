@@ -29,6 +29,10 @@ const DiscordSelectMenus = require('./discordSelectMenus.js');
 const DiscordTools = require('./discordTools.js');
 const Scrape = require('../util/scrape.js');
 
+/* Device panels: pending refreshes and what each panel message last showed. */
+const devicePanelTimers = new Map();
+const devicePanelSignatures = new Map();
+
 module.exports = {
     sendMessage: async function (guildId, content, messageId, channelId, interaction = null) {
         if (interaction) {
@@ -91,11 +95,12 @@ module.exports = {
         }
     },
 
-    sendSmartSwitchMessage: async function (guildId, serverId, entityId, interaction = null) {
+    /* The full card of one Smart Switch (embed, auto mode menu, buttons), shown from the panel's ⚙ menu. */
+    getSmartSwitchCardContent: function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].switches[entityId];
 
-        const content = {
+        return {
             embeds: [entity.reachable ?
                 DiscordEmbeds.getSmartSwitchEmbed(guildId, serverId, entityId) :
                 DiscordEmbeds.getNotFoundSmartDeviceEmbed(guildId, serverId, entityId, 'switches')],
@@ -106,15 +111,19 @@ module.exports = {
             files: [
                 new Discord.AttachmentBuilder(Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))
             ]
-        }
+        };
+    },
 
-        const message = await module.exports.sendMessage(guildId, content, entity.messageId,
-            instance.channelId.switches, interaction);
-
-        if (!interaction) {
-            instance.serverList[serverId].switches[entityId].messageId = message.id;
-            Client.client.setInstance(guildId, instance);
-        }
+    /*
+        A Smart Switch changed. Switches live in the #switches panel now: without an interaction the
+        panel is refreshed (batched); from a panel button that panel page is updated in place; from a
+        switch's own card (opened with ⚙) the card is updated and the panel refreshed.
+    */
+    sendSmartSwitchMessage: async function (guildId, serverId, entityId, interaction = null) {
+        await module.exports.updateDevicePanelsFor(guildId, serverId, 'switches', interaction, () =>
+            module.exports.getSmartSwitchCardContent(guildId, serverId, entityId),
+            () => Boolean((Client.client.getInstance(guildId).serverList[serverId] || { switches: {} })
+                .switches[entityId]));
     },
 
     sendSmartAlarmMessage: async function (guildId, serverId, entityId, interaction = null) {
@@ -166,24 +175,179 @@ module.exports = {
         }
     },
 
-    sendSmartSwitchGroupMessage: async function (guildId, serverId, groupId, interaction = null) {
+    getSmartSwitchGroupCardContent: function (guildId, serverId, groupId) {
         const instance = Client.client.getInstance(guildId);
         const group = instance.serverList[serverId].switchGroups[groupId];
 
-        const content = {
+        return {
             embeds: [DiscordEmbeds.getSmartSwitchGroupEmbed(guildId, serverId, groupId)],
             components: DiscordButtons.getSmartSwitchGroupButtons(guildId, serverId, groupId),
             files: [new Discord.AttachmentBuilder(
                 Path.join(__dirname, '..', `resources/images/electrics/${group.image}`))]
+        };
+    },
+
+    /* A switch group changed: same routing as sendSmartSwitchMessage, for the #switchgroups panel. */
+    sendSmartSwitchGroupMessage: async function (guildId, serverId, groupId, interaction = null) {
+        await module.exports.updateDevicePanelsFor(guildId, serverId, 'groups', interaction, () =>
+            module.exports.getSmartSwitchGroupCardContent(guildId, serverId, groupId),
+            () => Boolean((Client.client.getInstance(guildId).serverList[serverId] || { switchGroups: {} })
+                .switchGroups[groupId]));
+    },
+
+    /* Shared routing of sendSmartSwitchMessage and sendSmartSwitchGroupMessage. */
+    updateDevicePanelsFor: async function (guildId, serverId, kind, interaction, cardContent, exists) {
+        if (interaction && !module.exports.isPanelMessage(interaction.message)) {
+            if (exists()) await Client.client.interactionUpdate(interaction, cardContent());
+            module.exports.refreshDevicePanels(guildId, serverId, kind);
+            return;
+        }
+        if (interaction) {
+            await module.exports.updatePanelFromInteraction(guildId, serverId, kind, interaction);
+            return;
+        }
+        module.exports.refreshDevicePanels(guildId, serverId, kind);
+    },
+
+    /*
+        A button or menu was used for a device that no longer exists. On a panel the panel is
+        refreshed; on a device card opened from ⚙ (only the asker sees it) the card says so; an
+        old-style card in the channel is deleted as before.
+    */
+    answerStaleDeviceInteraction: async function (interaction, guildId, serverId, kind) {
+        if (module.exports.isPanelMessage(interaction.message)) {
+            await interaction.deferUpdate().catch(() => { });
+            module.exports.refreshDevicePanels(guildId, serverId, kind);
+            return;
+        }
+        if (interaction.message && interaction.message.flags &&
+            interaction.message.flags.has(Discord.MessageFlags.Ephemeral)) {
+            await module.exports.closeDeviceCard(interaction, Client.client.intlGet(guildId, 'panelDeviceGone'));
+            return;
+        }
+        await interaction.message.delete().catch(() => { });
+    },
+
+    /* Replace a device card opened from ⚙ by a short text (after a delete, or when the device is gone). */
+    closeDeviceCard: async function (interaction, text) {
+        await Client.client.interactionUpdate(interaction, {
+            content: text, embeds: [], components: [], attachments: [], files: []
+        });
+    },
+
+    isPanelMessage: function (message) {
+        return Boolean(message && message.flags && message.flags.has(Discord.MessageFlags.IsComponentsV2));
+    },
+
+    /* Forget what the panels last showed, so the next refresh re-sends them (after a channel was cleared). */
+    resetDevicePanelCache: function (guildId) {
+        for (const key of [...devicePanelSignatures.keys()]) {
+            if (key.startsWith(`${guildId}:`)) devicePanelSignatures.delete(key);
+        }
+    },
+
+    /* Make the next refresh edit this panel message even if its content did not change. */
+    forgetPanelMessage: function (guildId, messageId) {
+        devicePanelSignatures.delete(`${guildId}:${messageId}`);
+    },
+
+    /* Refresh a server's panel soon; changes within 1.5 seconds (auto-night at dusk) make one edit. */
+    refreshDevicePanels: function (guildId, serverId, kind) {
+        const key = `${guildId}:${serverId}:${kind}`;
+        if (devicePanelTimers.has(key)) return;
+        devicePanelTimers.set(key, setTimeout(async () => {
+            devicePanelTimers.delete(key);
+            try {
+                await module.exports.sendDevicePanels(guildId, serverId, kind);
+            }
+            catch (e) {
+                Client.client.log(Client.client.intlGet(null, 'errorCap'), `Device panel: ${e.message}`, 'error');
+            }
+        }, 1500));
+    },
+
+    sendDevicePanels: async function (guildId, serverId, kind) {
+        const DevicePanels = require('./devicePanels.js');
+        const instance = Client.client.getInstance(guildId);
+        const server = instance.serverList[serverId];
+        if (!server) return;
+
+        const isSwitches = kind === 'switches';
+        const channelId = isSwitches ? instance.channelId.switches : instance.channelId.switchGroups;
+        const devices = isSwitches ? server.switches : server.switchGroups;
+        const idsKey = isSwitches ? 'switchPanelMessageIds' : 'groupPanelMessageIds';
+
+        /* One-time move from the old one-card-per-device messages. */
+        for (const device of Object.values(devices || {})) {
+            if (device.messageId) {
+                await DiscordTools.deleteMessageById(guildId, channelId, device.messageId);
+                device.messageId = null;
+            }
         }
 
-        const message = await module.exports.sendMessage(guildId, content, group.messageId,
-            instance.channelId.switchGroups, interaction);
+        const pages = isSwitches ? DevicePanels.buildSwitchPages(Client.client, guildId, serverId) :
+            DevicePanels.buildGroupPages(Client.client, guildId, serverId);
+        const oldIds = Array.isArray(server[idsKey]) ? server[idsKey] : [];
+        const newIds = [];
 
-        if (!interaction) {
-            instance.serverList[serverId].switchGroups[groupId].messageId = message.id;
-            Client.client.setInstance(guildId, instance);
+        for (let i = 0; i < pages.length; i++) {
+            const id = oldIds[i] || null;
+            const signature = JSON.stringify(pages[i].components.map(c => c.toJSON()));
+            const cached = id ? devicePanelSignatures.get(`${guildId}:${id}`) : null;
+            if (cached && cached.signature === signature && Date.now() - cached.at < 60 * 1000) {
+                newIds.push(id);
+                continue;
+            }
+            const message = await module.exports.sendMessage(guildId, pages[i], id, channelId);
+            if (!message) {
+                if (id) newIds.push(id);
+                continue;
+            }
+            devicePanelSignatures.set(`${guildId}:${message.id}`, { signature: signature, at: Date.now() });
+            newIds.push(message.id);
         }
+        for (const id of oldIds.slice(pages.length)) {
+            if (id && !newIds.includes(id)) await DiscordTools.deleteMessageById(guildId, channelId, id);
+        }
+
+        const fresh = Client.client.getInstance(guildId);
+        if (fresh.serverList[serverId]) {
+            for (const device of Object.values((isSwitches ? fresh.serverList[serverId].switches :
+                fresh.serverList[serverId].switchGroups) || {})) {
+                device.messageId = null;
+            }
+            fresh.serverList[serverId][idsKey] = newIds;
+            Client.client.setInstance(guildId, fresh);
+        }
+    },
+
+    /* A button on a panel page was used: update that page as the interaction's answer. */
+    updatePanelFromInteraction: async function (guildId, serverId, kind, interaction) {
+        const DevicePanels = require('./devicePanels.js');
+        const instance = Client.client.getInstance(guildId);
+        const server = instance.serverList[serverId];
+        const idsKey = kind === 'switches' ? 'switchPanelMessageIds' : 'groupPanelMessageIds';
+        const ids = server && Array.isArray(server[idsKey]) ? server[idsKey] : [];
+        const index = ids.indexOf(interaction.message.id);
+
+        if (server && index !== -1) {
+            const pages = kind === 'switches' ? DevicePanels.buildSwitchPages(Client.client, guildId, serverId) :
+                DevicePanels.buildGroupPages(Client.client, guildId, serverId);
+            if (index < pages.length) {
+                await Client.client.interactionUpdate(interaction, pages[index]);
+                devicePanelSignatures.set(`${guildId}:${interaction.message.id}`, {
+                    signature: JSON.stringify(pages[index].components.map(c => c.toJSON())),
+                    at: Date.now()
+                });
+            }
+            else if (!interaction.replied && !interaction.deferred) {
+                await interaction.deferUpdate().catch(() => { });
+            }
+        }
+        else if (!interaction.replied && !interaction.deferred) {
+            await interaction.deferUpdate().catch(() => { });
+        }
+        module.exports.refreshDevicePanels(guildId, serverId, kind);
     },
 
     sendStorageMonitorRecycleMessage: async function (guildId, serverId, entityId, items) {
@@ -205,6 +369,20 @@ module.exports = {
 
         const content = {
             embeds: [DiscordEmbeds.getDecayingNotificationEmbed(guildId, serverId, entityId)],
+            files: [new Discord.AttachmentBuilder(
+                Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))],
+            content: entity.everyone ? '@everyone' : ''
+        }
+
+        await module.exports.sendMessage(guildId, content, null, instance.channelId.activity);
+    },
+
+    sendUpkeepAlertMessage: async function (guildId, serverId, entityId, hours) {
+        const instance = Client.client.getInstance(guildId);
+        const entity = instance.serverList[serverId].storageMonitors[entityId];
+
+        const content = {
+            embeds: [DiscordEmbeds.getUpkeepAlertEmbed(guildId, serverId, entityId, hours)],
             files: [new Discord.AttachmentBuilder(
                 Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))],
             content: entity.everyone ? '@everyone' : ''
@@ -353,6 +531,11 @@ module.exports = {
     sendTeamChatMessage: async function (guildId, message) {
         const instance = Client.client.getInstance(guildId);
 
+        /* As the player (name and Steam avatar) through a webhook when allowed, else as an embed. */
+        const TeamChatWebhook = require('./teamChatWebhook.js');
+        const channel = DiscordTools.getTextChannelById(guildId, instance.channelId.teamchat);
+        if (channel && await TeamChatWebhook.send(Client.client, channel, message)) return;
+
         let color = Constants.COLOR_TEAMCHAT_DEFAULT;
         if (instance.teamChatColors.hasOwnProperty(message.steamId)) {
             color = instance.teamChatColors[message.steamId];
@@ -400,40 +583,32 @@ module.exports = {
         }
     },
 
-    sendUpdateServerInformationMessage: async function (rustplus) {
+    /*
+        The Base HQ board in #information. Skips the edit when nothing changed (the board uses
+        client-side timestamps), but re-sends at least every 10 minutes so a deleted message
+        comes back. With an interaction (the Refresh button) it updates that message.
+    */
+    sendBaseHqMessage: async function (rustplus, interaction = null, force = false) {
+        const BaseHq = require('./baseHq.js');
         const instance = Client.client.getInstance(rustplus.guildId);
 
-        const content = {
-            embeds: [await DiscordEmbeds.getUpdateServerInformationEmbed(rustplus)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/server_info_logo.png')
-            )]
+        const content = BaseHq.build(Client.client, rustplus);
+        if (!content) return;
+
+        const signature = JSON.stringify(content.components.map(c => c.toJSON()));
+        const now = Date.now();
+        if (!interaction && !force && rustplus.baseHqSignature === signature &&
+            now - (rustplus.baseHqSentAt || 0) < 10 * 60 * 1000) {
+            return;
         }
 
         const message = await module.exports.sendMessage(rustplus.guildId, content,
-            instance.informationMessageId.server, instance.channelId.information);
+            instance.informationMessageId.hq, instance.channelId.information, interaction);
+        rustplus.baseHqSignature = signature;
+        rustplus.baseHqSentAt = now;
 
-        if (message.id !== instance.informationMessageId.server) {
-            instance.informationMessageId.server = message.id;
-            Client.client.setInstance(rustplus.guildId, instance);
-        }
-    },
-
-    sendUpdateTeamInformationMessage: async function (rustplus) {
-        const instance = Client.client.getInstance(rustplus.guildId);
-
-        const content = {
-            embeds: [DiscordEmbeds.getUpdateTeamInformationEmbed(rustplus)],
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/team_info_logo.png')
-            )]
-        }
-
-        const message = await module.exports.sendMessage(rustplus.guildId, content,
-            instance.informationMessageId.team, instance.channelId.information);
-
-        if (message.id !== instance.informationMessageId.team) {
-            instance.informationMessageId.team = message.id;
+        if (!interaction && message && message.id !== instance.informationMessageId.hq) {
+            instance.informationMessageId.hq = message.id;
             Client.client.setInstance(rustplus.guildId, instance);
         }
     },
