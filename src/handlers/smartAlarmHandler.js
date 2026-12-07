@@ -18,6 +18,7 @@
 
 */
 
+const AlarmModes = require('../util/alarmModes.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const Timer = require('../util/timer.js');
 
@@ -57,6 +58,13 @@ module.exports = {
                         client.setInstance(guildId, instance);
 
                         await DiscordMessages.sendSmartAlarmMessage(guildId, serverId, entityId);
+                    }
+
+                    /* A power sensor whose change was missed (relay down): catch up. */
+                    const alarm = instance.serverList[serverId].alarms[entityId];
+                    const value = Boolean(info.entityInfo.payload.value);
+                    if (AlarmModes.modeOf(alarm) === 'state' && Boolean(alarm.active) !== value) {
+                        await require('./alarmTriggerHandler.js').onAlarmChanged(rustplus, client, entityId, value);
                     }
                 }
             }

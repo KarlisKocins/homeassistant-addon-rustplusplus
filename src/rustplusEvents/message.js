@@ -29,6 +29,7 @@ const SmartSwitchGroupHandler = require('../handlers/smartSwitchGroupHandler.js'
 const TeamChatHandler = require("../handlers/teamChatHandler.js");
 const TeamHandler = require('../handlers/teamHandler.js');
 const Client = require('../../index.js');
+const AlarmTriggerHandler = require('../handlers/alarmTriggerHandler.js');
 
 module.exports = {
     name: 'message',
@@ -187,64 +188,9 @@ async function messageBroadcastEntityChangedSmartSwitch(rustplus, client, messag
 }
 
 async function messageBroadcastEntityChangedSmartAlarm(rustplus, client, message) {
-    const instance = client.getInstance(rustplus.guildId);
-    const serverId = rustplus.serverId;
-    const entityId = message.broadcast.entityChanged.entityId;
-    const server = instance.serverList[serverId];
-
-    if (!server || (server && !server.alarms[entityId])) return;
-
-    if (!rustplus.currentAlarmTimeouts) rustplus.currentAlarmTimeouts = {};
-
-    if (rustplus.currentAlarmTimeouts[entityId]) {
-        clearTimeout(rustplus.currentAlarmTimeouts[entityId]);
-        delete rustplus.currentAlarmTimeouts[entityId];
-    }
-
-    const active = message.broadcast.entityChanged.payload.value;
-    server.alarms[entityId].active = active;
-    server.alarms[entityId].reachable = true;
-    client.setInstance(rustplus.guildId, instance);
-
-    if (active) {
-        server.alarms[entityId].lastTrigger = Math.floor(new Date() / 1000);
-        client.setInstance(rustplus.guildId, instance);
-        await DiscordMessages.sendSmartAlarmTriggerMessage(rustplus.guildId, serverId, entityId);
-
-        if (instance.generalSettings.smartAlarmVoiceSiren) {
-            try {
-                DiscordVoice.playAlarmSiren(rustplus.guildId);
-            }
-            catch (e) {
-                rustplus.log(client.intlGet(null, 'errorCap'), `Alarm siren failed: ${e.message}`, 'error');
-            }
-        }
-
-        if (instance.generalSettings.smartAlarmNotifyInGame) {
-            rustplus.sendInGameMessage(`${server.alarms[entityId].name}: ${server.alarms[entityId].message}`);
-        }
-
-        rustplus.currentAlarmTimeouts[entityId] = setTimeout(() => {
-            if (Client.ha) {
-                Client.ha.publishState(serverId, entityId, 'OFF');
-            }
-            delete rustplus.currentAlarmTimeouts[entityId];
-        }, 10000);
-    }
-
-    DiscordMessages.sendSmartAlarmMessage(rustplus.guildId, rustplus.serverId, entityId);
-
-    if (Client.ha) {
-        Client.ha.publishState(serverId, entityId, active ? 'ON' : 'OFF');
-        Client.ha.publishEvent('entity_update', {
-            entityId: entityId,
-            value: active,
-            guildId: rustplus.guildId,
-            serverIp: rustplus.server,
-            port: rustplus.port,
-            type: 'smart_alarm'
-        });
-    }
+    /* By the alarm's mode: notification, raid incident, power state or Oil Rig countdown. */
+    await AlarmTriggerHandler.onAlarmChanged(rustplus, client, message.broadcast.entityChanged.entityId,
+        Boolean(message.broadcast.entityChanged.payload.value));
 }
 
 async function messageBroadcastEntityChangedStorageMonitor(rustplus, client, message) {
@@ -281,6 +227,7 @@ async function messageBroadcastEntityChangedStorageMonitor(rustplus, client, mes
             }
         }
         client.setInstance(rustplus.guildId, instance);
+        AlarmTriggerHandler.onStorageChanged(rustplus, client, entityId);
 
         await DiscordMessages.sendStorageMonitorMessage(rustplus.guildId, serverId, entityId);
 
@@ -331,6 +278,7 @@ async function updateToolCupboard(rustplus, client, message) {
             server.storageMonitors[entityId].decaying = false;
         }
         client.setInstance(rustplus.guildId, instance);
+        AlarmTriggerHandler.onStorageChanged(rustplus, client, entityId);
     }
 
     await DiscordMessages.sendStorageMonitorMessage(rustplus.guildId, rustplus.serverId, entityId);

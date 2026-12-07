@@ -752,6 +752,20 @@ class WebServer {
         /* Setup statistics routes */
         setupStatisticsRoutes(this.app, this.statisticsTracker, this.auth);
 
+        /* --- Raid incidents (Smart Alarms in incident mode) --- */
+
+        this.app.get('/api/incidents/:guildId', (req, res) => {
+            const { guildId } = req.params;
+            const instance = this.client.getInstance(guildId);
+            if (!instance) return res.status(404).json({ error: 'Instance not found' });
+            const rustplus = this.client.rustplusInstances[guildId];
+            const serverId = rustplus && rustplus.serverId ? rustplus.serverId : instance.activeServer;
+            if (!isSafeObjectKey(serverId) || !hasOwn(instance.serverList, serverId)) {
+                return res.json({ serverId: null, active: null, history: [], itemNames: {} });
+            }
+            res.json(require('./incidentTimeline.js').build(this.client, instance.serverList[serverId], serverId));
+        });
+
         /* --- Tracker API Endpoints --- */
 
         /* Get trackers for a specific guild */

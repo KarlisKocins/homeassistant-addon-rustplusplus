@@ -115,6 +115,10 @@ async function handler(client, firstTime = false, deps = {}) {
                     });
                     try {
                         await send(client, guildId, tracker, text, isInRust ? Constants.COLOR_ACTIVE : Constants.COLOR_INACTIVE);
+                        if (isInRust) {
+                            await require('../discordTools/personalAlertSender.js').dispatch(client, guildId,
+                                { type: 'player', steamId: `${player.steamId}`, name: player.name }, `🟢 ${text}`);
+                        }
                     }
                     catch (e) {
                         client.log(client.intlGet(null, 'warningCap'), `Steam tracker: could not post: ${e.message}`, 'warn');

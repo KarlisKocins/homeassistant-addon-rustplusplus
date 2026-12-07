@@ -158,6 +158,46 @@ module.exports = async (client, interaction) => {
         DiscordMessages.forgetPanelMessage(guildId, interaction.message.id);
         DiscordMessages.refreshDevicePanels(guildId, ids.serverId, isSwitch ? 'switches' : 'groups');
     }
+    else if (interaction.customId.startsWith('IncidentGroup')) {
+        const ids = JSON.parse(interaction.customId.replace('IncidentGroup', ''));
+        await interaction.deferReply({ flags: Discord.MessageFlags.Ephemeral });
+        const answer = await require('./alarmTriggerHandler.js').incidentAction(client, guildId, ids.serverId,
+            'group', interaction.user, interaction.values[0]);
+        await client.interactionEditReply(interaction, { content: answer || '✅' });
+    }
+    else if (interaction.customId.startsWith('AlarmMode')) {
+        const ids = JSON.parse(interaction.customId.replace('AlarmMode', ''));
+        const server = instance.serverList[ids.serverId];
+        const AlarmModes = require('../util/alarmModes.js');
+
+        if (!server || !server.alarms.hasOwnProperty(ids.entityId)) {
+            await interaction.message.delete();
+            return;
+        }
+
+        const mode = interaction.values[0];
+        if (AlarmModes.MODES.includes(mode)) {
+            const alarm = server.alarms[ids.entityId];
+            alarm.mode = mode;
+            if (mode !== 'rig') delete alarm.rig;
+            client.setInstance(guildId, instance);
+
+            const Client = require('../../index.js');
+            if (Client.ha) {
+                /* The device class changes with the mode ('power' for a power sensor). */
+                Client.ha.publishAlarmDiscovery(ids.serverId, ids.entityId, alarm.name, guildId,
+                    AlarmModes.haDeviceClass(alarm));
+                Client.ha.publishState(ids.serverId, ids.entityId, alarm.active ? 'ON' : 'OFF');
+            }
+        }
+
+        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'selectMenuValueChange', {
+            id: `${verifyId}`,
+            value: `${server.alarms[ids.entityId].mode}`
+        }));
+
+        await DiscordMessages.sendSmartAlarmMessage(guildId, ids.serverId, ids.entityId, interaction);
+    }
     else if (interaction.customId.startsWith('AutoDayNightOnOff')) {
         const ids = JSON.parse(interaction.customId.replace('AutoDayNightOnOff', ''));
         const server = instance.serverList[ids.serverId];

@@ -37,6 +37,21 @@ module.exports = {
             if (!state || !entity || state.capacity === 0) return;
 
             entity.upkeepHistory = Upkeep.addSnapshot(entity.upkeepHistory, now, state.expiry, state.items);
+
+            /* Personal alerts: "DM me when a Tool Cupboard drops below N hours". */
+            const hoursLeft = Upkeep.runwaySeconds(state.expiry, now) / 3600;
+            const previousHoursLeft = Number.isFinite(entity.lastRunwayHours) ? entity.lastRunwayHours : Infinity;
+            entity.lastRunwayHours = hoursLeft;
+            if (hoursLeft < previousHoursLeft) {
+                const PersonalAlertSender = require('../discordTools/personalAlertSender.js');
+                await PersonalAlertSender.dispatch(client, guildId, {
+                    type: 'upkeep', serverId: serverId, entityId: `${entityId}`,
+                    hoursLeft: hoursLeft, previousHoursLeft: previousHoursLeft
+                }, `🪵 ${client.intlGet(guildId, 'notifyUpkeepText', {
+                    name: entity.name,
+                    time: state.expiry ? `<t:${state.expiry}:R>` : client.intlGet(guildId, 'decayingCap')
+                })}`).catch(() => { });
+            }
             const result = Upkeep.alertLevel(Upkeep.runwaySeconds(state.expiry, now), state.expiry,
                 entity.upkeepAlert === undefined ? null : entity.upkeepAlert);
             entity.upkeepAlert = result.level;
@@ -79,6 +94,7 @@ module.exports = {
                 if (!(await rustplus.isResponseValid(info))) {
                     if (instance.serverList[serverId].storageMonitors[entityId].reachable) {
                         await DiscordMessages.sendStorageMonitorNotFoundMessage(guildId, serverId, entityId);
+                        await require('./alarmTriggerHandler.js').onStorageLost(rustplus, client, entityId);
                     }
                     instance.serverList[serverId].storageMonitors[entityId].reachable = false;
                 }

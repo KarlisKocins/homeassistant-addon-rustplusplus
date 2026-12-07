@@ -39,6 +39,7 @@ import './stats/activity.js';
 /* Self-instantiating side-effect modules */
 import './raid-planner.js';
 import './relay-token.js';
+import './raid-timeline.js';
 
 /* Module scripts are deferred, so the DOM may already be ready */
 if (document.readyState === 'loading') {

@@ -326,4 +326,24 @@ module.exports = {
                     }]
             }));
     },
+
+    /* The mode of a Smart Alarm (see util/alarmModes.js). */
+    getSmartAlarmModeSelectMenu: function (guildId, serverId, entityId) {
+        const intl = (key) => Client.client.intlGet(guildId, key);
+        const entity = Client.client.getInstance(guildId).serverList[serverId].alarms[entityId];
+        const mode = require('../util/alarmModes.js').modeOf(entity);
+        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const choices = [
+            { value: 'alarm', emoji: '🔔', label: intl('alarmModeAlarm'), description: intl('alarmModeAlarmDesc') },
+            { value: 'incident', emoji: '🚨', label: intl('alarmModeIncident'), description: intl('alarmModeIncidentDesc') },
+            { value: 'state', emoji: '🔌', label: intl('alarmModeState'), description: intl('alarmModeStateDesc') },
+            { value: 'rig', emoji: '🛢️', label: intl('alarmModeRig'), description: intl('alarmModeRigDesc') }
+        ];
+        return new Discord.ActionRowBuilder().addComponents(
+            module.exports.getSelectMenu({
+                customId: `AlarmMode${identifier}`,
+                placeholder: intl('alarmModePlaceholder'),
+                options: choices.map(c => ({ ...c, default: c.value === mode }))
+            }));
+    },
 }

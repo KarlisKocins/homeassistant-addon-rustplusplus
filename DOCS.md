@@ -245,7 +245,7 @@ This add-on can automatically publish your Rust smart devices to Home Assistant 
 | Rust Device | HA Entity Type | Capabilities |
 |-------------|---------------|--------------|
 | Smart Switch | `switch` | On/Off control from HA dashboard, automations, scripts |
-| Smart Alarm | `binary_sensor` (safety) | Alarm state visible in HA, usable in automations |
+| Smart Alarm | `binary_sensor` (safety, or power in [power sensor mode](#smart-alarm-modes)) | Alarm state visible in HA, usable in automations |
 | Storage Monitor | `sensor` | Item contents and TC upkeep as sensor attributes |
 
 ### How It Works
@@ -410,6 +410,8 @@ positions_retention_days: 14
 - `/players` - See online players
 - `/upkeep` - Your Tool Cupboards' upkeep and how much to add (`days:` 1–14), or with `name`/`id` the
   upkeep cost of a building block or item
+- `/notify` - Your personal alerts by direct message (see [Personal alerts](#personal-alerts))
+- `!rig` (in game or in #commands) - The running Oil Rig crate countdowns
 
 ### Base HQ board
 
@@ -493,6 +495,80 @@ from the **Edit** button on the switch in Discord, or in the Switches editor in 
 
 The offset is in real minutes, converted to in-game time using the server's day length. Rust runs the night at a
 different speed from the day, so treat it as approximate rather than exact.
+
+### Smart Alarm modes
+
+Each Smart Alarm card in #alarms has a **mode** menu:
+
+| Mode | What happens when it goes off | Home Assistant |
+|------|-------------------------------|----------------|
+| 🔔 **Alarm** (default) | A message in #activity (with @everyone if set), the voice siren and an in-game message, every time. | ON for 10 seconds |
+| 🚨 **Raid incident** | One alert card and a thread for the whole raid (see below). | ON for 10 seconds |
+| 🔌 **Power sensor** | A message when it gets power and when it loses it. | Follows the power: ON while powered |
+| 🛢️ **Oil Rig crate** | A 15 minute countdown with reminders. | ON for 10 seconds |
+
+The 📩 **DM me** button on the card turns a direct message on or off for you alone when that alarm goes
+off.
+
+#### Raid incident
+
+The first trigger posts an alert card in #activity and opens a thread under it. The card shows what went
+off and when, who is responding, and has three controls:
+
+- **I'm on it**: adds you to the responders, in the thread and in game.
+- **Snooze 15m**: no more notifications from the incident's alarms for 15 minutes (the card and thread
+  still update).
+- **Turn on a switch group**: for example your turrets or lights (only shown if you have groups).
+
+The thread collects what happens next: repeat triggers (at most one line a minute per alarm), teammate
+deaths, storage monitors that lose items (one line per minute, not one per item) or stop answering
+(probably destroyed). After 30 minutes without a trigger the incident ends: a summary is posted in the
+thread (duration, triggers, responders, deaths, what was lost and the Tool Cupboard upkeep now) and the
+thread is archived. The WebUI dashboard has a **Raids** card with the last 20 incidents, what happened in
+order, and a **Replay on map** button that plays the team's movements for that time.
+
+The bot needs the **Create Public Threads** permission in #activity. Without it, the thread lines go to
+#activity itself.
+
+#### Power sensor
+
+In this mode the Smart Alarm is a sensor for "does this have power": Home Assistant shows it ON while it
+gets power and OFF when it does not (device class *power*), instead of a short pulse. Uses:
+
+- **Power loss:** feed the alarm from your base power (after the battery or the solar panels). If the
+  power fails or someone destroys the battery, it goes OFF.
+- **Cut wire / tripwire:** run the power to the alarm through a long wire around the area you want to
+  watch; cutting it turns the alarm OFF.
+
+Discord gets one message when it turns on and one when it loses power. The state is also checked every
+5 minutes, in case a change was missed.
+
+#### Oil Rig crate
+
+When someone starts hacking the locked crate on the Oil Rig, the rig broadcasts on an RF frequency. Put an
+**RF Receiver** set to that frequency next to a Smart Alarm and wire them, then set the alarm to *Oil Rig
+crate* mode. When it goes off, the bot posts the unlock time and says in game how long is left at 5
+minutes, 1 minute and when the crate unlocks (about 15 minutes). `!rig` gives the time left. A trigger
+while the countdown runs is ignored.
+
+Community guides give **4765** as the Oil Rig frequency. This could not be checked here, so test it in game
+before relying on it. The RF Receiver must be within range of the rig.
+
+### Personal alerts
+
+`/notify` sends you a direct message instead of relying on @everyone. Only you see the answers.
+
+- `/notify alarm alarm:<ID or name>`: when a Smart Alarm goes off. With `only_when_offline:true`, only when
+  you are not in game.
+- `/notify player player:<name or Steam ID>`: when that player comes online (from your team, a tracker or
+  the BattleMetrics/Steam player lists).
+- `/notify upkeep hours:<1–168>`: when a Tool Cupboard drops below that many hours of upkeep.
+- `/notify link steamid:<your Steam ID>`: tells the bot which teammate you are, for `only_when_offline`.
+  Not needed if you registered your own Rust+ credentials with `/credentials`.
+- `/notify list` and `/notify remove id:<number>`.
+
+The same alert is sent at most once every 5 minutes, and each member can have up to 25. If your direct
+messages are closed for the server, the bot mentions you in #activity instead (only you are pinged).
 
 ### Alarm Siren in Discord Voice
 

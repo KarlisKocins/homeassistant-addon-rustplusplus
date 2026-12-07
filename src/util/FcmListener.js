@@ -380,7 +380,10 @@ async function pairingEntitySmartAlarm(client, guild, title, message, body) {
         image: entityExist ? alarms[body.entityId].image : 'smart_alarm.png',
         location: entityExist ? alarms[body.entityId].location : null,
         server: entityExist ? alarms[body.entityId].server : body.name,
-        messageId: entityExist ? alarms[body.entityId].messageId : null
+        messageId: entityExist ? alarms[body.entityId].messageId : null,
+        mode: entityExist ? alarms[body.entityId].mode || 'alarm' : 'alarm',
+        snoozedUntil: entityExist ? alarms[body.entityId].snoozedUntil || null : null,
+        rig: entityExist ? alarms[body.entityId].rig || null : null
     };
     client.setInstance(guild.id, instance);
 
@@ -410,7 +413,8 @@ async function pairingEntitySmartAlarm(client, guild, title, message, body) {
 
     if (Client.ha) {
         const entity = instance.serverList[serverId].alarms[body.entityId];
-        Client.ha.publishAlarmDiscovery(serverId, body.entityId, entity.name, guild.id);
+        Client.ha.publishAlarmDiscovery(serverId, body.entityId, entity.name, guild.id,
+            require('./alarmModes.js').haDeviceClass(entity));
         Client.ha.publishState(serverId, body.entityId, entity.active ? 'ON' : 'OFF');
     }
 }

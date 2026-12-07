@@ -209,8 +209,16 @@ function setupStatisticsRoutes(app, statisticsTracker, auth) {
             const maxMinutes = 43200; // 30 days max
             const limitedMinutes = Math.min(minutes, maxMinutes);
 
-            const endTime = Math.floor(Date.now() / 1000);
-            const startTime = endTime - (limitedMinutes * 60);
+            let endTime = Math.floor(Date.now() / 1000);
+            let startTime = endTime - (limitedMinutes * 60);
+
+            /* An explicit window (unix seconds), e.g. a raid incident from the timeline. */
+            const from = parseInt(req.query.from);
+            const to = parseInt(req.query.to);
+            if (Number.isFinite(from) && Number.isFinite(to) && from < to && to - from <= maxMinutes * 60) {
+                startTime = from;
+                endTime = to;
+            }
 
             const positions = statisticsTracker.getReplayData(guildId, serverId, startTime, endTime);
 

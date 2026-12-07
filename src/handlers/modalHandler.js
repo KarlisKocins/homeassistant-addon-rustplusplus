@@ -269,7 +269,8 @@ module.exports = async (client, interaction) => {
         }
         client.setInstance(guildId, instance);
         if (Client.ha) {
-            Client.ha.publishAlarmDiscovery(ids.serverId, ids.entityId, server.alarms[ids.entityId].name, guildId);
+            Client.ha.publishAlarmDiscovery(ids.serverId, ids.entityId, server.alarms[ids.entityId].name, guildId,
+                require('../util/alarmModes.js').haDeviceClass(server.alarms[ids.entityId]));
         }
 
         client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'modalValueChange', {

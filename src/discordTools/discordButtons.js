@@ -228,6 +228,13 @@ module.exports = {
                 customId: `SmartAlarmDelete${identifier}`,
                 style: SECONDARY,
                 emoji: '🗑️'
+            }),
+            module.exports.getButton({
+                /* Turns a direct message on or off for whoever presses it (see /notify). */
+                customId: `AlarmNotify${identifier}`,
+                label: Client.client.intlGet(guildId, 'alarmNotifyMe'),
+                style: SECONDARY,
+                emoji: '📩'
             }));
     },
 
