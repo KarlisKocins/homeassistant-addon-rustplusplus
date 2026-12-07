@@ -35,6 +35,8 @@
   logins pause after 30 failures in 15 minutes from all addresses together (per-address limits do not
   help behind a reverse proxy); a warning is logged for a `webui_password` shorter than 12 characters.
   DOCS now explains why the WebUI port should not be forwarded to the internet.
+- WebUI rate limits now use `express-rate-limit`. IPv6 clients are counted per network, so rotating
+  addresses no longer gets around a limit.
 - Renewal errors are cleaned of the Steam refresh token and anything shaped like a JWT before they
   are stored, logged, sent or shown.
 

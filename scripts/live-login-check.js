@@ -13,6 +13,11 @@ const Axios = require('axios');
 
 const RustLogin = require('../src/util/rustLogin.js');
 
+/* Text for a Markdown table cell: backslashes and pipes escaped, line breaks flattened. */
+function markdownCell(text) {
+    return `${text || ''}`.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
 const { request, beginFacepunchLogin, STEAM_ORIGIN, APP_RETURN_URL } = RustLogin._live;
 const STEAM_OPENID = `${STEAM_ORIGIN}/openid/login`;
 
@@ -95,7 +100,7 @@ async function main() {
     console.log(lines.join('\n'));
 
     if (process.env.GITHUB_STEP_SUMMARY) {
-        const rows = results.map(r => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${r.detail.replace(/\|/g, '\\|')} |`);
+        const rows = results.map(r => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${markdownCell(r.detail)} |`);
         Fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
             `## Live Facepunch/Steam login check\n\n| | Step | Result |\n|---|---|---|\n${rows.join('\n')}\n`);
     }
