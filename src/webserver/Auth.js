@@ -45,22 +45,45 @@ class Auth {
         const dir = Path.join(__dirname, '..', '..', 'instances');
         const file = Path.join(dir, 'webui_secret.json');
 
-        try {
-            const parsed = JSON.parse(Fs.readFileSync(file, 'utf8'));
-            if (typeof parsed.secret === 'string' && parsed.secret.length >= 32) {
-                return parsed.secret;
+        const read = () => {
+            try {
+                const parsed = JSON.parse(Fs.readFileSync(file, 'utf8'));
+                if (typeof parsed.secret === 'string' && parsed.secret.length >= 32) return parsed.secret;
             }
-        }
-        catch (error) {
-            /* Missing or corrupt - regenerate below */
-        }
+            catch (error) {
+                /* Missing, corrupt or still being written */
+            }
+            return null;
+        };
+
+        const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        /* A file that exists but does not parse may be one another process is still writing. */
+        const readWithRetry = () => {
+            for (let attempt = 0; attempt < 50; attempt++) {
+                const value = read();
+                if (value) return value;
+                if (!Fs.existsSync(file)) return null;
+                pause();
+            }
+            return null;
+        };
+
+        const existing = readWithRetry();
+        if (existing) return existing;
 
         const secret = Crypto.randomBytes(32).toString('hex');
         try {
             if (!Fs.existsSync(dir)) Fs.mkdirSync(dir, { recursive: true });
-            Fs.writeFileSync(file, JSON.stringify({ secret: secret }), { mode: 0o600 });
+            if (Fs.existsSync(file)) Fs.unlinkSync(file);   /* corrupt: replace it */
+            /* Exclusive create: when another process created the file first, use its secret, so all
+               processes that start together sign with the same key. */
+            Fs.writeFileSync(file, JSON.stringify({ secret: secret }), { mode: 0o600, flag: 'wx' });
         }
         catch (error) {
+            if (error.code === 'EEXIST') {
+                const theirs = readWithRetry();
+                if (theirs) return theirs;
+            }
             this.client.log('WARNING', `WebUI auth: could not persist session secret: ${error.message}`);
         }
         return secret;

@@ -326,7 +326,7 @@ class HomeAssistant {
     /**
      * Publish discovery config for a Smart Alarm
      */
-    publishAlarmDiscovery(serverId, entityId, name, guildId) {
+    publishAlarmDiscovery(serverId, entityId, name, guildId, deviceClass = 'safety') {
         if (!this.connected) return;
 
         const uniqueId = this.getEntityUniqueId(serverId, entityId);
@@ -338,7 +338,8 @@ class HomeAssistant {
             state_topic: `${this.devicePrefix}/${serverId}/${entityId}/state`,
             payload_on: 'ON',
             payload_off: 'OFF',
-            device_class: 'safety',
+            /* 'power' for an alarm in power-sensor mode (it stays ON while powered), else 'safety'. */
+            device_class: deviceClass,
             ...this.getAvailabilityConfig(serverId),
             device: {
                 identifiers: [this.getDeviceIdentifier(serverId)],
@@ -543,7 +544,8 @@ class HomeAssistant {
 
         // Publish alarms
         for (const [entityId, data] of Object.entries(server.alarms || {})) {
-            this.publishAlarmDiscovery(serverId, entityId, data.name, guildId);
+            this.publishAlarmDiscovery(serverId, entityId, data.name, guildId,
+                require('../util/alarmModes.js').haDeviceClass(data));
             this.publishState(serverId, entityId, data.active ? 'ON' : 'OFF');
         }
 

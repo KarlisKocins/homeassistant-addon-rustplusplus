@@ -20,6 +20,7 @@
 
 const Constants = require('../util/constants.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const PersonalAlertSender = require('../discordTools/personalAlertSender.js');
 
 module.exports = {
     handler: async function (rustplus, client, teamInfo) {
@@ -79,6 +80,8 @@ module.exports = {
                             name: player.name,
                             location: player.pos
                         });
+                        await require('./alarmTriggerHandler.js').onTeamDeath(rustplus, client, player.name,
+                            player.pos === null ? null : player.pos.string);
 
                         /* Track death in statistics database and broadcast to WebUI */
                         if (client.statisticsTracker) {
@@ -126,6 +129,9 @@ module.exports = {
                                 server: server.title
                             }));
                         rustplus.updateConnections(player.steamId, str);
+                        await PersonalAlertSender.dispatch(client, guildId,
+                            { type: 'player', steamId: player.steamId, name: player.name },
+                            `🟢 ${str} · ${server.title}`).catch(() => { });
                     }
 
                     if (player.isGoneOffline(playerUpdated)) {

@@ -88,5 +88,6 @@ module.exports = {
         await InformationHandler.handler(rustplus);
         await StorageMonitorHandler.handler(rustplus, client);
         await SmartAlarmHandler.handler(rustplus, client);
+        await require('./alarmTriggerHandler.js').tick(rustplus, client);
     },
 };

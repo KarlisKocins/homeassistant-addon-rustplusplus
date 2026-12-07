@@ -320,6 +320,23 @@ module.exports = {
             description += `<t:${Math.floor(entity.lastTrigger)}:R>`;
         }
 
+        const AlarmModes = require('../util/alarmModes.js');
+        const RigTimer = require('../util/rigTimer.js');
+        const now = Date.now();
+        const mode = AlarmModes.modeOf(entity);
+        description += `\n**${Client.client.intlGet(guildId, 'alarmModeLabel')}:** ` +
+            Client.client.intlGet(guildId, `alarmMode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`);
+        if (AlarmModes.isSnoozed(entity, now)) {
+            description += `\n🔕 ${Client.client.intlGet(guildId, 'incidentSnoozedUntil', {
+                time: `<t:${Math.floor(entity.snoozedUntil / 1000)}:t>`
+            })}`;
+        }
+        if (mode === 'rig' && RigTimer.running(entity, now)) {
+            description += `\n🛢️ ${Client.client.intlGet(guildId, 'rigUnlocks', {
+                time: `<t:${Math.floor(entity.rig.unlockAt / 1000)}:R>`
+            })}`;
+        }
+
         return module.exports.getEmbed({
             title: `${entity.name}${grid}`,
             color: entity.active ? Constants.COLOR_ACTIVE : Constants.COLOR_DEFAULT,

@@ -764,6 +764,33 @@ module.exports = async (client, interaction) => {
                 client.intlGet(guildId, 'panelDeviceDeleted', { name: deletedName }));
         }
     }
+    else if (interaction.customId.startsWith('IncidentAck') || interaction.customId.startsWith('IncidentSnooze')) {
+        const ack = interaction.customId.startsWith('IncidentAck');
+        const ids = JSON.parse(interaction.customId.replace(ack ? 'IncidentAck' : 'IncidentSnooze', ''));
+        await interaction.deferReply({ flags: Discord.MessageFlags.Ephemeral });
+        const answer = await require('./alarmTriggerHandler.js').incidentAction(client, guildId, ids.serverId,
+            ack ? 'ack' : 'snooze', interaction.user);
+        await client.interactionEditReply(interaction, { content: answer || '✅' });
+    }
+    else if (interaction.customId.startsWith('AlarmNotify')) {
+        const ids = JSON.parse(interaction.customId.replace('AlarmNotify', ''));
+        const server = instance.serverList[ids.serverId];
+
+        if (!server || !server.alarms.hasOwnProperty(ids.entityId)) {
+            await interaction.message.delete();
+            return;
+        }
+
+        const on = require('../util/personalAlerts.js').toggleAlarm(instance, interaction.user.id, ids.serverId,
+            ids.entityId);
+        client.setInstance(guildId, instance);
+        await client.interactionReply(interaction, {
+            content: client.intlGet(guildId, on ? 'alarmNotifyOn' : 'alarmNotifyOff', {
+                name: server.alarms[ids.entityId].name
+            }),
+            flags: Discord.MessageFlags.Ephemeral
+        });
+    }
     else if (interaction.customId.startsWith('SmartAlarmEveryone')) {
         const ids = JSON.parse(interaction.customId.replace('SmartAlarmEveryone', ''));
         const server = instance.serverList[ids.serverId];

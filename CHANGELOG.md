@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.10.0 (2026-12-07)
+
+### Added
+
+- **Smart Alarm modes:** a menu on each alarm card in #alarms chooses what the alarm does: *Alarm* (as
+  before), *Raid incident*, *Power sensor* or *Oil Rig crate*. See [Smart Alarm modes](DOCS.md#smart-alarm-modes).
+- **Raid incidents:** the first trigger posts one alert card in #activity with *I'm on it*, *Snooze 15m*
+  and a menu to turn on a switch group, and opens a thread for repeat triggers, teammate deaths and items
+  lost from storage monitors. After 30 quiet minutes it posts a summary and archives the thread. Needs
+  the *Create Public Threads* permission (without it, the lines go to #activity).
+- **Raids card in the WebUI dashboard:** the open incident and the last 20, in order, with a *Replay on
+  map* button for the incident's time.
+- **Personal alerts (`/notify`):** a direct message when an alarm goes off (optionally only when you are
+  not in game), a player comes online, or a Tool Cupboard drops below a number of hours. The 📩 *DM me*
+  button on an alarm card does the same for that alarm. See [Personal alerts](DOCS.md#personal-alerts).
+- **Power sensor mode:** Home Assistant follows the alarm's power (device class *power*, ON while
+  powered) instead of a 10 second pulse, for power-loss and cut-wire set-ups.
+- **Oil Rig crate timer:** an alarm wired to an RF Receiver on the Oil Rig frequency starts a 15 minute
+  countdown, with in-game reminders at 5 and 1 minutes and at the unlock. `!rig` shows the time left.
+
+### Changed
+
+- The Smart Alarm *entity_update* event sent to Home Assistant includes the alarm's `mode`.
+
 ## v3.9.0 (2026-12-07)
 
 ### Added

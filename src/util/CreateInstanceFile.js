@@ -63,7 +63,9 @@ module.exports = (client, guild) => {
                 discordIds: [],
                 steamIds: []
             },
-            aliases: []
+            aliases: [],
+            notifySubscriptions: [],
+            notifyLinks: {}
         };
     }
     else {
@@ -174,6 +176,8 @@ module.exports = (client, guild) => {
         if (!instance.blacklist.hasOwnProperty('discordIds')) instance.blacklist['discordIds'] = [];
         if (!instance.blacklist.hasOwnProperty('steamIds')) instance.blacklist['steamIds'] = [];
         if (!instance.hasOwnProperty('aliases')) instance.aliases = [];
+        if (!Array.isArray(instance.notifySubscriptions)) instance.notifySubscriptions = [];
+        if (!instance.notifyLinks || typeof instance.notifyLinks !== 'object') instance.notifyLinks = {};
 
         for (const serverId of Object.keys(instance.serverList)) {
             if (!Object.keys(instance.serverListLite).includes(serverId)) {
@@ -192,6 +196,12 @@ module.exports = (client, guild) => {
     /* Check every serverList for missing keys */
     for (const [serverId, content] of Object.entries(instance.serverList)) {
         if (!content.hasOwnProperty('customCameraGroups')) content.customCameraGroups = {};
+        /* Raid incidents (see util/raidIncident.js) */
+        if (!content.hasOwnProperty('incident')) content.incident = null;
+        if (!Array.isArray(content.incidentHistory)) content.incidentHistory = [];
+        for (const alarm of Object.values(content.alarms || {})) {
+            if (!alarm.hasOwnProperty('mode')) alarm.mode = 'alarm';
+        }
         /* Timers of the removed Cargo Ship and Oil Rig crate notifications */
         delete content.cargoShipEgressTimeMs;
         delete content.oilRigLockedCrateUnlockTimeMs;

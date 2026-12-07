@@ -5236,6 +5236,42 @@ footer {
 }
 .dash-card > .dash-body { padding: 8px; }
 
+/* Raids card (dashboard): raid incidents from Smart Alarms */
+.raid-card[hidden] { display: none; }
+.raid-card.raid-live { border-color: var(--danger); box-shadow: 0 0 0 1px rgba(240, 82, 75, 0.35); }
+.raid-card.raid-live .eyebrow { color: var(--danger); }
+.raid-empty { font-size: 12px; color: var(--text-secondary); margin: 4px; }
+.raid-item { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; background: var(--bg-secondary); }
+.raid-item.raid-open { border-color: var(--danger); }
+.raid-summary {
+    display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
+    padding: 8px 10px; cursor: pointer; font-size: 13px; list-style: none;
+}
+.raid-summary::-webkit-details-marker { display: none; }
+.raid-badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 2px 6px; border-radius: 4px;
+    background: rgba(76, 195, 138, 0.14); color: var(--success);
+}
+.raid-open .raid-badge { background: var(--danger); color: #fff; animation: raid-pulse 1.4s ease-in-out infinite; }
+@keyframes raid-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .raid-open .raid-badge { animation: none; } }
+.raid-when { color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.raid-what { flex: 1 1 6em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.raid-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.raid-facts { padding: 0 10px 6px; font-size: 12px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.raid-loss { color: var(--warning); }
+.raid-events {
+    list-style: none; margin: 0; padding: 6px 10px; border-top: 1px solid var(--border);
+    max-height: 220px; overflow-y: auto; font-size: 12px; display: grid; gap: 3px;
+}
+.raid-events li { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.raid-events time { color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.raid-replay {
+    margin: 6px 10px 10px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--bg-primary); color: var(--text-primary); cursor: pointer; font-size: 12px; min-height: 32px;
+}
+.raid-replay:hover:not(:disabled) { border-color: var(--accent); }
+
 /* Rust+ relay token panel (Settings) */
 .relay-token-help { font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }
 .relay-token-account { padding: 8px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }

@@ -128,6 +128,9 @@ module.exports = {
                         await DiscordMessages.sendActivityNotificationMessage(
                             guildId, content.serverId, Constants.COLOR_ACTIVE, str, null, content.title,
                             content.everyone);
+                        await require('../discordTools/personalAlertSender.js').dispatch(client, guildId,
+                            { type: 'player', steamId: player.steamId || null, name: player.name },
+                            `🟢 ${str}`).catch(() => { });
                         if (rustplus && (rustplus.serverId === content.serverId) && content.inGame) {
                             rustplus.sendInGameMessage(str);
                         }
@@ -146,6 +149,9 @@ module.exports = {
                         await DiscordMessages.sendActivityNotificationMessage(
                             guildId, content.serverId, Constants.COLOR_ACTIVE, str, null, content.title,
                             content.everyone);
+                        await require('../discordTools/personalAlertSender.js').dispatch(client, guildId,
+                            { type: 'player', steamId: player.steamId || null, name: player.name },
+                            `🟢 ${str}`).catch(() => { });
                         if (rustplus && (rustplus.serverId === content.serverId) && content.inGame) {
                             rustplus.sendInGameMessage(str);
                         }

@@ -17,6 +17,7 @@ module.exports = {
     prox: { syntax: ['commandSyntaxProx'], notPossibleDiscord: true },
     recycle: { syntax: ['commandSyntaxRecycle'] },
     research: { syntax: ['commandSyntaxResearch'] },
+    rig: { syntax: ['commandSyntaxRig'] },
     send: { syntax: ['commandSyntaxSend'], notPossibleDiscord: true },
     stack: { syntax: ['commandSyntaxStack'] },
     steamid: { syntax: ['commandSyntaxSteamid'] },
