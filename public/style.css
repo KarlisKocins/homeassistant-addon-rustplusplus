@@ -454,7 +454,6 @@ header h1 span {
     min-height: 0;
 }
 
-
 #mapWrapper {
     width: 100%;
     position: relative;
@@ -1250,15 +1249,11 @@ footer {
     box-shadow: 0 2px 6px rgba(229, 83, 59, 0.6);
 }
 
-
-
 /* Campana con notificaciones no leídas - ESTÁTICA */
 .notification-btn.has-unread svg {
     color: var(--accent);
     filter: drop-shadow(0 0 6px rgba(229, 83, 59, 0.8));
 }
-
-
 
 /* Notification Center Styles */
 /* Notification Center Styles */
@@ -2660,88 +2655,10 @@ footer {
     align-items: center;
 }
 
-#vendingSearch,
-#instaProfitSearch {
-    flex: 1;
-    min-width: 200px;
-    padding: 0.8rem 1rem;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: white;
-    font-size: 1rem;
-}
-
-#vendingSearch:focus,
-#instaProfitSearch:focus {
-    border-color: var(--accent);
-    outline: none;
-}
-
-#instaProfitSearch {
-    border-color: rgba(76, 195, 138, 0.35);
-    background: linear-gradient(135deg, rgba(76, 195, 138, 0.08), rgba(0, 0, 0, 0.1)), var(--bg-secondary);
-}
-
-#instaProfitSearch::placeholder {
-    color: rgba(255, 255, 255, 0.6);
-}
-
-#instaProfitSearch:focus {
-    box-shadow: 0 0 0 3px rgba(76, 195, 138, 0.2);
-}
-
 .vending-stats {
     color: var(--text-secondary);
     font-size: 0.9rem;
     white-space: nowrap;
-}
-
-.hide-empty-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.2s;
-}
-
-.hide-empty-label:hover {
-    color: var(--text-primary);
-}
-
-.hide-empty-label input[type="checkbox"] {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--border);
-    border-radius: 4px;
-    background: var(--bg-secondary);
-    cursor: pointer;
-    position: relative;
-    transition: all 0.2s;
-}
-
-.hide-empty-label input[type="checkbox"]:hover {
-    border-color: var(--accent);
-}
-
-.hide-empty-label input[type="checkbox"]:checked {
-    background: var(--accent);
-    border-color: var(--accent);
-}
-
-.hide-empty-label input[type="checkbox"]:checked::before {
-    content: '✓';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: white;
-    font-size: 14px;
-    font-weight: bold;
 }
 
 .vending-list {
@@ -2751,89 +2668,6 @@ footer {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 1rem;
-}
-
-.insta-profit-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 1rem 1.5rem;
-}
-
-.vending-machine-card {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1rem;
-    transition: transform 0.2s, border-color 0.2s;
-}
-
-.vending-machine-card:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-}
-
-.vm-name {
-    font-weight: bold;
-    color: white;
-    margin-bottom: 0.5rem;
-    display: flex;
-    justify-content: space-between;
-}
-
-.vm-name .vm-distance {
-    font-size: 0.8rem;
-    color: var(--accent);
-}
-
-.vm-items {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 10px;
-}
-
-.vm-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: rgba(0, 0, 0, 0.2);
-    padding: 6px 8px;
-    border-radius: 4px;
-    font-size: 0.9rem;
-}
-
-.vm-item-clickable {
-    cursor: pointer;
-    transition: border-color 0.2s, transform 0.15s, background 0.2s;
-    border: 1px solid transparent;
-}
-
-.vm-item-clickable:hover {
-    border-color: rgba(229, 83, 59, 0.5);
-    background: rgba(229, 83, 59, 0.08);
-}
-
-.vm-item-selected {
-    border-color: var(--accent);
-    background: rgba(229, 83, 59, 0.15);
-    box-shadow: inset 0 0 0 1px rgba(229, 83, 59, 0.35);
-}
-
-.vm-item-name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-primary);
-}
-
-.vm-item-cost {
-    color: var(--success);
-    font-weight: bold;
-    font-size: 0.85rem;
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 /* Item icons (served via /api/items/icon/:itemId) */
@@ -2850,230 +2684,12 @@ footer {
     height: 16px;
 }
 
-/* Map shop hover card */
-.shop-hover-card {
-    position: fixed;
-    z-index: 10000;
-    min-width: 260px;
-    max-width: 360px;
-    background: linear-gradient(180deg, rgba(45, 50, 60, 0.97), rgba(29, 32, 38, 0.97));
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 10px;
-    padding: 10px 12px;
-    pointer-events: none;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-    font-size: 0.85rem;
-    color: var(--text-primary, #eee);
-}
-
-.shop-hover-title {
-    font-weight: bold;
-    margin-bottom: 6px;
-    font-size: 0.95rem;
-}
-
-.shop-hover-title span {
-    color: #00adef;
-    font-size: 0.8em;
-    margin-left: 4px;
-}
-
-.shop-hover-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 3px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.shop-hover-item,
-.shop-hover-price {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-}
-
-.shop-hover-price {
-    color: #4cc38a;
-    font-weight: 600;
-}
-
-.shop-hover-stock {
-    color: #9aa0a6;
-    font-weight: normal;
-    font-size: 0.85em;
-}
-
-.shop-hover-out {
-    opacity: 0.45;
-    text-decoration: line-through;
-}
-
-.shop-hover-more {
-    color: #9aa0a6;
-    font-style: italic;
-    padding-top: 4px;
-}
-
-.vm-out-of-stock {
-    opacity: 0.5;
-    text-decoration: line-through;
-}
-
 .vending-loading {
     grid-column: 1 / -1;
     text-align: center;
     padding: 2rem;
     color: var(--text-secondary);
     font-style: italic;
-}
-
-.vending-profit-panel {
-    display: none;
-    margin: 1rem 1.5rem 0;
-    padding: 1rem;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--bg-tertiary);
-}
-
-.vending-profit-panel.active {
-    display: block;
-}
-
-.vending-profit-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 0.65rem;
-}
-
-.vending-profit-header h3 {
-    margin: 0;
-    color: var(--accent);
-    font-size: 1rem;
-}
-
-.vending-profit-close {
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    border-radius: 6px;
-    padding: 0.35rem 0.75rem;
-    cursor: pointer;
-    font-size: 0.85rem;
-}
-
-.vending-profit-close:hover {
-    border-color: var(--accent);
-    color: white;
-}
-
-.vending-profit-selected {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-    margin-bottom: 0.9rem;
-}
-
-.vending-profit-selected-label {
-    color: var(--text-primary);
-    font-weight: 600;
-}
-
-.vending-profit-routes {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.vending-profit-route {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.8rem;
-    background: rgba(0, 0, 0, 0.18);
-}
-
-.vending-profit-route-sides {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-}
-
-.vending-profit-side {
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 7px;
-    padding: 0.65rem;
-    background: rgba(255, 255, 255, 0.02);
-}
-
-.vending-profit-side-label {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin-bottom: 0.35rem;
-}
-
-.vending-profit-shop {
-    color: var(--text-primary);
-    font-weight: 600;
-    margin-bottom: 0.3rem;
-}
-
-.vending-profit-shop span {
-    color: var(--accent);
-    font-weight: 500;
-}
-
-.vending-profit-trade {
-    color: var(--text-secondary);
-    font-size: 0.85rem;
-}
-
-.vending-profit-cycle-trades {
-    margin-top: 0.35rem;
-    color: var(--accent);
-    font-size: 0.8rem;
-}
-
-.vending-profit-metrics {
-    margin-top: 0.65rem;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(120px, 1fr));
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-}
-
-.vending-profit-empty {
-    color: var(--text-secondary);
-    font-style: italic;
-    padding: 0.5rem 0.25rem;
-}
-
-@media (max-width: 768px) {
-    .insta-profit-list {
-        padding: 0.75rem;
-    }
-
-    .vending-profit-panel {
-        margin: 0.75rem 0.75rem 0;
-        padding: 0.75rem;
-    }
-
-    .vending-profit-route-sides {
-        grid-template-columns: 1fr;
-    }
-
-    .vending-profit-metrics {
-        grid-template-columns: 1fr;
-    }
 }
 
 /* SVG Icons Styles */
@@ -3350,7 +2966,6 @@ footer {
     font-style: italic;
 }
 
-
 /* Switch Card Styles */
 .switch-card {
     background: var(--bg-tertiary);
@@ -3494,7 +3109,6 @@ footer {
     border-color: #ef5350 !important;
 }
 
-
 /* Fixed Button Styles for Smart Switches */
 .header-action-btn {
     background: transparent;
@@ -3571,7 +3185,6 @@ footer {
     color: #ef5350;
     border-color: #ef5350;
 }
-
 
 /* Styles for Edit Switch Modal */
 .edit-modal-overlay {
@@ -3882,7 +3495,6 @@ footer {
     display: block;
 }
 
-
 /* premium Switch Action Buttons */
 .action-btn {
     border: none;
@@ -3962,7 +3574,6 @@ footer {
     gap: 10px;
 }
 
-
 /* Ultra Premium Switch Buttons */
 .action-btn {
     position: relative;
@@ -4025,7 +3636,6 @@ footer {
     color: #e57373;
     border: 1px solid rgba(198, 40, 40, 0.3);
 }
-
 
 /* Alignment for New Header Info */
 .switch-header-info {
@@ -4149,7 +3759,6 @@ footer {
     color: #81c784;
 }
 
-
 .player-profile-links {
     display: flex;
     gap: 6px;
@@ -4207,7 +3816,6 @@ footer {
     flex-shrink: 0;
 }
 
-
 .action-btn {
     height: 32px !important;
     padding: 0 12px !important;
@@ -4239,7 +3847,6 @@ footer {
     flex: 0 0 32px !important;
     padding: 0 !important;
 }
-
 
 .action-btn.add-fast-btn,
 .action-btn.remove-fast-btn {
@@ -4956,99 +4563,6 @@ footer {
     flex: 1;
 }
 
-/* ==================== EVENT PREDICTIONS ==================== */
-
-.predictions-modal-container {
-    max-width: 900px;
-}
-
-.predictions-body {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.predictions-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 1rem;
-}
-
-.prediction-card {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1.2rem;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
-    overflow: hidden;
-}
-
-.prediction-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, var(--accent), #f0a22e);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.prediction-card:hover {
-    border-color: rgba(255, 255, 255, 0.15);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-.prediction-card:hover::before {
-    opacity: 1;
-}
-
-.prediction-card-header {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    margin-bottom: 0.8rem;
-}
-
-.prediction-icon {
-    font-size: 1.8rem;
-    width: 42px;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-}
-
-.prediction-card-header h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.prediction-card-header .event-count {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-}
-
-.prediction-countdown {
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: #ffb74d;
-    margin: 0.6rem 0;
-    font-family: 'Courier New', monospace;
-}
-
-.prediction-countdown.imminent {
-    color: #ef5350;
-    animation: pulse 1.5s ease-in-out infinite;
-}
-
 @keyframes pulse {
 
     0%,
@@ -5059,31 +4573,6 @@ footer {
     50% {
         opacity: 0.6;
     }
-}
-
-.prediction-progress-bar {
-    width: 100%;
-    height: 6px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 3px;
-    overflow: hidden;
-    margin: 0.5rem 0;
-}
-
-.prediction-progress-fill {
-    height: 100%;
-    border-radius: 3px;
-    transition: width 1s linear;
-    background: linear-gradient(90deg, #f0a22e, #f4694f);
-}
-
-.prediction-confidence {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    margin-top: 0.4rem;
 }
 
 .confidence-dot {
@@ -5105,25 +4594,6 @@ footer {
 .confidence-low {
     background: #f4694f;
     box-shadow: 0 0 6px rgba(244, 105, 79, 0.5);
-}
-
-.prediction-last-seen {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    margin-top: 0.3rem;
-}
-
-.predictions-empty {
-    text-align: center;
-    color: var(--text-secondary);
-    padding: 3rem 1rem;
-    font-size: 1rem;
-}
-
-.predictions-empty .empty-icon {
-    font-size: 3rem;
-    margin-bottom: 1rem;
-    opacity: 0.5;
 }
 
 /* ==================== SERVER INFO GRID ==================== */
@@ -5664,7 +5134,7 @@ footer {
 /* --- telemetry strip (full width, above the map) --- */
 .telemetry-strip {
     display: none;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 12px;
     padding: 14px 16px 0 16px;
 }
@@ -5765,7 +5235,6 @@ footer {
     color: var(--text-secondary); font-weight: 700;
 }
 .dash-card > .dash-body { padding: 8px; }
-
 
 /* Rust+ relay token panel (Settings) */
 .relay-token-help { font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }

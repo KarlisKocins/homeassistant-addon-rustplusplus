@@ -19,12 +19,30 @@
 */
 
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const DiscordTools = require('../discordTools/discordTools.js');
+
+/* The event information message (cargo, heli, oil rigs, ...) was dropped when Facepunch stopped
+   sending event markers to Rust+. Delete the old one once, so it does not stay frozen in #information. */
+async function removeEventInformationMessage(rustplus) {
+    const Client = require('../../index.js');
+    const instance = Client.client.getInstance(rustplus.guildId);
+    const messageId = instance.informationMessageId && instance.informationMessageId.event;
+    if (!messageId) return;
+    try {
+        await DiscordTools.deleteMessageById(rustplus.guildId, instance.channelId.information, messageId);
+    }
+    catch (e) {
+        /* Already gone */
+    }
+    delete instance.informationMessageId.event;
+    Client.client.setInstance(rustplus.guildId, instance);
+}
 
 module.exports = {
     handler: async function (rustplus) {
         if (rustplus.informationIntervalCounter === 0) {
             await DiscordMessages.sendUpdateServerInformationMessage(rustplus);
-            await DiscordMessages.sendUpdateEventInformationMessage(rustplus);
+            await removeEventInformationMessage(rustplus);
             await DiscordMessages.sendUpdateTeamInformationMessage(rustplus);
         }
 

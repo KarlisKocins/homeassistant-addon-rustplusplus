@@ -620,18 +620,6 @@ module.exports = {
 
     },
 
-    getEventEmbed: function (guildId, serverId, text, image, color = Constants.COLOR_DEFAULT) {
-        const instance = Client.client.getInstance(guildId);
-        const server = instance.serverList[serverId];
-        return module.exports.getEmbed({
-            color: color,
-            thumbnail: `attachment://${image}`,
-            title: text,
-            footer: { text: server.title, iconURL: server.img },
-            timestamp: true
-        });
-    },
-
     getActionInfoEmbed: function (color, str, footer = null, ephemeral = true) {
         return {
             embeds: [module.exports.getEmbed({
@@ -749,43 +737,6 @@ module.exports = {
         }
 
         return embed;
-    },
-
-    getUpdateEventInformationEmbed: async function (rustplus) {
-        const guildId = rustplus.guildId;
-        const instance = Client.client.getInstance(guildId);
-
-        const cargoshipFieldName = Client.client.intlGet(guildId, 'cargoship');
-        const patrolHelicopterFieldName = Client.client.intlGet(guildId, 'patrolHelicopter');
-        const smallOilRigFieldName = Client.client.intlGet(guildId, 'smallOilRig');
-        const largeOilRigFieldName = Client.client.intlGet(guildId, 'largeOilRig');
-        const chinook47FieldName = Client.client.intlGet(guildId, 'chinook47');
-        const travelingVendorFieldName = Client.client.intlGet(guildId, 'travelingVendor');
-
-        const cargoShipMessage = await rustplus.getCommandCargo(true);
-        const patrolHelicopterMessage = await rustplus.getCommandHeli(true);
-        const smallOilMessage = await rustplus.getCommandSmall(true);
-        const largeOilMessage = await rustplus.getCommandLarge(true);
-        const ch47Message = await rustplus.getCommandChinook(true);
-        const travelingVendorMessage = await rustplus.getCommandTravelingVendor(true);
-        const deepSeaMessage = await rustplus.getCommandDeepSea(true);
-
-        return module.exports.getEmbed({
-            title: Client.client.intlGet(guildId, 'eventInfo'),
-            color: Constants.COLOR_DEFAULT,
-            thumbnail: 'attachment://event_info_logo.png',
-            description: Client.client.intlGet(guildId, 'inGameEventInfo'),
-            footer: { text: instance.serverList[rustplus.serverId].title },
-            fields: [
-                { name: cargoshipFieldName, value: `\`${cargoShipMessage}\``, inline: true },
-                { name: patrolHelicopterFieldName, value: `\`${patrolHelicopterMessage}\``, inline: true },
-                { name: smallOilRigFieldName, value: `\`${smallOilMessage}\``, inline: true },
-                { name: largeOilRigFieldName, value: `\`${largeOilMessage}\``, inline: true },
-                { name: chinook47FieldName, value: `\`${ch47Message}\``, inline: true },
-                { name: travelingVendorFieldName, value: `\`${travelingVendorMessage}\``, inline: true },
-                { name: Client.client.intlGet(guildId, 'deepSea'), value: `\`${deepSeaMessage}\``, inline: true }],
-            timestamp: true
-        });
     },
 
     getUpdateTeamInformationEmbed: function (rustplus) {
@@ -1014,19 +965,6 @@ module.exports = {
                 { name: Client.client.intlGet(guildId, 'name'), value: names, inline: true },
                 { name: 'SteamID', value: steamIds, inline: true },
                 { name: Client.client.intlGet(guildId, 'hoster'), value: hoster, inline: true }]
-        });
-    },
-
-    getItemAvailableVendingMachineEmbed: function (guildId, serverId, str) {
-        const instance = Client.client.getInstance(guildId);
-        const server = instance.serverList[serverId];
-        return module.exports.getEmbed({
-            color: Constants.COLOR_DEFAULT,
-            timestamp: true,
-            footer: { text: server.title },
-            author: {
-                name: str
-            }
         });
     },
 

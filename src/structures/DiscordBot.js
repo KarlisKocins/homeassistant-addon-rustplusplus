@@ -323,11 +323,6 @@ class DiscordBot extends Discord.Client {
         InstanceUtils.writeInstanceFile(guildId, instance);
     }
 
-    readNotificationSettingsTemplate() {
-        return JSON.parse(Fs.readFileSync(
-            Path.join(__dirname, '..', 'templates/notificationSettingsTemplate.json'), 'utf8'));
-    }
-
     readGeneralSettingsTemplate() {
         return JSON.parse(Fs.readFileSync(
             Path.join(__dirname, '..', 'templates/generalSettingsTemplate.json'), 'utf8'));

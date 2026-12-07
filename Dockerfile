@@ -33,11 +33,9 @@ FROM $BUILD_FROM
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# graphicsmagick is required at runtime by the `gm` package
 RUN \
     apk add --no-cache \
-        nodejs \
-        graphicsmagick
+        nodejs
 
 WORKDIR /app
 

@@ -17,7 +17,6 @@
     "afkNotify": false,
     "deathNotify": false,
     "mapWipeNotifyEveryone": false,
-    "itemAvailableInVendingMachineNotifyInGame": true,
     "displayInformationBattlemetricsAllOnlinePlayers": false,
     "battlemetricsServerNameChanges": true,
     "battlemetricsTrackerNameChanges": true,

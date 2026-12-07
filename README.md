@@ -22,24 +22,17 @@ A Home Assistant add-on for running the RustPlusPlus Discord bot, which connects
 
 ---
 
-> ## ⚠️ Facepunch removed event & vending machine data from Rust+ (6 August 2026)
+> ## Event and vending machine features were removed in 3.7.0
 >
-> In the **Power Trip** update, Facepunch
-> [stopped sending vending machine and event map markers (cargo, helis, travelling vendor) to Rust+](https://rust.facepunch.com/news/power-trip).
-> This is a change on Facepunch's side that affects **every** Rust+ app and bot — it is not a bug in this
-> add-on, and there is no version you can downgrade to that brings it back.
+> In the **Power Trip** update (6 August 2026) Facepunch
+> [stopped sending vending machine and event map markers to Rust+](https://rust.facepunch.com/news/power-trip).
+> This affects every Rust+ app and bot. Since **3.7.0** the add-on no longer carries the features that
+> depended on them: Cargo Ship / Patrol Helicopter / Chinook / Oil Rig / Traveling Vendor / Deep Sea
+> notifications and their commands, the `#events` channel posts, `/market` and market subscriptions,
+> the WebUI Shops Browser and Insta-Profit, event and shop pins on the map, and event predictions.
 >
-> **No longer working:** Cargo Ship / Patrol Helicopter / Chinook (CH47) / Oil Rig crate / Traveling
-> Vendor / Deep Sea vendor notifications, the matching in-game and Discord commands, all vending
-> machine features (`/market`, market subscriptions, the WebUI Shops Browser, Insta-Profit trades,
-> shop pins on the live map) and event history/predictions in statistics.
->
-> **Still working:** teammate tracking and the live map, team chat bridge, Smart Switches and groups,
-> Smart Alarms, Storage Monitors and TC upkeep, cameras and drones, server info and time,
-> BattleMetrics player tracking, all Home Assistant MQTT entities and Discord presence.
->
-> Details, what is being done about it, and the possible workarounds:
-> **[Announcement #48](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/issues/48)**
+> For Oil Rig alerts there is still an in-game way: an RF Receiver on **4765** (Small) or **4768**
+> (Large) wired to a Smart Alarm. Details in **[Announcement #48](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/issues/48)**.
 
 ---
 
@@ -50,7 +43,6 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 ### Features
 
 - 🏠 **Home Assistant Integration**: Smart devices auto-discovered via MQTT — control switches, monitor alarms, and view storage directly from your HA dashboard
-- 🚁 **Event Notifications**: _(unavailable since Rust Power Trip, see notice above)_ Get notified about Patrol Helicopter, Cargo Ship, Chinook 47, and Oil Rig events
 - 🔌 **Smart Device Control**: Control Smart Switches and Smart Switch Groups via Discord, in-game chat, or Home Assistant
 - 🚨 **Smart Alarms**: Set up alarms that notify you when triggered — also exposed as binary sensors in HA
 - 📦 **Storage Monitoring**: Monitor Tool Cupboard upkeep and container contents — also exposed as sensors in HA
@@ -58,7 +50,7 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 - 👥 **Player Tracking**: Track other teams using BattleMetrics integration (requires a BattleMetrics API key)
 - 🎮 **Discord Bot Presence**: Bot status shows the connected server name and online teammate count
 - 🛠️ **QoL Commands**: Extensive list of helpful commands for Discord and in-game use
-- 🗺️ **WebUI**: Live map (teammate pins, events, shops with hover cards), Shops Browser and Insta-Profit trade finder with item icons, team statistics with an activity heatmap and player forecast, map replay
+- 🗺️ **WebUI**: Live map with teammate pins, team statistics with an activity heatmap and player forecast, map replay
 - 🔐 **Secured WebUI**: Password/token login on direct access, or open it from the Home Assistant sidebar (ingress) behind HA's own authentication
 
 ## Installation

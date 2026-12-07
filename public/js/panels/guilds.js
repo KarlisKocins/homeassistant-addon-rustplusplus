@@ -83,13 +83,9 @@ const Methods = class {
         // Load player colors
         this.loadPlayerColors();
 
-        // Load persistent patrol markers
-        this.loadPersistentMarkers();
-
         // Start cleanup interval if not already running
         if (!this.patrolMarkerCleanupInterval) {
             this.patrolMarkerCleanupInterval = setInterval(() => {
-                this.cleanExpiredPatrolMarkers();
                 this.cleanExpiredTeamDeaths();
             }, 30000); // Check every 30 seconds
         }

@@ -21,7 +21,6 @@ import './map/markers.js';
 import './map/minimap.js';
 import './map/view.js';
 import './map/death-data.js';
-import './map/shop-hover.js';
 import './core/socket.js';
 import './core/events.js';
 import './core/assets.js';

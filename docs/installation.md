@@ -213,12 +213,12 @@ Once connected, you can set up various features:
 - Smart switch automation includes `AUTO-NIGHT-ANY-ONLINE` (on only at night while any teammate is online; off during daytime or when all teammates are offline)
 
 ### Notifications
-- Configure event notifications (heli, cargo ship, etc.)
+- Choose the in-game notifications (teammate connections, AFK, deaths) in `#settings`
 - Set up team chat bridging
 
 ### Information Channels
 - The bot will create information channels automatically
-- These show server status, events, and team information
+- These show server status and team information
 
 ### Discord Bot Presence
 - When connected, the bot's Discord status displays the server name and online teammate count

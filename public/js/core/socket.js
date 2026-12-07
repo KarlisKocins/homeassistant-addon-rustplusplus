@@ -71,22 +71,6 @@ const Methods = class {
                 this.dirtyStatic = true;
             }
 
-            // Track patrol helicopter DEATH location (explosion when taken down)
-            if (data.mapMarkers?.patrolHelicopterDestroyedLocation && data.mapMarkers?.timeSincePatrolHelicopterWasDestroyed) {
-                const deathTime = new Date(data.mapMarkers.timeSincePatrolHelicopterWasDestroyed).getTime();
-                const exists = this.persistentPatrolMarkers.some(m =>
-                    m.type === 'heli' && m.timestamp === deathTime
-                );
-
-                if (!exists) {
-                    const gridPos = data.mapMarkers.patrolHelicopterDestroyedLocation;
-                    // Convert grid position to world coordinates
-                    // Grid positions are like "K15", we need to estimate the center
-                    // For now, just use the location string
-                    this.addPersistentPatrolMarker('heli', null, null, gridPos.location || gridPos, deathTime);
-                }
-            }
-
             this.updateUI();
 
             // Update switches modal if open
@@ -97,16 +81,6 @@ const Methods = class {
             // Update trackers modal if open
             if (this.trackersManager && this.trackersManager.modal && this.trackersManager.modal.classList.contains('open')) {
                 this.trackersManager.fetchAndRender();
-            }
-
-            // Keep vending/shop modals in sync while they are open.
-            if (this.vendingManager) {
-                if (this.vendingManager.modal && this.vendingManager.modal.classList.contains('open')) {
-                    this.vendingManager.renderList();
-                }
-                if (this.vendingManager.instaProfitModal && this.vendingManager.instaProfitModal.classList.contains('open')) {
-                    this.vendingManager.renderInstaProfitRoutes();
-                }
             }
 
             this.updateLastUpdateTime();

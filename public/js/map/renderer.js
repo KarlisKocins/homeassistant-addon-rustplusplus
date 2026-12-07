@@ -76,9 +76,6 @@ const Methods = class {
         if (this.serverData) {
             if (this.controls.showGrid) this.drawGrid(this.staticCtx);
             if (this.controls.showMonuments) this.drawMonuments(this.staticCtx);
-            if (this.controls.showVendingMachines && this.serverData.mapMarkers?.vendingMachines) {
-                this.drawVendingMachines(this.staticCtx);
-            }
         }
 
         this.staticCtx.restore();
@@ -106,9 +103,6 @@ const Methods = class {
         }
 
         // Normal rendering
-        if (this.controls.showEvents) this.drawEvents(ctx);
-        // Draw persistent patrol death markers (always visible)
-        this.drawPersistentPatrolMarkers(ctx);
         // Draw recent team deaths (always visible for 5 minutes)
         if (!this.mapReplay?.isReplayMode) this.drawRecentTeamDeaths(ctx);
         // Draw historical death markers (only when enabled)
@@ -247,104 +241,8 @@ const Methods = class {
         });
     }
 
-    drawEvents(ctx) {
-        const markers = this.serverData.mapMarkers;
-        if (!markers) return;
-
-        const drawMarkerImg = (items, img, sizeMult = 1, rotationOffset = Math.PI / 2, ringColor = null) => {
-            if (!items || !img) return;
-            items.forEach(item => {
-                const { x, y } = this.worldToCanvas(item.x, item.y);
-                const size = (28 * sizeMult) / this.scale;
-
-                // Backing disc + colored ring for contrast against the map
-                if (ringColor) {
-                    const rr = size * 0.42;
-                    ctx.beginPath();
-                    ctx.arc(x, y, rr, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-                    ctx.fill();
-                    ctx.lineWidth = 2 / this.scale;
-                    ctx.strokeStyle = ringColor;
-                    ctx.stroke();
-                }
-
-                if (img.complete) {
-                    ctx.save();
-                    ctx.translate(x, y);
-
-                    // Rotation logic
-                    if (item.rotation !== undefined) {
-                        // Apply rotation offset (most icons point Right/East, so -90deg makes them point North at 0)
-                        const angleRad = (item.rotation) * (Math.PI / 180) + rotationOffset;
-                        ctx.rotate(angleRad);
-                    }
-
-                    ctx.drawImage(img, -size / 2, -size / 2, size, size);
-                    ctx.restore();
-                } else {
-                    ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
-                    ctx.beginPath();
-                    ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            });
-        };
-
-        // Draw markers using correct images, rotation offset and event-colored backing ring
-        drawMarkerImg(markers.cargoShips, this.markerImages.cargo, 1.8, Math.PI / 2, 'rgba(52, 152, 219, 0.9)'); // Cargo ship is big
-        drawMarkerImg(markers.ch47s, this.markerImages.chinook, 1.2, Math.PI / 2, 'rgba(241, 196, 15, 0.9)');
-        drawMarkerImg(markers.patrolHelicopters, this.markerImages.heli, 1.2, Math.PI / 2, 'rgba(231, 76, 60, 0.95)');
-    }
-
-    drawVendingMachines(ctx) {
-        const machines = this.serverData.mapMarkers.vendingMachines;
-        if (!machines?.length || this.scale < 0.9) return;
-
-        const icon = this.markerImages.shopIcon;
-        const iconReady = icon.complete && icon.naturalWidth > 0;
-        const r = 9 / this.scale;
-
-        machines.forEach(vm => {
-            const { x, y } = this.worldToCanvas(vm.x, vm.y);
-
-            // Colored shop disc with white outline
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(46, 160, 67, 0.95)';
-            ctx.fill();
-            ctx.lineWidth = 1.5 / this.scale;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-            ctx.stroke();
-
-            // White cart glyph on top
-            if (iconReady) {
-                const s = r * 1.3;
-                ctx.drawImage(this.tintPin(icon, '#ffffff'), x - s / 2, y - s / 2, s, s);
-            }
-        });
-    }
-
     drawCustomMarkers(ctx) {
         // Implementation for custom markers can be added here
-    }
-
-    tintPin(img, color) {
-        const w = img.naturalWidth || 64;
-        const h = img.naturalHeight || 64;
-        const c = this._pinTintCanvas;
-        const cx = this._pinTintCtx;
-        if (c.width !== w) c.width = w;
-        if (c.height !== h) c.height = h;
-
-        cx.clearRect(0, 0, w, h);
-        cx.globalCompositeOperation = 'source-over';
-        cx.drawImage(img, 0, 0, w, h);
-        cx.globalCompositeOperation = 'source-in';
-        cx.fillStyle = color;
-        cx.fillRect(0, 0, w, h);
-        cx.globalCompositeOperation = 'source-over';
-        return c;
     }
 
     roundRectPath(ctx, x, y, w, h, radius) {

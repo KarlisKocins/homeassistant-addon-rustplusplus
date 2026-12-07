@@ -30,7 +30,6 @@ const Team = require('../structures/Team');
 const TeamHandler = require('../handlers/teamHandler.js');
 const Time = require('../structures/Time');
 const TimeHandler = require('../handlers/timeHandler.js');
-const VendingMachines = require('../handlers/vendingMachineHandler.js');
 
 module.exports = {
     pollingHandler: async function (rustplus, client) {
@@ -41,22 +40,8 @@ module.exports = {
         if (!(await rustplus.isResponseValid(mapMarkers))) return;
 
         if (Config.general.logLevel === 'debug') {
-            const filteredMarkers = JSON.parse(JSON.stringify(mapMarkers));
-            if (filteredMarkers && filteredMarkers.mapMarkers && filteredMarkers.mapMarkers.markers) {
-                filteredMarkers.mapMarkers.markers = filteredMarkers.mapMarkers.markers.filter(m => {
-                    const isVendingMachine = m.type === 3 || m.type === 'VendingMachine';
-                    if (isVendingMachine) {
-                        // If we have previous state (not first poll), check if it's new
-                        if (rustplus.mapMarkers && rustplus.mapMarkers.vendingMachines) {
-                            return !rustplus.mapMarkers.vendingMachines.some(v => v.x === m.x && v.y === m.y);
-                        }
-                        // First poll or no history: filter out to avoid spam
-                        return false;
-                    }
-                    return true;
-                });
-            }
-            rustplus.log('Map markers debug (New Vending Machines Only)', JSON.stringify(filteredMarkers), 'info');
+            const filteredMarkers = mapMarkers;
+            rustplus.log('Map markers debug', JSON.stringify(filteredMarkers), 'info');
 
             const instance = client.getInstance(rustplus.guildId);
             if (instance && instance.channelId.debugMapMarkers) {
@@ -90,7 +75,6 @@ module.exports = {
 
         await SmartSwitchHandler.handler(rustplus, client, time.time);
         TimeHandler.handler(rustplus, client, time.time);
-        await VendingMachines.handler(rustplus, client, mapMarkers.mapMarkers);
 
         rustplus.time.updateTime(time.time);
         rustplus.info.updateInfo(info.info);

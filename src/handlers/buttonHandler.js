@@ -79,64 +79,7 @@ module.exports = async (client, interaction) => {
         return;
     }
 
-    if (interaction.customId.startsWith('DiscordNotification')) {
-        const ids = JSON.parse(interaction.customId.replace('DiscordNotification', ''));
-        const setting = instance.notificationSettings[ids.setting];
-
-        setting.discord = !setting.discord;
-        client.setInstance(guildId, instance);
-
-        if (rustplus) rustplus.notificationSettings[ids.setting].discord = setting.discord;
-
-        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'buttonValueChange', {
-            id: `${verifyId}`,
-            value: `${setting.discord}`
-        }));
-
-        await client.interactionUpdate(interaction, {
-            components: [DiscordButtons.getNotificationButtons(
-                guildId, ids.setting, setting.discord, setting.inGame, setting.voice)]
-        });
-    }
-    else if (interaction.customId.startsWith('InGameNotification')) {
-        const ids = JSON.parse(interaction.customId.replace('InGameNotification', ''));
-        const setting = instance.notificationSettings[ids.setting];
-
-        setting.inGame = !setting.inGame;
-        client.setInstance(guildId, instance);
-
-        if (rustplus) rustplus.notificationSettings[ids.setting].inGame = setting.inGame;
-
-        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'buttonValueChange', {
-            id: `${verifyId}`,
-            value: `${setting.inGame}`
-        }));
-
-        await client.interactionUpdate(interaction, {
-            components: [DiscordButtons.getNotificationButtons(
-                guildId, ids.setting, setting.discord, setting.inGame, setting.voice)]
-        });
-    }
-    else if (interaction.customId.startsWith('VoiceNotification')) {
-        const ids = JSON.parse(interaction.customId.replace('VoiceNotification', ''));
-        const setting = instance.notificationSettings[ids.setting];
-
-        setting.voice = !setting.voice;
-        client.setInstance(guildId, instance);
-
-        if (rustplus) rustplus.notificationSettings[ids.setting].voice = setting.voice;
-
-        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'buttonValueChange', {
-            id: `${verifyId}`,
-            value: `${setting.voice}`
-        }));
-
-        await client.interactionUpdate(interaction, {
-            components: [DiscordButtons.getNotificationButtons(
-                guildId, ids.setting, setting.discord, setting.inGame, setting.voice)]
-        });
-    }
-    else if (interaction.customId === 'AllowInGameCommands') {
+    if (interaction.customId === 'AllowInGameCommands') {
         instance.generalSettings.inGameCommandsEnabled = !instance.generalSettings.inGameCommandsEnabled;
         client.setInstance(guildId, instance);
 
@@ -356,24 +299,6 @@ module.exports = async (client, interaction) => {
             components: [DiscordButtons.getMapWipeNotifyEveryoneButton(instance.generalSettings.mapWipeNotifyEveryone)]
         });
     }
-    else if (interaction.customId === 'ItemAvailableNotifyInGame') {
-        instance.generalSettings.itemAvailableInVendingMachineNotifyInGame =
-            !instance.generalSettings.itemAvailableInVendingMachineNotifyInGame;
-        client.setInstance(guildId, instance);
-
-        if (rustplus) rustplus.generalSettings.itemAvailableInVendingMachineNotifyInGame =
-            instance.generalSettings.itemAvailableInVendingMachineNotifyInGame;
-
-        client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'buttonValueChange', {
-            id: `${verifyId}`,
-            value: `${instance.generalSettings.itemAvailableInVendingMachineNotifyInGame}`
-        }));
-
-        await client.interactionUpdate(interaction, {
-            components: [DiscordButtons.getItemAvailableNotifyInGameButton(guildId,
-                instance.generalSettings.itemAvailableInVendingMachineNotifyInGame)]
-        });
-    }
     else if (interaction.customId === 'DisplayInformationBattlemetricsAllOnlinePlayers') {
         instance.generalSettings.displayInformationBattlemetricsAllOnlinePlayers =
             !instance.generalSettings.displayInformationBattlemetricsAllOnlinePlayers;
@@ -568,18 +493,6 @@ module.exports = async (client, interaction) => {
         }
 
         client.setInstance(guildId, instance);
-    }
-    else if (interaction.customId.startsWith('CustomTimersEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('CustomTimersEdit', ''));
-        const server = instance.serverList[ids.serverId];
-
-        if (!server) {
-            await interaction.message.delete();
-            return;
-        }
-
-        const modal = DiscordModals.getCustomTimersEditModal(guildId, ids.serverId);
-        await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('CreateTracker')) {
         const ids = JSON.parse(interaction.customId.replace('CreateTracker', ''));

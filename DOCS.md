@@ -155,7 +155,7 @@ The key is stored as a Home Assistant secret and sent as a `Bearer` token. Reque
 
 ### Without an API key
 
-The rest of the add-on is unaffected — smart devices, alarms, storage monitors, events, team chat,
+The rest of the add-on is unaffected — smart devices, alarms, storage monitors, team chat,
 the map and the WebUI all work normally. Only the player-tracking features are unavailable:
 
 - Tracker buttons, the BattleMetrics settings buttons, `/players` and the in-game `!player` /
@@ -265,8 +265,7 @@ There are two ways to open the WebUI:
 
 WebUI highlights:
 
-- Live map with teammate pins, event markers, vending machine icons and shop hover cards
-- Shops Browser and Insta-Profit trade route finder, both with item icons
+- Live map with teammate pins, death markers and a minimap
 - Team statistics: sessions, deaths, chat history, a 7×24 activity heatmap and a player-count forecast
 - Map replay of recorded team positions (retention controlled by `positions_retention_days`)
 
@@ -408,7 +407,7 @@ Discord), the add-on never finished logging in to Discord:
 2. After adding or changing the key, restart the add-on — it is read from the environment at startup
 3. Empty player lists with no error in the log usually mean the server has no BattleMetrics ID stored.
    Check the server's settings in the Discord `settings` channel
-4. Player tracking is the only feature that needs the key. If devices, events or the map are also
+4. Player tracking is the only feature that needs the key. If devices or the map are also
    broken, the cause is elsewhere — see the sections above
 
 ### WebUI Fails to Connect

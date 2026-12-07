@@ -37,7 +37,6 @@
         "discord.js": "^14.28.1",
         "express": "^5.2.1",
         "ffmpeg-static": "^5.1.0",
-        "gm": "^1.25.0",
         "jimp": "^2.3.0",
         "libsodium-wrappers": "^0.8.4",
         "lodash": "^4.17.21",

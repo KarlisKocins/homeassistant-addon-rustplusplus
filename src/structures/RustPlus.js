@@ -44,13 +44,6 @@ const Timer = require('../util/timer.js');
 const TimeCommand = require('../textCommands/time.js');
 const PopCommand = require('../textCommands/pop.js');
 const WipeCommand = require('../textCommands/wipe.js');
-const CargoCommand = require('../textCommands/cargo.js');
-const HeliCommand = require('../textCommands/heli.js');
-const SmallCommand = require('../textCommands/small.js');
-const LargeCommand = require('../textCommands/large.js');
-const ChinookCommand = require('../textCommands/chinook.js');
-const DeepSeaCommand = require('../textCommands/deepSea.js');
-const TravelingVendorCommand = require('../textCommands/travelingVendor.js');
 
 const TOKENS_LIMIT = 24;        /* Per player */
 const TOKENS_REPLENISH = 3;     /* Per second */
@@ -94,31 +87,10 @@ class RustPlus extends RelayRustPlus {
         this.inGameChatQueue = [];
         this.inGameChatTimeout = null;
 
-        /* Stores found vending machine items that are subscribed to */
-        this.foundSubscriptionItems = { all: [], buy: [], sell: [] };
-
-        /* When a new item is added to subscription list, dont notify about the already available items. */
-        this.firstPollItems = { all: [], buy: [], sell: [] };
-
-        /* Tracks observed max stock state for Scrap-for-Fertilizer vending orders. */
-        this.fertilizerScrapStockState = {};
-
         this.allConnections = [];
         this.playerConnections = new Object();
         this.allDeaths = [];
         this.playerDeaths = new Object();
-        this.events = {
-            all: [],
-            cargo: [],
-            heli: [],
-            small: [],
-            large: [],
-            chinook: [],
-            deepsea: []
-        };
-        this.patrolHelicopterTracers = new Object();
-        this.cargoShipTracers = new Object();
-
 
         /* Rustplus structures */
         this.map = null;            /* Stores the Map structure. */
@@ -161,7 +133,6 @@ class RustPlus extends RelayRustPlus {
 
         /* Setup settings */
         this.generalSettings = instance.generalSettings;
-        this.notificationSettings = instance.notificationSettings;
 
         this.connect();
     }
@@ -238,28 +209,6 @@ class RustPlus extends RelayRustPlus {
         this.playerDeaths[steamId].unshift(data);
     }
 
-    updateEvents(event, message) {
-        const commandCargoEn = `${Client.client.intlGet('en', 'commandSyntaxCargo')}`;
-        const commandHeliEn = `${Client.client.intlGet('en', 'commandSyntaxHeli')}`;
-        const commandSmallEn = `${Client.client.intlGet('en', 'commandSyntaxSmall')}`;
-        const commandLargeEn = `${Client.client.intlGet('en', 'commandSyntaxLarge')}`;
-        const commandChinookEn = `${Client.client.intlGet('en', 'commandSyntaxChinook')}`;
-        const commandDeepSeaEn = `${Client.client.intlGet('en', 'commandSyntaxDeepSea')}`;
-        if (![commandCargoEn, commandHeliEn, commandSmallEn, commandLargeEn, commandChinookEn, commandDeepSeaEn].includes(event)) return;
-
-        const str = `${Timer.getCurrentDateTime()} - ${message}`;
-
-        if (this.events['all'].length === 10) {
-            this.events['all'].pop();
-        }
-        this.events['all'].unshift(str);
-
-        if (this.events[event].length === 10) {
-            this.events[event].pop();
-        }
-        this.events[event].unshift(str);
-    }
-
     updateBotMessages(message) {
         if (this.messagesSentByBot.length >= Constants.BOT_MESSAGE_HISTORY_LIMIT) {
             this.messagesSentByBot.pop();
@@ -296,43 +245,6 @@ class RustPlus extends RelayRustPlus {
 
     sendInGameMessage(message) {
         InGameChatHandler.inGameChatHandler(this, Client.client, message);
-    }
-
-    async sendEvent(setting, text, event, embed_color, firstPoll = false, image = null) {
-        const img = (image !== null) ? image : setting.image;
-
-        this.updateEvents(event, text);
-
-        // Persist event to database for prediction engine
-        if (!firstPoll && Client.client.statisticsTracker) {
-            try {
-                const eventTypeMap = {
-                    [Client.client.intlGet('en', 'commandSyntaxCargo')]: 'cargo',
-                    [Client.client.intlGet('en', 'commandSyntaxHeli')]: 'heli',
-                    [Client.client.intlGet('en', 'commandSyntaxSmall')]: 'small',
-                    [Client.client.intlGet('en', 'commandSyntaxLarge')]: 'large',
-                    [Client.client.intlGet('en', 'commandSyntaxChinook')]: 'chinook',
-                    [Client.client.intlGet('en', 'commandSyntaxDeepSea')]: 'deepsea',
-                };
-                const normalizedType = eventTypeMap[event] || event;
-                Client.client.statisticsTracker.trackEvent(
-                    this.guildId, this.serverId, normalizedType, setting.id || normalizedType, text
-                );
-            } catch (e) {
-                this.log(Client.client.intlGet(null, 'errorCap'), `Failed to record event: ${e.message}`, 'error');
-            }
-        }
-
-        if (!firstPoll && setting.discord) {
-            await DiscordMessages.sendDiscordEventMessage(this.guildId, this.serverId, text, img, embed_color);
-        }
-        if (!firstPoll && setting.inGame) {
-            await this.sendInGameMessage(`${text}`);
-        }
-        if (!firstPoll && setting.voice) {
-            await DiscordVoice.sendDiscordVoiceMessage(this.guildId, text);
-        }
-        this.log(Client.client.intlGet(null, 'eventCap'), text);
     }
 
     replenishTokens() {
@@ -722,34 +634,6 @@ class RustPlus extends RelayRustPlus {
 
     getCommandWipe(isInfoChannel = false) {
         return WipeCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandCargo(isInfoChannel = false) {
-        return CargoCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandHeli(isInfoChannel = false) {
-        return HeliCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandSmall(isInfoChannel = false) {
-        return SmallCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandLarge(isInfoChannel = false) {
-        return LargeCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandChinook(isInfoChannel = false) {
-        return ChinookCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandDeepSea(isInfoChannel = false) {
-        return DeepSeaCommand.execute(this, Client.client, '', isInfoChannel);
-    }
-
-    getCommandTravelingVendor(isInfoChannel = false) {
-        return TravelingVendorCommand.execute(this, Client.client, '', isInfoChannel);
     }
 }
 
