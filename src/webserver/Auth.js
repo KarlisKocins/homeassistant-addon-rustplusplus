@@ -36,7 +36,7 @@ class Auth {
            webui_password ends every session signed before. (A generated token is not bound: it
            changes on each restart, which would log everyone out.) */
         const configured = typeof Config.webui.password === 'string' ? Config.webui.password : '';
-        this.signingKey = Crypto.createHmac('sha256', this.secret).update(`webui-session:${configured}`).digest();
+        this.signingKey = Crypto.scryptSync(`webui-session:${configured}`, this.secret, 32);
         this.failedLogins = [];
     }
 
