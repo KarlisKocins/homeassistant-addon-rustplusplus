@@ -75,7 +75,8 @@ function listAccounts(guildId) {
             hoster: credentials.hoster === steamId,
             status: health.status,
             expiresAt: health.expiresAt,
-            rejected: health.rejected
+            rejected: health.rejected,
+            autoRenew: require('./tokenRenewal.js').status(credentials[steamId])
         };
     });
 }
@@ -261,9 +262,12 @@ async function checkAllTokens(client) {
 function startTokenWatcher(client) {
     if (client.tokenWatcher) return;
 
-    const run = () => checkAllTokens(client).catch((e) => {
-        client.log(client.intlGet(null, 'errorCap'), `Rust+ token check failed: ${e.message}`, 'error');
-    });
+    /* Opt-in renewal first, so a token it renews is not warned about. */
+    const run = () => require('./tokenRenewal.js').renewDueTokens(client)
+        .then(() => checkAllTokens(client))
+        .catch((e) => {
+            client.log(client.intlGet(null, 'errorCap'), `Rust+ token check failed: ${e.message}`, 'error');
+        });
     client.tokenWatcher = setInterval(run, WATCH_INTERVAL_MS);
     client.tokenWatcher.unref();
     run();

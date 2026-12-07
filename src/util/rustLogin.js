@@ -452,6 +452,9 @@ function steamError(prefix, e) {
     onToken({ token, steamId }) is called once with the token and returns { ok, error?, expiresAt? }:
     it decides whether the token is accepted (e.g. belongs to the right account) and stores it.
 
+    deps.keepRefreshToken: also pass the Steam refresh token of the login to onToken as its second
+    argument ({ steamRefreshToken }), for automatic renewal (tokenRenewal.js). Off by default.
+
     deps.credentials = { accountName, password, steamGuardCode? } logs in with the Steam account
     name and password instead of a QR code. The password is passed to Steam only; it is never
     stored or logged. Steam may then ask for a Steam Guard code (submitCode) or an approval in the
@@ -494,15 +497,17 @@ async function startLogin(owner, onToken, deps = {}) {
         session.guard = null;
         try {
             const cookies = await steam.getWebCookies();
+            const steamRefreshToken = deps.keepRefreshToken ? steam.refreshToken : undefined;
             cancelSteam(session);
             const callback = await approveOnSteam(http, steamCommunityJar(cookies), openIdUrl);
             const found = await collectToken(http, jar, callback);
             session.steamId = found.steamId;
 
-            const saved = await onToken(found);
+            const saved = await (deps.keepRefreshToken ? onToken(found, { steamRefreshToken }) : onToken(found));
             if (!saved || !saved.ok) throw new LoginError((saved && saved.error) || 'The token was not accepted.');
             session.tokenExpiresAt = saved.expiresAt || null;
             session.created = saved.created === true;
+            session.autoRenewUntil = saved.autoRenewUntil || null;
             session.state = 'done';
         }
         catch (e) {
@@ -558,6 +563,23 @@ async function startLogin(owner, onToken, deps = {}) {
     return { ok: true, loginId: loginId, qrImage: qrImage, qrUrl: qrUrl, expiresInSeconds: QR_TIMEOUT_MS / 1000 };
 }
 
+/*
+    Automatic renewal: sign in to Facepunch again with a Steam refresh token kept from an earlier
+    login, without the owner. Resolves { token, steamId } or rejects with the reason.
+    deps (for tests): http, createSteamSession.
+*/
+async function renewWithRefreshToken(refreshToken, deps = {}) {
+    const http = deps.http || Axios;
+    const steam = (deps.createSteamSession || defaultSteamSession)();
+    steam.refreshToken = refreshToken;
+    const cookies = await steam.getWebCookies();
+
+    const jar = new Map();
+    const openIdUrl = await beginFacepunchLogin(http, jar);
+    const callback = await approveOnSteam(http, steamCommunityJar(cookies), openIdUrl);
+    return collectToken(http, jar, callback);
+}
+
 /* Send the Steam Guard code a credentials login is waiting for. Returns { ok } or { ok: false, error }. */
 async function submitCode(loginId, owner, code) {
     const session = typeof loginId === 'string' ? sessions.get(loginId) : undefined;
@@ -588,6 +610,7 @@ function getLoginStatus(loginId, owner) {
         steamId: session.steamId,
         expiresAt: session.tokenExpiresAt,
         created: session.created === true,
+        autoRenewUntil: session.autoRenewUntil || null,
         guard: session.guard || null
     };
 }
@@ -603,6 +626,7 @@ function cancelLogin(loginId, owner) {
 module.exports = {
     ORIGIN,
     startLogin,
+    renewWithRefreshToken,
     getLoginStatus,
     cancelLogin,
     submitCode,

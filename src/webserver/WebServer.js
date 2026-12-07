@@ -29,6 +29,7 @@ const Auth = require('./Auth');
 const AuthTokens = require('../util/authTokens');
 const RustLogin = require('../util/rustLogin');
 const RustAccount = require('../util/rustAccount');
+const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
 
 // Cache node-fetch import to avoid dynamic import on every request
@@ -193,6 +194,25 @@ class WebServer {
             }
             return { credentials: { accountName, password, steamGuardCode } };
         };
+        /* Opt-in automatic renewal: with autoRenew: true in the body the login also keeps the Steam
+           refresh token (see tokenRenewal.js). Wraps the onToken of a login so the refresh token is
+           only stored once the Rust+ token itself was accepted. */
+        const loginDeps = (req, login) => ({
+            credentials: login.credentials,
+            keepRefreshToken: !!(req.body && req.body.autoRenew === true)
+        });
+        const withRenewal = (guildId, save) => async (found, extra) => {
+            const saved = await save(found);
+            if (saved && saved.ok && extra && extra.steamRefreshToken) {
+                const renewal = TokenRenewal.enable(guildId, found.steamId, extra.steamRefreshToken);
+                if (renewal.ok) saved.autoRenewUntil = renewal.until;
+                else {
+                    this.client.log(this.client.intlGet(null, 'warningCap'),
+                        `Automatic renewal not turned on for ${found.steamId}: ${renewal.error}`, 'warn');
+                }
+            }
+            return saved;
+        };
         const loginStarted = (result) => ({
             loginId: result.loginId,
             qrImage: result.qrImage,
@@ -208,11 +228,18 @@ class WebServer {
             const login = loginCredentials(req, res);
             if (!login) return;
 
-            const result = await RustLogin.startLogin(account.owner, (found) =>
-                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token),
-            { credentials: login.credentials });
+            const result = await RustLogin.startLogin(account.owner, withRenewal(account.guildId, (found) =>
+                AuthTokens.saveAuthToken(this.client, account.guildId, account.steamId, found.token)),
+            loginDeps(req, login));
             if (!result.ok) return res.status(502).json({ error: result.error });
             res.json(loginStarted(result));
+        });
+
+        /* Turn automatic renewal off: deletes the stored Steam refresh token. */
+        this.app.delete('/api/credentials/:guildId/:steamId/auto-renew', tokenRateLimit, (req, res) => {
+            const account = loginAccount(req, res);
+            if (!account) return;
+            res.json({ success: true, removed: TokenRenewal.disable(account.guildId, account.steamId) });
         });
 
         this.app.post('/api/credentials/:guildId/:steamId/steam-login/:loginId/code', tokenRateLimit, async (req, res) => {
@@ -284,9 +311,9 @@ class WebServer {
             const login = loginCredentials(req, res);
             if (!login) return;
 
-            const result = await RustLogin.startLogin(`${guild.id}:add`, (found) =>
-                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId),
-            { credentials: login.credentials });
+            const result = await RustLogin.startLogin(`${guild.id}:add`, withRenewal(guild.id, (found) =>
+                RustAccount.addOrRefreshAccount(this.client, guild.id, found, discordUserId)),
+            loginDeps(req, login));
             if (!result.ok) return res.status(502).json({ error: result.error });
             res.json(loginStarted(result));
         });

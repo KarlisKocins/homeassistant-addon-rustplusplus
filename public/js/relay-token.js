@@ -145,6 +145,16 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
     codeGo.type = 'submit';
     codeForm.append(code, codeGo);
 
+    /* Opt-in: keep the Steam login so the add-on renews the Rust+ token by itself. */
+    const renewLabel = element('label', 'relay-token-renew');
+    const renew = element('input');
+    renew.type = 'checkbox';
+    renewLabel.append(renew, element('span', null, ' Renew the token automatically'));
+    const renewHelp = element('p', 'relay-token-help',
+        'Optional. The add-on then keeps this Steam login (a Steam refresh token, valid about 200 days) in its ' +
+        'data folder and uses it to get a new Rust+ token before the old one runs out. Whoever can read the ' +
+        'add-on data could use your Steam account on the web with it. Turn it off any time; that deletes it.');
+
     const cancel = element('button', 'relay-token-cancel', 'Cancel');
     cancel.type = 'button';
     cancel.hidden = true;
@@ -155,6 +165,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
     let timer = null;
     const busy = (on) => {
         start.disabled = on;
+        renew.disabled = on;
         passwordToggle.disabled = on;
         passwordGo.disabled = on;
         cancel.hidden = !on;
@@ -178,7 +189,8 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
             const status = await api('GET', `${base}/${encodeURIComponent(loginId)}`);
             if (status.state === 'done') {
                 stop();
-                show(done(status), false);
+                show(done(status) + (status.autoRenewUntil
+                    ? ` Automatic renewal is on until ${new Date(status.autoRenewUntil * 1000).toLocaleDateString()}.` : ''), false);
                 await refresh();
                 return;
             }
@@ -208,6 +220,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
         show('Starting the login...', false);
         try {
             const body = { ...(getBody ? getBody() : {}), ...extra };
+            if (renew.checked) body.autoRenew = true;
             const login = await api('POST', base, body);
             loginId = login.loginId;
             if (login.qrUrl) {
@@ -274,7 +287,7 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
         if (id) await api('DELETE', `${base}/${encodeURIComponent(id)}`).catch(() => { /* gone anyway */ });
     });
 
-    box.append(start, passwordToggle, form, qr, codeForm, cancel, message);
+    box.append(renewLabel, renewHelp, start, passwordToggle, form, qr, codeForm, cancel, message);
     return box;
 }
 
@@ -354,6 +367,36 @@ async function saveToken(guildId, steamId, token) {
     return body;
 }
 
+/* "Automatic renewal: on until ..." with a Turn off button, or why it stopped. */
+function buildRenewalState(guildId, account, refresh) {
+    const renewal = account.autoRenew || {};
+    if (!renewal.enabled && !renewal.lastError) return null;
+    const box = element('div', 'relay-token-renewal');
+    if (renewal.enabled) {
+        const until = renewal.until ? new Date(renewal.until * 1000).toLocaleDateString() : '-';
+        box.append(element('span', null, `Automatic renewal: on (Steam login valid until ${until}).`));
+        if (renewal.lastError) box.append(element('span', 'relay-token-problem', ` Last attempt failed: ${renewal.lastError}`));
+        const off = element('button', 'relay-token-cancel', 'Turn off');
+        off.type = 'button';
+        off.addEventListener('click', async () => {
+            off.disabled = true;
+            try {
+                await api('DELETE', `/api/credentials/${encodeURIComponent(guildId)}/${encodeURIComponent(account.steamId)}/auto-renew`);
+                await refresh();
+            }
+            catch (error) {
+                off.disabled = false;
+                box.append(element('span', 'relay-token-problem', ` ${error.message}`));
+            }
+        });
+        box.append(off);
+    }
+    else {
+        box.append(element('span', 'relay-token-problem', `Automatic renewal stopped: ${renewal.lastError}`));
+    }
+    return box;
+}
+
 function buildAccount(guildId, account, refresh) {
     const row = element('div', 'relay-token-account');
     const status = describe(account);
@@ -396,7 +439,8 @@ function buildAccount(guildId, account, refresh) {
     button.addEventListener('click', submit);
     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
 
-    row.append(head, buildSteamLogin(guildId, account, refresh), input, button, message);
+    const renewal = buildRenewalState(guildId, account, refresh);
+    row.append(head, ...(renewal ? [renewal] : []), buildSteamLogin(guildId, account, refresh), input, button, message);
     return row;
 }
 

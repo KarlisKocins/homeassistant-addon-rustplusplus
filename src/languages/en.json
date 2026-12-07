@@ -698,5 +698,12 @@
     "credentialsLoginScanned": "Approved or scanned. Finishing the login with Facepunch, this takes a few seconds...",
     "credentialsLoginOpenSteamApp": "Open in the Steam app",
     "credentialsLoginAdded": "Rust+ account {steamId} added (token valid until {date}). Now pair your server in game: Rust+ menu (Esc), Pair with Server.",
-    "credentialsLoginTimedOut": "The login was not approved in time. Run /credentials login again."
+    "credentialsLoginTimedOut": "The login was not approved in time. Run /credentials login again.",
+    "commandsCredentialsAutoRenewDesc": "Renew the Rust+ token automatically (stores a Steam login, see the docs). Off by default.",
+    "commandsCredentialsStopAutoRenewDesc": "Turn automatic token renewal off and delete the stored Steam login.",
+    "credentialsLoginAutoRenewOn": "Automatic renewal is on until {date}; turn it off with /credentials stop_auto_renew.",
+    "credentialsAutoRenewStopped": "Automatic token renewal turned off for {steamIds}. The stored Steam login was deleted.",
+    "credentialsAutoRenewNotOn": "Automatic token renewal is not on for any of your accounts.",
+    "tokenRenewalFailed": "Automatic Rust+ token renewal for {steamId} failed: {reason}. The bot tries again in a few hours; if the token runs out first, use /credentials login.",
+    "tokenRenewalStopped": "Automatic Rust+ token renewal for {steamId} stopped: Steam no longer accepts the stored login ({reason}). Use /credentials login with auto_renew to turn it on again."
 }

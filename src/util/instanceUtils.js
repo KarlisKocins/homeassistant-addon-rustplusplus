@@ -81,6 +81,13 @@ module.exports = {
 
     writeCredentialsFile: function (guildId, credentials) {
         const path = resolveGuildPath('credentials', guildId);
-        Fs.writeFileSync(path, JSON.stringify(credentials, null, 2));
+        /* Login secrets (FCM keys, Rust+ token, an opt-in Steam refresh token): owner-only. */
+        Fs.writeFileSync(path, JSON.stringify(credentials, null, 2), { mode: 0o600 });
+        try {
+            Fs.chmodSync(path, 0o600);
+        }
+        catch (e) {
+            /* Not supported here (e.g. some network shares). */
+        }
     },
 }

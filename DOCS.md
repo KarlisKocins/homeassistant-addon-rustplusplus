@@ -82,7 +82,7 @@ How it works: the add-on starts the Facepunch login, logs in to Steam with the l
 signs in to Facepunch with that Steam session and reads the token from Facepunch's answer before the
 page redirects. The Steam session is kept only in memory for that one login and then dropped. You must
 log in with the same Steam account the token is for; another account is refused. Repeat this when the
-token expires (about every 14 days).
+token expires (about every 14 days), or turn on automatic renewal (below).
 
 **Other ways (advanced)**
 
@@ -98,9 +98,32 @@ token expires (about every 14 days).
    have a relay server id yet. Pairing adds it to the existing server entry, so your Smart Devices and
    their Home Assistant entities stay as they are.
 
+**Automatic renewal (opt-in)**
+
+Off by default. If you tick **Renew the token automatically** at the WebUI Steam login, or pass
+`auto_renew:True` to `/credentials login`, the add-on keeps the Steam login it just used and renews the
+Rust+ token by itself about 4 days before it runs out, with the same Facepunch sign-in as a manual login.
+
+Read this before you turn it on:
+
+- What is kept is a **Steam refresh token**. Whoever has it can use your Steam account on the web
+  (store, community, market) until it expires, about **200 days** after the login. It does not carry
+  your password or Steam Guard, but treat it like a password.
+- It is stored only in the add-on data, in the guild's file under `credentials/` (readable by the
+  add-on only), and is never logged, shown or sent anywhere except to Steam. Add-on backups contain it.
+- Steam does not let it be renewed, so after about 200 days automatic renewal stops and you log in once
+  more (with the box ticked again if you want it).
+- Turn it off at any time: **Turn off** under the account in the WebUI **Rust+ relay token** panel, or
+  `/credentials stop_auto_renew` in Discord. This deletes the stored Steam login. To revoke it on
+  Steam's side as well, use **Deauthorize all other devices** on the **Manage Steam Guard** page of your Steam account.
+
+If a renewal fails the owner gets a Discord DM. A failure that may be temporary is retried every
+6 hours; if Steam refuses the stored login, it is deleted and the DM says renewal stopped. The normal
+expiry warnings below still apply.
+
 **When the token expires**
 
-The token cannot be renewed automatically. The bot makes the expiry visible instead:
+Unless automatic renewal is on, the token is not renewed by itself. The bot makes the expiry visible:
 
 - the credential owner gets a Discord DM about 3 days before it expires, and again if it expires, the
   relay rejects it, or a paired account has no token at all (once per token, so restarts do not repeat

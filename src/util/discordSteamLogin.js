@@ -57,7 +57,8 @@ function finalReply(color, text) {
 }
 
 /*
-    Run the login for interaction.member in interaction.guildId. deps: startLogin, addAccount, wait
+    Run the login for interaction.member in interaction.guildId. deps.autoRenew keeps the Steam
+    refresh token for automatic renewal (opt-in). deps: startLogin, addAccount, enableRenewal, wait
     (tests replace them). Returns the final status.
 */
 async function runDiscordLogin(client, interaction, deps = {}) {
@@ -70,7 +71,17 @@ async function runDiscordLogin(client, interaction, deps = {}) {
     const wait = deps.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const now = deps.now || Date.now;
 
-    const start = await startLogin(owner, (found) => addAccount(client, guildId, found, discordUserId));
+    const enableRenewal = deps.enableRenewal || ((...args) => require('./tokenRenewal.js').enable(...args));
+    const autoRenew = deps.autoRenew === true;
+
+    const start = await startLogin(owner, async (found, extra) => {
+        const saved = await addAccount(client, guildId, found, discordUserId);
+        if (autoRenew && saved && saved.ok && extra && extra.steamRefreshToken) {
+            const renewal = enableRenewal(guildId, found.steamId, extra.steamRefreshToken);
+            if (renewal.ok) saved.autoRenewUntil = renewal.until;
+        }
+        return saved;
+    }, { keepRefreshToken: autoRenew });
     if (!start.ok) {
         await client.interactionEditReply(interaction, finalReply(1, start.error));
         return { state: 'error', error: start.error };
@@ -84,9 +95,14 @@ async function runDiscordLogin(client, interaction, deps = {}) {
         const status = getStatus(start.loginId, owner);
         if (status.state === 'done') {
             const date = status.expiresAt ? new Date(status.expiresAt * 1000).toISOString().slice(0, 10) : '-';
-            const text = status.created
+            let text = status.created
                 ? client.intlGet(guildId, 'credentialsLoginAdded', { steamId: status.steamId, date })
                 : client.intlGet(guildId, 'credentialsTokenSavedSuccessfully', { steamId: status.steamId, date });
+            if (status.autoRenewUntil) {
+                text += ` ${client.intlGet(guildId, 'credentialsLoginAutoRenewOn', {
+                    date: new Date(status.autoRenewUntil * 1000).toISOString().slice(0, 10)
+                })}`;
+            }
             await client.interactionEditReply(interaction, finalReply(0, text));
             return status;
         }

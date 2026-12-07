@@ -5259,3 +5259,7 @@ footer {
     border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .relay-token-password { display: grid; gap: 6px; }
 .relay-token-password[hidden] { display: none; }
+.relay-token-renew { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.relay-token-renew + .relay-token-help { margin: 0; font-size: 11px; }
+.relay-token-renewal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px;
+    color: var(--text-secondary); }
