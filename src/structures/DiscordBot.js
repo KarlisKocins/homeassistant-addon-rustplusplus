@@ -26,6 +26,7 @@ const Path = require('path');
 const Battlemetrics = require('../structures/Battlemetrics');
 const Cctv = require('./Cctv');
 const Config = require('../../config');
+const ComponentsV2 = require('../discordTools/componentsV2.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds.js');
 const DiscordTools = require('../discordTools/discordTools');
 const InstanceUtils = require('../util/instanceUtils.js');
@@ -483,9 +484,14 @@ class DiscordBot extends Discord.Client {
         }
     }
 
+    /*
+        The send, reply and edit helpers turn embed payloads into Components V2 messages
+        (componentsV2.js). A message sent as an embed can't become Components V2 by an edit, so
+        an edit of such a message re-sends it and returns the new message.
+    */
     async interactionReply(interaction, content) {
         try {
-            return await interaction.reply(content);
+            return await interaction.reply(ComponentsV2.convert(content));
         }
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),
@@ -496,10 +502,20 @@ class DiscordBot extends Discord.Client {
     }
 
     async interactionEditReply(interaction, content) {
+        const converted = ComponentsV2.convert(content, { edit: true });
         try {
-            return await interaction.editReply(content);
+            return await interaction.editReply(converted);
         }
         catch (e) {
+            /* The reply was already sent as a classic message (plain text first): stay classic. */
+            if (converted !== content) {
+                try {
+                    return await interaction.editReply(ComponentsV2.classic(content));
+                }
+                catch (e2) {
+                    /* Logged below with the first error. */
+                }
+            }
             this.log(this.intlGet(null, 'errorCap'),
                 this.intlGet(null, 'interactionEditReplyFailed', { error: e }), 'error');
         }
@@ -507,9 +523,20 @@ class DiscordBot extends Discord.Client {
         return undefined;
     }
 
+    /* Returns the new message when an old embed message had to be re-sent. */
     async interactionUpdate(interaction, content) {
         try {
-            return await interaction.update(content);
+            const message = interaction.message;
+            if (ComponentsV2.wouldConvert(content) && message && !ComponentsV2.isV2Message(message)) {
+                const ephemeral = message.flags && typeof message.flags.has === 'function' &&
+                    message.flags.has(Discord.MessageFlags.Ephemeral);
+                if (ephemeral || !message.channel) {
+                    return await interaction.update(ComponentsV2.classic(content));
+                }
+                await interaction.deferUpdate();
+                return await this.resendAsComponentsV2(message, content);
+            }
+            return await interaction.update(ComponentsV2.convert(content, { edit: true }));
         }
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),
@@ -521,7 +548,10 @@ class DiscordBot extends Discord.Client {
 
     async messageEdit(message, content) {
         try {
-            return await message.edit(content);
+            if (ComponentsV2.wouldConvert(content) && !ComponentsV2.isV2Message(message) && message.channel) {
+                return await this.resendAsComponentsV2(message, content);
+            }
+            return await message.edit(ComponentsV2.convert(content, { edit: true }));
         }
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),
@@ -531,9 +561,16 @@ class DiscordBot extends Discord.Client {
         return undefined;
     }
 
+    /* Post the payload as a new Components V2 message, then delete the old embed message. */
+    async resendAsComponentsV2(message, content) {
+        const sent = await message.channel.send(ComponentsV2.convert(content));
+        await message.delete().catch(() => { });
+        return sent;
+    }
+
     async messageSend(channel, content) {
         try {
-            return await channel.send(content);
+            return await channel.send(ComponentsV2.convert(content));
         }
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),
@@ -545,7 +582,7 @@ class DiscordBot extends Discord.Client {
 
     async messageReply(message, content) {
         try {
-            return await message.reply(content);
+            return await message.reply(ComponentsV2.convert(content));
         }
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),

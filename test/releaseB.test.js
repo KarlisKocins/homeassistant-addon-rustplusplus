@@ -25,7 +25,8 @@ function fakeChannel(id) {
     return {
         id,
         send: async (content) => {
-            if (content.embeds && content.content !== undefined && id === 'activity') {
+            /* The incident card: a Components V2 message in #activity. */
+            if (require('../src/discordTools/componentsV2.js').isV2Payload(content) && id === 'activity') {
                 sent.cards.push(content);
                 return {
                     id: 'card-1',
@@ -386,7 +387,7 @@ describe('alarmTriggerHandler', () => {
         assert.strictEqual(server.incidentHistory.length, 1);
         assert.deepStrictEqual(server.incidentHistory[0].lost[0].items, { '-932201673': 800 });
         assert.ok(sent.lines.some(l => l.archived), 'thread archived');
-        assert.ok(sent.lines.some(l => l.content && l.content.embeds), 'summary posted');
+        assert.ok(sent.lines.some(l => l.content && l.content.components && !l.content.embeds), 'summary posted');
     });
 
     test('incident card buttons: on it once, snooze sets every alarm of the incident', async () => {

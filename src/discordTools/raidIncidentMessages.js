@@ -12,6 +12,7 @@
 const Discord = require('discord.js');
 const Path = require('path');
 
+const ComponentsV2 = require('./componentsV2.js');
 const Constants = require('../util/constants.js');
 const RaidIncident = require('../util/raidIncident.js');
 const AlarmModes = require('../util/alarmModes.js');
@@ -138,7 +139,7 @@ async function postCard(client, guildId, serverId, incident, everyone) {
     const content = buildCard(client, guildId, serverId, incident);
     content.content = everyone ? '@everyone' : '';
     content.allowedMentions = { parse: everyone ? ['everyone'] : [] };
-    const message = await channel.send(content);
+    const message = await channel.send(ComponentsV2.convert(content));
     incident.messageId = message.id;
     incident.channelId = channel.id;
 
@@ -163,7 +164,8 @@ async function refreshCard(client, guildId, serverId, incident) {
     if (!channel) return;
     try {
         const message = await channel.messages.fetch(incident.messageId);
-        await message.edit(buildCard(client, guildId, serverId, incident));
+        /* A card posted as an embed stays one: its thread hangs off that message. */
+        await message.edit(ComponentsV2.forMessage(message, buildCard(client, guildId, serverId, incident)));
     }
     catch (e) {
         /* Deleted card: the thread lines still work. */
@@ -240,7 +242,9 @@ async function postSummaryAndArchive(client, guildId, incident, summary, toolCup
     const target = await fetchChannel(client, incident.threadId || incident.channelId);
     if (!target) return;
     try {
-        await target.send({ embeds: [buildSummary(client, guildId, summary, toolCupboards)], allowedMentions: { parse: [] } });
+        await target.send(ComponentsV2.convert({
+            embeds: [buildSummary(client, guildId, summary, toolCupboards)], allowedMentions: { parse: [] }
+        }));
         if (incident.threadId && typeof target.setArchived === 'function') await target.setArchived(true);
     }
     catch (e) {

@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const Client = require('../../index.js');
+const ComponentsV2 = require('./componentsV2.js');
 const Constants = require('../util/constants.js');
 const DiscordTools = require('./discordTools.js');
 const InstanceUtils = require('../util/instanceUtils.js');
@@ -134,100 +135,53 @@ module.exports = {
         description += `__**${Client.client.intlGet(guildId, 'clanTag')}:**__ `;
         description += tracker.clanTag !== '' ? `\`${tracker.clanTag}\`` : '';
 
-        let totalCharacters = description.length;
-        let fieldIndex = 0
-        let playerName = [''], playerId = [''], playerStatus = [''];
-        let playerNameCharacters = 0, playerIdCharacters = 0, playerStatusCharacters = 0;
+        /* One line per player (Components V2 has no columns): status, name, Steam / BattleMetrics links. */
+        const lines = [];
+        let length = description.length + `${tracker.title}`.length + 100;
         for (const player of tracker.players) {
             let name = `${player.name}`;
+            const nameMax = Constants.EMBED_FIELD_MAX_WIDTH_LENGTH_3 * 2;
+            if (name.length > nameMax) name = `${name.substring(0, nameMax - 2)}..`;
 
-            const nameMaxLength = Constants.EMBED_FIELD_MAX_WIDTH_LENGTH_3;
-            name = name.length <= nameMaxLength ? name : name.substring(0, nameMaxLength - 2) + '..';
-            name += '\n';
-
-            let id = '';
-            let status = '';
-
-            const steamIdLink = Constants.GET_STEAM_PROFILE_LINK(player.steamId);
-            const bmIdLink = Constants.GET_BATTLEMETRICS_PROFILE_LINK(player.playerId);
-
-            const isNewLine = (player.steamId !== null && player.playerId !== null) ? true : false;
-            id += `${player.steamId !== null ? steamIdLink : ''}`;
-            id += `${player.steamId !== null && player.playerId !== null ? ' /\n' : ''}`;
-            id += `${player.playerId !== null ? bmIdLink : ''}`;
-            id += `${player.steamId === null && player.playerId === null ?
-                Client.client.intlGet(guildId, 'empty') : ''}`;
-            id += '\n';
-
-            if (!bmInstance.players.hasOwnProperty(player.playerId) || !successful) {
-                status += `${Constants.NOT_FOUND_EMOJI}\n`;
-            }
-            else {
-                let time = null;
+            let status = Constants.NOT_FOUND_EMOJI;
+            let time = null;
+            if (successful && bmInstance.players.hasOwnProperty(player.playerId)) {
                 if (bmInstance.players[player.playerId]['status']) {
+                    status = Constants.ONLINE_EMOJI;
                     time = bmInstance.getOnlineTime(player.playerId);
-                    status += `${Constants.ONLINE_EMOJI}`;
                 }
                 else {
+                    status = Constants.OFFLINE_EMOJI;
                     time = bmInstance.getOfflineTime(player.playerId);
-                    status += `${Constants.OFFLINE_EMOJI}`;
                 }
-                status += time !== null ? ` [${time[1]}]\n` : '\n';
             }
 
-            if (isNewLine) {
-                name += '\n';
-                status += '\n';
-            }
+            const links = [];
+            if (player.steamId !== null) links.push(`[Steam](${Constants.STEAM_PROFILES_URL}${player.steamId})`);
+            if (player.playerId !== null) links.push(`[BattleMetrics](${Constants.BATTLEMETRICS_PROFILE_URL}${player.playerId})`);
 
-            if (totalCharacters + (name.length + id.length + status.length) >= Constants.EMBED_MAX_TOTAL_CHARACTERS) {
-                break;
-            }
+            let line = `${status} **${Discord.escapeMarkdown(name)}**`;
+            if (time !== null) line += ` · ${time[1]}`;
+            line += ` · ${links.length > 0 ? links.join(' · ') : Client.client.intlGet(guildId, 'empty')}`;
 
-            if ((playerNameCharacters + name.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS ||
-                (playerIdCharacters + id.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS ||
-                (playerStatusCharacters + status.length) > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS) {
-                fieldIndex += 1;
-
-                playerName.push('');
-                playerId.push('');
-                playerStatus.push('');
-
-                playerNameCharacters = 0;
-                playerIdCharacters = 0;
-                playerStatusCharacters = 0;
-            }
-
-            playerNameCharacters += name.length;
-            playerIdCharacters += id.length;
-            playerStatusCharacters += status.length;
-
-            totalCharacters += name.length + id.length + status.length;
-
-            playerName[fieldIndex] += name;
-            playerId[fieldIndex] += id;
-            playerStatus[fieldIndex] += status;
+            if (length + line.length + 1 > ComponentsV2.TEXT_BUDGET) break;
+            lines.push(line);
+            length += line.length + 1;
         }
 
         const fields = [];
-        for (let i = 0; i < (fieldIndex + 1); i++) {
-            fields.push({
-                name: i === 0 ? `__${Client.client.intlGet(guildId, 'name')}__\n\u200B` : '\u200B',
-                value: playerName[i] !== '' ? playerName[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
-            fields.push({
-                name: i === 0 ? `__${Client.client.intlGet(guildId, 'steamId')}__ /\n` +
-                    `__${Client.client.intlGet(guildId, 'battlemetricsId')}__` : '\u200B',
-                value: playerId[i] !== '' ? playerId[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
-            fields.push({
-                name: i === 0 ? `__${Client.client.intlGet(guildId, 'status')}__\n\u200B` : '\u200B',
-                value: playerStatus[i] !== '' ? playerStatus[i] : Client.client.intlGet(guildId, 'empty'),
-                inline: true
-            });
+        let value = '';
+        for (const line of lines) {
+            if (value.length + line.length + 1 > Constants.EMBED_MAX_FIELD_VALUE_CHARACTERS) {
+                fields.push({ name: fields.length === 0 ? `__${Client.client.intlGet(guildId, 'players')}__` : '\u200B', value: value });
+                value = '';
+            }
+            value += `${line}\n`;
         }
+        fields.push({
+            name: fields.length === 0 ? `__${Client.client.intlGet(guildId, 'players')}__` : '\u200B',
+            value: value || Client.client.intlGet(guildId, 'empty')
+        });
 
         return module.exports.getEmbed({
             title: `${tracker.name}`,
@@ -281,7 +235,7 @@ module.exports = {
             const link = player.steamId ? `[${Discord.escapeMarkdown(name)}]` +
                 `(${Constants.STEAM_PROFILES_URL}${player.steamId})` : name;
             const line = `${icon[presence]} ${link} · ${label[presence]}${since}`;
-            if (length + line.length + 1 > Constants.EMBED_MAX_TOTAL_CHARACTERS - 200) break;
+            if (length + line.length + 1 > ComponentsV2.TEXT_BUDGET - 200) break;
             lines.push(line);
             length += line.length + 1;
         }
@@ -908,7 +862,7 @@ module.exports = {
 
             playerStr += `[${name}](${Constants.BATTLEMETRICS_PROFILE_URL + `${playerId}`})\n`;
 
-            if (totalCharacters + playerStr.length >= Constants.EMBED_MAX_TOTAL_CHARACTERS) {
+            if (totalCharacters + playerStr.length >= ComponentsV2.TEXT_BUDGET - 100) {
                 isEmbedFull = true;
                 break;
             }
