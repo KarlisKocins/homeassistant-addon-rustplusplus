@@ -146,10 +146,10 @@ test('full QR login: token read from the postMessage page and handed to onToken'
     assert.ok(!JSON.stringify(status).includes(token), 'status never carries the token');
 
     /* Only Steam's community cookie went to steamcommunity.com, never the store one. */
-    const steamPost = http.calls.find(c => c.method === 'POST' && c.url.startsWith('https://steamcommunity.com'));
+    const steamPost = http.calls.find(c => c.method === 'POST' && new URL(c.url).hostname === 'steamcommunity.com');
     assert.ok(!steamPost.cookie.includes('OTHER'));
     /* Facepunch cookies never went to Steam. */
-    assert.ok(http.calls.filter(c => c.url.startsWith('https://steamcommunity.com')).every(c => !/AspNetCore/.test(c.cookie)));
+    assert.ok(http.calls.filter(c => new URL(c.url).hostname === 'steamcommunity.com').every(c => !/AspNetCore/.test(c.cookie)));
 });
 
 test('token in a redirect address is found too', async () => {

@@ -282,6 +282,7 @@ class DiscordBot extends Discord.Client {
         const steamIdRemoveCredentials = [];
         for (const [steamId, content] of Object.entries(credentials)) {
             if (steamId === 'hoster') continue;
+            if (steamId === '__proto__' || steamId === 'constructor' || steamId === 'prototype') continue;
 
             if (!(memberIds.includes(content.discord_user_id))) {
                 steamIdRemoveCredentials.push(steamId);
