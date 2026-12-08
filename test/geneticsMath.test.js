@@ -97,3 +97,32 @@ test('planter layout puts parents around the centre', async () => {
     assert.deepStrictEqual([1, 3, 5].map(i => cells[i].genes), ['GGGGGG', 'YYYYYY', 'HHHHHH']);
     assert.strictEqual(cells[0], null);
 });
+
+test('goal presets count genes in any order', async () => {
+    const G = await load();
+    const clones = ['GGXYYY', 'XGGYYY', 'GXGYYY', 'YYYHWW'];
+    const { results } = G.solve(clones, { counts: G.GOAL_PRESETS['3G3Y'], maxNeighbours: 3 });
+    assert.ok(results.length > 0);
+    assert.strictEqual(results[0].hit, 1);
+    assert.ok(G.meetsCounts(results[0].outcomes[0].genes, { G: 3, Y: 3 }));
+    assert.strictEqual(results[0].ownedUsed, 3);
+    assert.strictEqual(results[0].plants, 4, 'three parents and the centre');
+});
+
+test('three generations list helper planters deepest first', async () => {
+    const G = await load();
+    const clones = ['GYGYHG', 'WYWGYG', 'XGHHYG', 'GYHHYX', 'HYGGGY'];
+    const two = G.solve(clones, { maxNeighbours: 3, generations: 2 });
+    const three = G.solve(clones, { maxNeighbours: 3, generations: 3 });
+    assert.ok(three.results[0].expected >= two.results[0].expected);
+    for (const r of three.results) {
+        assert.strictEqual(r.generation, r.steps.length ? 1 + Math.max(...r.steps.map(s => s.generation)) : 1);
+        const made = new Set(clones);
+        for (const st of r.steps) {
+            for (const g of [...st.neighbours, st.center].filter(Boolean)) assert.ok(made.has(g), `${g} is owned or made earlier`);
+            assert.strictEqual(G.crossbreed(st.neighbours, st.center).outcomes[0].genes, st.genes);
+            made.add(st.genes);
+        }
+        for (const g of [...r.neighbours, r.center].filter(Boolean)) assert.ok(made.has(g));
+    }
+});

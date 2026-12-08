@@ -202,96 +202,124 @@ function better(a, b, opts) {
  * Finds the best planter layouts for a clone bank.
  * @param {string[]} clones gene strings the player owns
  * @param {object} options
- *   target: "GGGYY?" or '' for best score; counts: {G:4, Y:2} minimum genes
+ *   target: "GGGYY?" or '' for best score; counts: {G:3, Y:3} minimum genes in any order
  *   maxNeighbours: 1-8 (default 4); scores: per-gene value; limit: results to keep
- *   generations: 1 or 2. With 2, the best sure-fire results of the first round join the
- *   pool and the search runs again; routes then say which first-round plant to make.
+ *   generations: 1-3. Above 1, the best sure-fire results of each round join the pool as
+ *   helper clones and the search runs again; routes then list the helpers to breed first.
  * @returns {{ results: object[], evaluated: number, truncated: boolean }}
+ *   Each result: neighbours, center, outcomes, hit (chance of reaching the goal), expected
+ *   (score), generation, steps (helper planters in the order to make them), ownedUsed
+ *   (distinct owned clones needed) and plants (plants across all planters).
  */
 export function solve(clones, options = {}) {
-    const baseOpts = {
+    const opts = {
         target: options.target || '',
         counts: options.counts || null,
         maxNeighbours: Math.min(8, Math.max(1, options.maxNeighbours ?? 4)),
         scores: { ...DEFAULT_SCORES, ...(options.scores || {}) },
         limit: options.limit ?? 12,
-        generations: options.generations === 2 ? 2 : 1,
+        generations: Math.min(3, Math.max(1, Math.round(options.generations ?? 1))),
         budget: options.budget ?? 400000
     };
-    const opts = baseOpts;
     const pool = [...new Set(clones.map(parseGenes).filter(Boolean))];
     if (pool.length === 0) return { results: [], evaluated: 0, truncated: false };
+    const owned = new Set(pool);
+    const bestOwned = Math.max(...pool.map(g => scoreGenes(g, opts.scores)));
+    const goal = Boolean(opts.target || opts.counts);
+    const keyOf = r => r.outcomes.map(o => `${o.genes}:${o.chance.toFixed(4)}`).join('|');
+    let evaluated = 0, truncated = false;
 
-    const round = (sources, parents, opts = baseOpts) => {
+    /* Helper planters a layout depends on, deepest first, each once. */
+    const parents = new Map();
+    const stepsFor = genesList => {
+        const steps = [];
+        const seen = new Set();
+        const visit = g => {
+            const p = parents.get(g);
+            if (!p || seen.has(g)) return;
+            seen.add(g);
+            for (const q of [...p.neighbours, p.center].filter(Boolean)) visit(q);
+            steps.push(p);
+        };
+        genesList.forEach(visit);
+        return steps;
+    };
+    const annotate = r => {
+        r.steps = stepsFor([...r.neighbours, r.center].filter(Boolean));
+        r.generation = 1 + r.steps.reduce((m, st) => Math.max(m, st.generation), 0);
+        const ownedUsed = new Set();
+        let plants = r.neighbours.length + 1;
+        for (const layout of [r, ...r.steps]) {
+            for (const g of [...layout.neighbours, layout.center].filter(Boolean)) if (owned.has(g)) ownedUsed.add(g);
+        }
+        for (const st of r.steps) plants += st.neighbours.length + 1;
+        r.ownedUsed = ownedUsed.size;
+        r.plants = plants;
+        return r;
+    };
+
+    const round = (sources, keepAll) => {
         const found = new Map();
-        let evaluated = 0, truncated = false;
         for (let k = 1; k <= opts.maxNeighbours; k++) {
             if (evaluated + countMultisets(sources.length, k) > opts.budget) { truncated = true; break; }
             for (const idx of multisets(sources.length, k)) {
                 evaluated++;
                 const neighbours = idx.map(i => sources[i]);
+                const r = evaluate(neighbours, sources, keepAll ? { ...opts, target: '', counts: null } : opts);
                 /* Copying a clone you already have teaches nothing new. */
-                const r = evaluate(neighbours, sources, opts);
-                const top = r.outcomes[0];
-                if (r.outcomes.length === 1 && sources.includes(top.genes)) continue;
-                const key = r.outcomes.map(o => o.genes).join('|');
+                if (r.outcomes.length === 1 && sources.includes(r.outcomes[0].genes)) continue;
+                const key = keyOf(r);
                 const prev = found.get(key);
-                if (!prev || better(r, prev, opts)) found.set(key, r);
+                if (!prev || better(r, prev, opts) || (!better(prev, r, opts) && r.neighbours.length < prev.neighbours.length)) found.set(key, r);
             }
         }
-        /* Without a target, only show plants that beat the best clone already owned. */
-        const bestOwned = Math.max(...pool.map(g => scoreGenes(g, opts.scores)));
-        const results = [...found.values()]
-            .filter(r => opts.keepAll || ((opts.target || opts.counts) ? r.hit > 0 : r.expected > bestOwned + 1e-9))
-            .sort((a, b) => (better(a, b, opts) ? -1 : 1));
-        for (const r of results) {
-            r.steps = [];
-            const seenParents = new Set();
-            for (const g of [...r.neighbours, r.center].filter(Boolean)) {
-                if (parents.has(g) && !seenParents.has(g)) { seenParents.add(g); r.steps.push(parents.get(g)); }
-            }
-            r.generation = r.steps.length ? 2 : 1;
-        }
-        return { results, evaluated, truncated };
+        return [...found.values()].filter(r => keepAll || (goal ? r.hit > 0 : r.expected > bestOwned + 1e-9));
     };
 
-    const first = round(pool, new Map());
-    if (opts.generations === 1) {
-        return { results: first.results.slice(0, opts.limit), evaluated: first.evaluated, truncated: first.truncated };
+    const merged = new Map();
+    let sources = pool;
+    for (let gen = 1; gen <= opts.generations; gen++) {
+        for (const r of round(sources, false)) {
+            annotate(r);
+            const key = keyOf(r);
+            const prev = merged.get(key);
+            /* Prefer the shorter route when two reach the same result equally well. */
+            if (!prev || better(r, prev, opts) || (!better(prev, r, opts) && r.plants < prev.plants)) merged.set(key, r);
+        }
+        if (gen === opts.generations) break;
+        /* Up to six sure-fire new clones from this round become helpers for the next. */
+        const helpers = round(sources, true)
+            .filter(r => r.outcomes.length === 1 && !sources.includes(r.outcomes[0].genes))
+            .sort((a, b) => b.expected - a.expected || a.neighbours.length - b.neighbours.length);
+        const fresh = [];
+        for (const r of helpers) {
+            const g = r.outcomes[0].genes;
+            if (parents.has(g) || fresh.includes(g)) continue;
+            annotate(r);
+            parents.set(g, { genes: g, neighbours: r.neighbours, center: r.center, generation: r.generation });
+            fresh.push(g);
+            if (fresh.length >= 6) break;
+        }
+        if (!fresh.length) break;
+        sources = [...sources, ...fresh];
     }
 
-    /* Second generation: add up to six guaranteed first-round clones as helpers: the
-       best-scoring sure results, even ones no better than what is owned. */
-    const helpers = round(pool, new Map(), { ...opts, target: '', counts: null, keepAll: true });
-    const parents = new Map();
-    const fresh = [];
-    for (const r of [...helpers.results].sort((a, b) => b.expected - a.expected)) {
-        if (r.outcomes.length !== 1) continue;
-        const g = r.outcomes[0].genes;
-        if (pool.includes(g) || parents.has(g)) continue;
-        parents.set(g, { genes: g, neighbours: r.neighbours, center: r.center });
-        fresh.push(g);
-        if (fresh.length >= 6) break;
-    }
-    const second = round([...pool, ...fresh], parents);
-    const merged = new Map();
-    for (const r of [...first.results, ...second.results]) {
-        const key = r.outcomes.map(o => o.genes).join('|');
-        const prev = merged.get(key);
-        /* Prefer the one-generation route when both reach the same result. */
-        if (!prev || better(r, prev, opts) || (r.generation < prev.generation && !better(prev, r, opts))) merged.set(key, r);
-    }
     const results = [...merged.values()].sort((a, b) => {
         if (better(a, b, opts)) return -1;
         if (better(b, a, opts)) return 1;
-        return a.generation - b.generation;
+        return a.plants - b.plants;
     });
-    return {
-        results: results.slice(0, opts.limit),
-        evaluated: first.evaluated + second.evaluated + helpers.evaluated,
-        truncated: first.truncated || second.truncated
-    };
+    return { results: results.slice(0, opts.limit), evaluated, truncated };
 }
+
+/** Goal presets: genes needed in any order. */
+export const GOAL_PRESETS = {
+    '3G3Y': { G: 3, Y: 3 },
+    '4G2Y': { G: 4, Y: 2 },
+    '2G4Y': { G: 2, Y: 4 },
+    '5G1Y': { G: 5, Y: 1 },
+    '6G': { G: 6 }
+};
 
 /**
  * Puts a route into the 3x3 large planter: returns 9 cells (null = empty),

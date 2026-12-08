@@ -5674,188 +5674,234 @@ body.wall-mode .wall-alarm:not([hidden]) {
 
 /* ---------- Genetics Lab ---------- */
 .genetics-modal-container {
-    max-width: 1240px;
-    width: 95%;
+    max-width: 1680px;
+    width: 97%;
+    height: 92vh;
     max-height: 92vh;
 }
 
 .genetics-body {
-    padding: 1rem 1.25rem 1.25rem;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
 }
 
-.genetics-layout {
+.gl-shell {
+    flex: 1;
+    min-height: 0;
     display: grid;
-    grid-template-columns: minmax(280px, 340px) 1fr;
-    gap: 1rem;
-    align-items: start;
+    grid-template-columns: 290px minmax(0, 1fr) 390px;
 }
 
-.genetics-side,
-.genetics-main {
+.gl-col {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    min-width: 0;
+    gap: 0.75rem;
 }
 
-.genetics-card {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.9rem 1rem;
+.gl-inputs,
+.gl-inspector {
+    background: rgba(0, 0, 0, 0.18);
 }
 
-.genetics-card h3,
-.genetics-route h3 {
-    margin: 0 0 0.6rem;
-    font-size: 0.8rem;
+.gl-inputs {
+    border-right: 1px solid var(--border);
+}
+
+.gl-inspector {
+    border-left: 1px solid var(--border);
+}
+
+.gl-col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.gl-col-head h3,
+.gl-label {
+    margin: 0;
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-secondary);
 }
 
-.genetics-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.6rem;
+.gl-pill {
+    font-size: 0.72rem;
+    color: var(--info);
+    background: rgba(74, 163, 224, 0.12);
+    border: 1px solid rgba(74, 163, 224, 0.3);
+    border-radius: 6px;
+    padding: 0.1rem 0.45rem;
 }
 
-.genetics-card-head h3 {
-    margin: 0;
+.gl-pill:empty {
+    display: none;
 }
 
-.genetics-select,
-.genetics-input {
+.gl-select,
+.gl-target,
+.gl-paste textarea {
     background: var(--bg-primary);
     color: var(--text-primary);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
-    padding: 0.45rem 0.6rem;
+    padding: 0.4rem 0.55rem;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
 }
 
-.genetics-input {
+.gl-plant {
     width: 100%;
-    box-sizing: border-box;
-    text-transform: uppercase;
-    font-family: var(--font-mono);
-    letter-spacing: 0.08em;
 }
 
-.genetics-input::placeholder {
-    text-transform: none;
-    letter-spacing: normal;
-    font-family: var(--font-sans);
-}
-
-.genetics-add {
+/* Gene input rows */
+.gl-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 2px;
 }
 
-.genetics-btn {
+.gl-row {
+    display: grid;
+    grid-template-columns: 36px 8ch auto;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.35rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+
+.gl-row.used {
+    background: rgba(240, 162, 46, 0.1);
+    border-color: rgba(240, 162, 46, 0.45);
+}
+
+.gl-row-no {
+    font: 600 0.72rem var(--font-mono);
+    color: var(--text-tertiary);
+    white-space: nowrap;
+}
+
+.gl-row.used .gl-row-no {
+    color: var(--warning);
+}
+
+.gl-check {
+    margin-left: 2px;
+}
+
+.gl-row-input {
+    min-width: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--text-primary);
+    font: 600 0.8rem var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.3rem;
+}
+
+.gl-row-input:hover {
+    border-color: var(--border);
+}
+
+.gl-row-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--bg-primary);
+}
+
+.gl-row-empty {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.gl-row-empty::before {
+    content: '';
+    width: 82px;
+    height: 12px;
+    border-radius: 6px;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 12px, transparent 12px 14px);
+}
+
+.gl-inputs-actions {
+    display: flex;
+    justify-content: space-between;
+}
+
+.gl-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.gl-link:hover {
+    color: var(--text-primary);
+}
+
+.gl-link.danger:hover {
+    color: var(--danger);
+}
+
+.gl-paste {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.gl-paste[hidden] {
+    display: none;
+}
+
+.gl-paste textarea {
+    font-family: var(--font-mono);
+    resize: vertical;
+}
+
+.gl-btn {
     background: var(--accent);
     color: #fff;
     border: none;
     border-radius: var(--radius-sm);
-    padding: 0 1rem;
+    padding: 0.45rem 0.9rem;
     font-weight: 600;
     cursor: pointer;
 }
 
-.genetics-btn:hover {
+.gl-btn:hover {
     background: var(--accent-hover);
 }
 
-.genetics-link-btn {
-    background: none;
-    border: none;
-    color: var(--text-tertiary);
-    font-size: 0.8rem;
-    cursor: pointer;
-    padding: 0.4rem 0 0;
-}
-
-.genetics-link-btn:hover {
+.gl-error {
     color: var(--danger);
+    font-size: 0.78rem;
 }
 
-.genetics-error {
-    color: var(--danger);
-    font-size: 0.8rem;
-    min-height: 0;
-    margin-top: 0.3rem;
-}
-
-.genetics-error:empty {
+.gl-error:empty {
     display: none;
 }
 
-.genetics-hint {
+.gl-foot {
+    margin: auto 0 0;
+    font-size: 0.72rem;
     color: var(--text-tertiary);
-    font-size: 0.78rem;
-    margin-top: 0.3rem;
 }
 
-.genetics-clones {
-    list-style: none;
-    margin: 0.7rem 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    max-height: 260px;
-    overflow-y: auto;
-}
-
-.genetics-clone {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.3rem 0.4rem;
-    border-radius: var(--radius-sm);
-}
-
-.genetics-clone:hover {
-    background: rgba(255, 255, 255, 0.04);
-}
-
-.genetics-clone-sum {
-    flex: 1;
-    color: var(--text-tertiary);
-    font-size: 0.78rem;
-    font-family: var(--font-mono);
-}
-
-.genetics-icon-btn {
-    background: none;
-    border: none;
-    color: var(--text-tertiary);
-    font-size: 1.1rem;
-    cursor: pointer;
-    opacity: 0;
-}
-
-.genetics-clone:hover .genetics-icon-btn,
-.genetics-icon-btn:focus-visible {
-    opacity: 1;
-}
-
-.genetics-icon-btn:hover {
-    color: var(--danger);
-}
-
-.genetics-empty {
-    list-style: none;
-    color: var(--text-tertiary);
-    font-size: 0.85rem;
-    padding: 0.4rem 0;
-}
-
+/* Gene tiles */
 .gene-seq {
     display: inline-flex;
     gap: 3px;
@@ -5865,19 +5911,24 @@ body.wall-mode .wall-alarm:not([hidden]) {
 .gene-tile {
     width: 22px;
     height: 22px;
-    border-radius: 5px;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font: 700 0.78rem var(--font-mono);
+    font: 700 0.72rem var(--font-mono);
     color: #0b0c0e;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
 }
 
-.gene-seq.sm .gene-tile {
-    width: 17px;
-    height: 17px;
-    font-size: 0.66rem;
-    border-radius: 4px;
+.gene-seq.xs {
+    gap: 2px;
+}
+
+.gene-seq.xs .gene-tile {
+    width: 15px;
+    height: 15px;
+    font-size: 0.58rem;
+    box-shadow: none;
 }
 
 .gene-G { background: #4cc38a; }
@@ -5885,76 +5936,210 @@ body.wall-mode .wall-alarm:not([hidden]) {
 .gene-H { background: #5fb3d9; }
 .gene-W { background: #f0524b; }
 .gene-X { background: #b04545; color: #fff; }
-.gene-any { background: #4a4f58; color: #cfd3da; }
+.gene-any { background: #3a3f48; color: #9aa1ac; }
 
-.genetics-seg {
+/* Goal bar and toolbar */
+.gl-goalbar {
     display: flex;
-    gap: 0.25rem;
-    background: var(--bg-primary);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.9rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 3px;
-    margin-bottom: 0.7rem;
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
 }
 
-.genetics-seg label {
-    flex: 1;
-    text-align: center;
-    font-size: 0.85rem;
-    padding: 0.35rem 0.5rem;
-    border-radius: 6px;
-    cursor: pointer;
+.gl-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.gl-chip {
+    background: transparent;
+    border: 1px solid var(--border-strong);
     color: var(--text-secondary);
+    border-radius: 6px;
+    padding: 0.25rem 0.6rem;
+    font: 600 0.78rem var(--font-mono);
+    cursor: pointer;
 }
 
-.genetics-seg input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.genetics-seg label:has(input:checked) {
-    background: var(--accent-soft);
+.gl-chip:hover {
     color: var(--text-primary);
-    font-weight: 600;
 }
 
-.genetics-seg label:has(input:focus-visible) {
+.gl-chip.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text-primary);
+}
+
+.gl-target {
+    width: 110px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.gl-target.invalid {
+    border-color: var(--danger);
+}
+
+.gl-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.gl-field {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--text-tertiary);
+}
+
+.gl-status {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+}
+
+/* Route cards */
+.gl-routes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gl-route {
+    display: grid;
+    grid-template-columns: 64px auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--success);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.gl-route.gen-2 {
+    border-left-color: var(--warning);
+}
+
+.gl-route.gen-3 {
+    border-left-color: #b06ad9;
+}
+
+.gl-route:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.gl-route.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.gl-route:focus-visible {
     outline: 2px solid var(--accent);
 }
 
-.genetics-target {
-    margin-bottom: 0.8rem;
+.gl-rank {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
 }
 
-.genetics-range {
+.gl-route:first-child .gl-rank {
+    color: var(--info);
+}
+
+.gl-route-genes {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.7rem;
+    gap: 0.2rem;
 }
 
-.genetics-range input {
-    accent-color: var(--accent);
+.gl-more {
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
 }
 
-.genetics-check {
+.gl-route-body {
     display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    font-size: 0.85rem;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.gl-route-body b {
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+.gl-route-detail {
+    font-size: 0.78rem;
     color: var(--text-secondary);
 }
 
-.genetics-check input {
-    accent-color: var(--accent);
+.gl-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
     margin-top: 0.15rem;
 }
 
-.genetics-stage {
+.gl-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 5px;
+    padding: 0.08rem 0.45rem;
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+}
+
+.gl-tag.ok {
+    color: var(--success);
+    border-color: rgba(76, 195, 138, 0.45);
+    background: rgba(76, 195, 138, 0.1);
+}
+
+.gl-tag.warn {
+    color: var(--warning);
+    border-color: rgba(240, 162, 46, 0.45);
+    background: rgba(240, 162, 46, 0.1);
+}
+
+.gl-route.gen-1 .gen-tag { color: var(--success); }
+.gl-route.gen-2 .gen-tag { color: var(--warning); }
+.gl-route.gen-3 .gen-tag { color: #c88be6; }
+
+.gl-tag.plain {
+    border: none;
+    color: var(--text-tertiary);
+    font-weight: 500;
+}
+
+.gl-empty {
+    list-style: none;
+    color: var(--text-tertiary);
+    font-size: 0.85rem;
+    padding: 1rem 0;
+}
+
+/* Inspector */
+.gl-stage {
     position: relative;
+    flex: 0 0 auto;
     border-radius: var(--radius);
     overflow: hidden;
     border: 1px solid var(--border);
@@ -5963,185 +6148,229 @@ body.wall-mode .wall-alarm:not([hidden]) {
         linear-gradient(180deg, #1b2027 0%, #0e1013 100%);
 }
 
-.genetics-canvas {
-    height: 380px;
+.gl-canvas {
+    height: 300px;
     cursor: grab;
 }
 
-.genetics-canvas:active {
+.gl-canvas:active {
     cursor: grabbing;
 }
 
-.genetics-canvas canvas {
+.gl-canvas canvas {
     display: block;
     width: 100%;
     height: 100%;
 }
 
-.genetics-canvas-fallback {
+.gl-canvas-fallback {
     display: flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
+    padding: 1rem;
     color: var(--text-secondary);
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     cursor: default;
 }
 
-.genetics-stage-info {
+.gl-stage-info {
     position: absolute;
-    top: 0.75rem;
-    left: 0.75rem;
+    top: 0.6rem;
+    left: 0.6rem;
     pointer-events: none;
 }
 
-.genetics-pick {
+.gl-pick {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.4rem;
     align-items: center;
-    background: rgba(11, 12, 14, 0.8);
+    background: rgba(11, 12, 14, 0.85);
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8rem;
+    border-radius: 6px;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.75rem;
     color: var(--text-secondary);
 }
 
-.genetics-stage-hint {
+.gl-stage-hint {
     position: absolute;
-    right: 0.75rem;
-    bottom: 0.6rem;
-    font-size: 0.72rem;
+    right: 0.6rem;
+    bottom: 0.45rem;
+    font-size: 0.68rem;
     color: var(--text-tertiary);
     pointer-events: none;
 }
 
-.genetics-route {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.9rem 1rem;
-}
-
-.genetics-route:empty {
-    display: none;
-}
-
-.genetics-steps {
-    margin: 0;
-    padding-left: 1.2rem;
+.gl-inspect {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    font-size: 0.88rem;
-    line-height: 1.7;
-    color: var(--text-primary);
+    gap: 0.75rem;
 }
 
-.genetics-outcomes {
+.gl-result {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.9rem;
+    flex-direction: column;
     align-items: center;
-    margin-top: 0.7rem;
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-}
-
-.genetics-outcome {
-    display: inline-flex;
     gap: 0.35rem;
-    align-items: center;
-}
-
-.genetics-status {
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
-}
-
-.genetics-results {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 0.5rem;
-}
-
-.genetics-result {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.55rem 0.7rem;
+    padding: 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: var(--bg-primary);
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    background: var(--bg-tertiary);
 }
 
-.genetics-result:hover {
-    border-color: var(--border-strong);
-}
-
-.genetics-result.selected {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-}
-
-.genetics-result:focus-visible {
-    outline: 2px solid var(--accent);
-}
-
-.genetics-result-main {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.genetics-result-meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.15rem;
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
-    white-space: nowrap;
-}
-
-.genetics-chance {
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: var(--warning);
-}
-
-.genetics-chance.sure {
+.gl-result-meta {
+    font: 600 0.75rem var(--font-mono);
     color: var(--success);
 }
 
-.genetics-more {
+.gl-outcomes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem 0.8rem;
     font-size: 0.72rem;
+    color: var(--text-secondary);
+}
+
+.gl-next {
+    border-left: 3px solid var(--info);
+    background: rgba(74, 163, 224, 0.08);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: var(--text-primary);
+}
+
+.gl-next b {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--info);
+}
+
+.gl-runs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gl-run {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.7rem;
+    cursor: pointer;
+    background: var(--bg-tertiary);
+}
+
+.gl-run.on {
+    border-color: var(--info);
+}
+
+.gl-run:focus-visible {
+    outline: 2px solid var(--accent);
+}
+
+.gl-run-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    margin-bottom: 0.5rem;
+}
+
+.gl-run-head b {
+    color: var(--info);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.gl-run-what {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    color: var(--text-secondary);
+}
+
+.gl-run-chance {
+    margin-left: auto;
+    font: 700 0.75rem var(--font-mono);
+    color: var(--success);
+}
+
+.gl-run-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+
+.gl-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.68rem;
     color: var(--text-tertiary);
 }
 
-.genetics-badge {
-    background: rgba(74, 163, 224, 0.16);
-    color: var(--info);
-    border-radius: 999px;
-    padding: 0 0.45rem;
-    font-weight: 600;
+.gl-slot.centre {
+    grid-column: 1 / -1;
+    border-color: rgba(229, 83, 59, 0.6);
+    background: rgba(229, 83, 59, 0.08);
+    color: var(--accent);
 }
 
-@media (max-width: 900px) {
-    .genetics-layout {
+.gl-slot em {
+    color: var(--text-secondary);
+}
+
+.gl-nowrap {
+    white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+    .gl-shell {
+        grid-template-columns: 230px minmax(0, 1fr);
+    }
+
+    .gl-inspector {
+        grid-column: 1 / -1;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+}
+
+@media (max-width: 760px) {
+    .genetics-body {
+        overflow-y: auto;
+    }
+
+    .gl-shell {
         grid-template-columns: 1fr;
     }
 
-    .genetics-main {
-        order: -1;
+    .gl-col {
+        overflow: visible;
     }
 
-    .genetics-canvas {
-        height: 300px;
+    .gl-inputs {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .gl-route {
+        grid-template-columns: auto 1fr;
+    }
+
+    .gl-route-body {
+        grid-column: 1 / -1;
     }
 }

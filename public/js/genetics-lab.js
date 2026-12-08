@@ -1,17 +1,19 @@
 /*
-    Genetics Lab: a clone bank, a breeding-route search and a 3D large planter
-    that shows where each clone goes and how its genes flow into the centre.
+    Genetics Lab: a numbered clone bank, a breeding goal, ranked breeding routes and a route
+    inspector with a 3D large planter that shows where each clone goes and how its genes flow
+    into the centre.
 
     The rules and the solver live in genetics-math.js; the 3D view is in
     genetics-planter3d.js and loads three.js only when the lab is first opened.
 */
 
 import {
-    GENE_INFO, parseGenes, parseCloneList, parseTarget, solve, crossbreed,
-    planterLayout, summarizeGenes, scoreGenes, NEIGHBOUR_FILL_ORDER, LARGE_PLANTER_CENTER
+    GENE_INFO, GOAL_PRESETS, parseGenes, parseCloneList, parseTarget, solve, crossbreed,
+    planterLayout, NEIGHBOUR_FILL_ORDER, LARGE_PLANTER_CENTER
 } from './genetics-math.js';
 
 const STORAGE_KEY = 'geneticsLab';
+const MIN_ROWS = 10;
 
 export const PLANTS = {
     hemp: { name: 'Hemp', icon: '🌿' },
@@ -29,20 +31,48 @@ export const PLANTS = {
     orchid: { name: 'Orchid', icon: '🌸' }
 };
 
+/* Goal chips: 'best', a preset key from GOAL_PRESETS, or 'exact'. */
+const GOALS = [
+    { id: 'best', label: 'Best' },
+    { id: '3G3Y', label: '3G 3Y' },
+    { id: '4G2Y', label: '4G 2Y' },
+    { id: '2G4Y', label: '2G 4Y' },
+    { id: '5G1Y', label: '5G 1Y' },
+    { id: '6G', label: '6G' },
+    { id: 'exact', label: 'Exact…' }
+];
+
+const SORTS = {
+    recommended: 'Recommended',
+    chance: 'Highest chance',
+    plants: 'Fewest plants',
+    generations: 'Fewest steps'
+};
+
 const geneTiles = (genes, size = '') => `<span class="gene-seq ${size}">${[...genes].map(g =>
-    `<span class="gene-tile gene-${g === '?' ? 'any' : g}" title="${GENE_INFO[g]?.name || 'Any'}">${g}</span>`).join('')}</span>`;
+    `<span class="gene-tile gene-${g === '?' ? 'any' : g}" title="${GENE_INFO[g]?.name || 'Any gene'}">${g}</span>`).join('')}</span>`;
 
 const pct = n => (n >= 0.995 ? '100%' : n < 0.01 ? '<1%' : `${Math.round(n * 100)}%`);
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/* Six-slot picture of a goal: GGGYYY for 3G 3Y, ?????? for best. */
+function goalPicture(state) {
+    if (state.goal === 'exact') return state.target;
+    const counts = GOAL_PRESETS[state.goal];
+    if (!counts) return '??????';
+    return Object.entries(counts).map(([g, n]) => g.repeat(n)).join('').padEnd(6, '?');
+}
 
 export class GeneticsLab {
     constructor() {
         this.state = {
             plant: 'hemp',
             clones: { hemp: ['GGXYYY', 'XGGYYY', 'GXGYYY', 'YYYHWW'] },
-            mode: 'best',
+            goal: '3G3Y',
             target: 'GGGYYY',
             maxNeighbours: 4,
-            generations: 1
+            generations: 2,
+            sort: 'recommended'
         };
         this.results = [];
         this.selected = 0;
@@ -53,20 +83,20 @@ export class GeneticsLab {
     load() {
         try {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-            if (saved && typeof saved === 'object') {
-                if (PLANTS[saved.plant]) this.state.plant = saved.plant;
-                if (saved.clones && typeof saved.clones === 'object') {
-                    const clones = {};
-                    for (const [plant, list] of Object.entries(saved.clones)) {
-                        if (PLANTS[plant] && Array.isArray(list)) clones[plant] = list.map(parseGenes).filter(Boolean);
-                    }
-                    this.state.clones = clones;
+            if (!saved || typeof saved !== 'object') return;
+            if (Object.hasOwn(PLANTS, saved.plant)) this.state.plant = saved.plant;
+            if (saved.clones && typeof saved.clones === 'object') {
+                const clones = {};
+                for (const [plant, list] of Object.entries(saved.clones)) {
+                    if (Object.hasOwn(PLANTS, plant) && Array.isArray(list)) clones[plant] = list.map(parseGenes).filter(Boolean);
                 }
-                if (['best', 'target'].includes(saved.mode)) this.state.mode = saved.mode;
-                if (parseTarget(saved.target)) this.state.target = parseTarget(saved.target);
-                if (Number.isInteger(saved.maxNeighbours)) this.state.maxNeighbours = Math.min(8, Math.max(2, saved.maxNeighbours));
-                if ([1, 2].includes(saved.generations)) this.state.generations = saved.generations;
+                this.state.clones = clones;
             }
+            if (GOALS.some(g => g.id === saved.goal)) this.state.goal = saved.goal;
+            if (parseTarget(saved.target)) this.state.target = parseTarget(saved.target);
+            if (Number.isInteger(saved.maxNeighbours)) this.state.maxNeighbours = Math.min(6, Math.max(2, saved.maxNeighbours));
+            if ([1, 2, 3].includes(saved.generations)) this.state.generations = saved.generations;
+            if (Object.hasOwn(SORTS, saved.sort)) this.state.sort = saved.sort;
         } catch { /* keep defaults */ }
     }
 
@@ -94,77 +124,153 @@ export class GeneticsLab {
         this.view = null;
     }
 
+    /* ---------- layout ---------- */
+
     render() {
         const s = this.state;
         const plantOptions = Object.entries(PLANTS).map(([key, p]) => {
             const n = (s.clones[key] || []).length;
             return `<option value="${key}" ${key === s.plant ? 'selected' : ''}>${p.icon} ${p.name}${n ? ` (${n})` : ''}</option>`;
         }).join('');
-        const sortedClones = [...this.clones].sort((a, b) => scoreGenes(b) - scoreGenes(a));
         this.container.innerHTML = `
-            <div class="genetics-layout">
-                <section class="genetics-side">
-                    <div class="genetics-card">
-                        <div class="genetics-card-head">
-                            <h3>Clone bank</h3>
-                            <select id="geneticsPlant" class="genetics-select" aria-label="Plant">${plantOptions}</select>
-                        </div>
-                        <div class="genetics-add">
-                            <input id="geneticsCloneInput" class="genetics-input" maxlength="400"
-                                placeholder="GGYYYH, or paste a list" autocomplete="off" spellcheck="false">
-                            <button id="geneticsAddBtn" class="genetics-btn">Add</button>
-                        </div>
-                        <div id="geneticsAddError" class="genetics-error" role="alert"></div>
-                        <ul class="genetics-clones">
-                            ${sortedClones.length ? sortedClones.map(g => `
-                                <li class="genetics-clone">
-                                    ${geneTiles(g)}
-                                    <span class="genetics-clone-sum">${summarizeGenes(g)}</span>
-                                    <button class="genetics-icon-btn" data-remove="${g}" title="Remove ${g}">&times;</button>
-                                </li>`).join('') : '<li class="genetics-empty">Add the clones you have for this plant.</li>'}
-                        </ul>
-                        ${sortedClones.length ? '<button id="geneticsClearBtn" class="genetics-link-btn">Clear all</button>' : ''}
+            <div class="gl-shell">
+                <aside class="gl-col gl-inputs">
+                    <div class="gl-col-head">
+                        <h3>Gene inputs</h3>
+                        <span id="geneticsCount" class="gl-pill"></span>
                     </div>
-                    <div class="genetics-card">
-                        <h3>Goal</h3>
-                        <div class="genetics-seg" role="radiogroup">
-                            <label><input type="radio" name="geneticsMode" value="best" ${s.mode === 'best' ? 'checked' : ''}> Best clone</label>
-                            <label><input type="radio" name="geneticsMode" value="target" ${s.mode === 'target' ? 'checked' : ''}> Exact genes</label>
+                    <select id="geneticsPlant" class="gl-select gl-plant" aria-label="Plant">${plantOptions}</select>
+                    <ol id="geneticsRows" class="gl-rows"></ol>
+                    <div class="gl-inputs-actions">
+                        <button id="geneticsPasteBtn" class="gl-link">Paste a list</button>
+                        <button id="geneticsClearBtn" class="gl-link danger">Clear</button>
+                    </div>
+                    <div id="geneticsPasteBox" class="gl-paste" hidden>
+                        <textarea id="geneticsPasteText" rows="5" spellcheck="false"
+                            placeholder="One clone per line, e.g.&#10;GGYYYH&#10;XGGYYY"></textarea>
+                        <button id="geneticsPasteAdd" class="gl-btn">Add clones</button>
+                    </div>
+                    <div id="geneticsInputError" class="gl-error" role="alert"></div>
+                    <p class="gl-foot">Six genes per row: G, Y, H, W or X. Saved in this browser.</p>
+                </aside>
+
+                <section class="gl-col gl-center">
+                    <div class="gl-goalbar">
+                        <span class="gl-label">Breeding goal</span>
+                        <span id="geneticsGoalPic"></span>
+                        <div class="gl-chips" role="radiogroup" aria-label="Goal">
+                            ${GOALS.map(g => `<button class="gl-chip" data-goal="${g.id}" role="radio">${g.label}</button>`).join('')}
                         </div>
-                        <div class="genetics-target" ${s.mode === 'target' ? '' : 'hidden'}>
-                            <input id="geneticsTarget" class="genetics-input mono" maxlength="12" value="${s.target}"
-                                placeholder="GGGYYY" spellcheck="false" aria-label="Target genes">
-                            <div class="genetics-hint">Use ? for any gene, e.g. GGGYY?</div>
-                            <div id="geneticsTargetError" class="genetics-error" role="alert"></div>
-                        </div>
-                        <label class="genetics-range">
-                            <span>Plants around the centre: <b id="geneticsMaxLabel">up to ${s.maxNeighbours}</b></span>
-                            <input id="geneticsMax" type="range" min="2" max="8" value="${s.maxNeighbours}">
+                        <input id="geneticsTarget" class="gl-target" maxlength="12" value="${s.target}" spellcheck="false"
+                            aria-label="Exact target genes" title="Six genes, ? for any">
+                    </div>
+                    <div class="gl-toolbar">
+                        <label class="gl-field">Steps
+                            <select id="geneticsGenerations" class="gl-select">
+                                ${[1, 2, 3].map(n => `<option value="${n}" ${s.generations === n ? 'selected' : ''}>${n === 1 ? '1 generation' : `Up to ${n} generations`}</option>`).join('')}
+                            </select>
                         </label>
-                        <label class="genetics-check">
-                            <input id="geneticsGen2" type="checkbox" ${s.generations === 2 ? 'checked' : ''}>
-                            Allow a two-step route (breed a helper clone first)
+                        <label class="gl-field">Planter
+                            <select id="geneticsMax" class="gl-select">
+                                ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${s.maxNeighbours === n ? 'selected' : ''}>Up to ${n} around the centre</option>`).join('')}
+                            </select>
                         </label>
+                        <label class="gl-field">Sort
+                            <select id="geneticsSort" class="gl-select">
+                                ${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${s.sort === k ? 'selected' : ''}>${v}</option>`).join('')}
+                            </select>
+                        </label>
+                        <span id="geneticsStatus" class="gl-status"></span>
                     </div>
+                    <ol id="geneticsResults" class="gl-routes"></ol>
                 </section>
-                <section class="genetics-main">
-                    <div class="genetics-stage">
-                        <div id="geneticsCanvas" class="genetics-canvas" aria-label="3D large planter"></div>
-                        <div id="geneticsStageInfo" class="genetics-stage-info"></div>
-                        <div class="genetics-stage-hint">Drag to turn · scroll to zoom · click a plant</div>
+
+                <aside class="gl-col gl-inspector">
+                    <div class="gl-col-head"><h3>Route inspector</h3><span id="geneticsStageTitle" class="gl-pill"></span></div>
+                    <div class="gl-stage">
+                        <div id="geneticsCanvas" class="gl-canvas" aria-label="3D large planter"></div>
+                        <div id="geneticsStageInfo" class="gl-stage-info"></div>
+                        <div class="gl-stage-hint">Drag to turn · scroll to zoom · click a plant</div>
                     </div>
-                    <div id="geneticsRoute" class="genetics-route"></div>
-                    <div class="genetics-card">
-                        <div class="genetics-card-head">
-                            <h3>Routes</h3>
-                            <span id="geneticsStatus" class="genetics-status"></span>
-                        </div>
-                        <ol id="geneticsResults" class="genetics-results"></ol>
-                    </div>
-                </section>
+                    <div id="geneticsInspector" class="gl-inspect"></div>
+                </aside>
             </div>`;
+        this.renderGoal();
+        this.renderRows();
         this.bind();
         this.mountView();
+    }
+
+    renderGoal() {
+        this.container.querySelector('#geneticsGoalPic').innerHTML = geneTiles(goalPicture(this.state));
+        this.container.querySelectorAll('[data-goal]').forEach(b => {
+            const on = b.dataset.goal === this.state.goal;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-checked', String(on));
+        });
+        this.container.querySelector('#geneticsTarget').hidden = this.state.goal !== 'exact';
+    }
+
+    renderRows() {
+        const list = this.container.querySelector('#geneticsRows');
+        const used = new Set();
+        const r = this.results[this.selected];
+        if (r) for (const layout of [r, ...r.steps]) for (const g of [...layout.neighbours, layout.center].filter(Boolean)) used.add(g);
+        const rows = Math.max(MIN_ROWS, this.clones.length + 1);
+        let html = '';
+        for (let i = 0; i < rows; i++) {
+            const g = this.clones[i] || '';
+            const isUsed = g && used.has(g);
+            html += `<li class="gl-row ${isUsed ? 'used' : ''}">
+                <span class="gl-row-no">#${i + 1}${isUsed ? '<span class="gl-check" title="Used in this route">✓</span>' : ''}</span>
+                <input class="gl-row-input" data-row="${i}" value="${g}" maxlength="8" spellcheck="false" autocomplete="off" aria-label="Clone ${i + 1}">
+                <span class="gl-row-tiles">${g ? geneTiles(g, 'xs') : '<span class="gl-row-empty"></span>'}</span>
+            </li>`;
+        }
+        list.innerHTML = html;
+        this.container.querySelector('#geneticsCount').textContent = count(this.clones.length, 'plant');
+        list.querySelectorAll('.gl-row-input').forEach(input => {
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+            });
+            input.addEventListener('change', () => this.editRow(Number(input.dataset.row), input.value));
+        });
+    }
+
+    editRow(index, value) {
+        const err = this.container.querySelector('#geneticsInputError');
+        err.textContent = '';
+        const text = value.trim();
+        const clones = this.clones;
+        if (!text) {
+            if (index < clones.length) clones.splice(index, 1);
+        } else {
+            const genes = parseGenes(text);
+            if (!genes) {
+                err.textContent = `Row ${index + 1}: use six genes from G, Y, H, W and X.`;
+                return;
+            }
+            const dup = clones.indexOf(genes);
+            if (dup !== -1 && dup !== index) {
+                err.textContent = `${genes} is already row ${dup + 1}.`;
+                this.renderRows();
+                return;
+            }
+            if (index < clones.length) clones[index] = genes;
+            else clones.push(genes);
+        }
+        this.save();
+        this.renderRows();
+        this.refreshPlantOption();
+        this.calculateSoon();
+        /* Keep typing flowing down the list. */
+        this.container.querySelector(`.gl-row-input[data-row="${Math.min(index + 1, clones.length)}"]`)?.focus();
+    }
+
+    refreshPlantOption() {
+        const opt = this.container.querySelector(`#geneticsPlant option[value="${this.state.plant}"]`);
+        const p = PLANTS[this.state.plant];
+        if (opt) opt.textContent = `${p.icon} ${p.name}${this.clones.length ? ` (${this.clones.length})` : ''}`;
     }
 
     bind() {
@@ -175,59 +281,67 @@ export class GeneticsLab {
             this.render();
             this.calculate();
         });
-        const add = () => {
-            const input = $('geneticsCloneInput');
-            const { clones, invalid } = parseCloneList(input.value);
-            const owned = new Set(this.clones);
-            for (const g of clones) if (!owned.has(g)) this.clones.push(g);
+        $('geneticsPasteBtn').addEventListener('click', () => {
+            const box = $('geneticsPasteBox');
+            box.hidden = !box.hidden;
+            if (!box.hidden) $('geneticsPasteText').focus();
+        });
+        $('geneticsPasteAdd').addEventListener('click', () => {
+            const { clones, invalid } = parseCloneList($('geneticsPasteText').value);
+            for (const g of clones) if (!this.clones.includes(g)) this.clones.push(g);
             this.save();
-            this.render();
-            this.calculate();
-            const err = this.container.querySelector('#geneticsAddError');
-            if (invalid.length) {
-                err.textContent = `Skipped ${invalid.length === 1 ? 'one entry' : `${invalid.length} entries`} that ${invalid.length === 1 ? 'is' : 'are'} not six genes (G, Y, H, W, X).`;
-            }
-            this.container.querySelector('#geneticsCloneInput').focus();
-        };
-        $('geneticsAddBtn').addEventListener('click', add);
-        $('geneticsCloneInput').addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-        this.container.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => {
-            const i = this.clones.indexOf(btn.dataset.remove);
-            if (i >= 0) this.clones.splice(i, 1);
-            this.save();
-            this.render();
-            this.calculate();
-        }));
-        $('geneticsClearBtn')?.addEventListener('click', () => {
-            this.state.clones[this.state.plant] = [];
-            this.save();
-            this.render();
+            $('geneticsPasteText').value = '';
+            $('geneticsPasteBox').hidden = true;
+            $('geneticsInputError').textContent = invalid.length
+                ? `Skipped ${count(invalid.length, 'entry', 'entries')} that ${invalid.length === 1 ? 'is' : 'are'} not six genes.` : '';
+            this.renderRows();
+            this.refreshPlantOption();
             this.calculate();
         });
-        this.container.querySelectorAll('input[name="geneticsMode"]').forEach(r => r.addEventListener('change', () => {
-            this.state.mode = r.value;
-            this.container.querySelector('.genetics-target').hidden = r.value !== 'target';
+        $('geneticsClearBtn').addEventListener('click', () => {
+            this.state.clones[this.state.plant] = [];
             this.save();
+            this.renderRows();
+            this.refreshPlantOption();
+            this.calculate();
+        });
+        this.container.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', () => {
+            this.state.goal = b.dataset.goal;
+            this.save();
+            this.renderGoal();
+            if (this.state.goal === 'exact') $('geneticsTarget').focus();
             this.calculate();
         }));
         $('geneticsTarget').addEventListener('input', e => {
             const t = parseTarget(e.target.value);
-            const err = this.container.querySelector('#geneticsTargetError');
-            err.textContent = t === null ? 'Six genes from G, Y, H, W, X or ?' : '';
-            if (t) { this.state.target = t; this.save(); this.calculateSoon(); }
+            e.target.classList.toggle('invalid', !t);
+            if (t) {
+                this.state.target = t;
+                this.save();
+                this.renderGoal();
+                this.calculateSoon();
+            }
         });
-        $('geneticsMax').addEventListener('input', e => {
-            this.state.maxNeighbours = Number(e.target.value);
-            this.container.querySelector('#geneticsMaxLabel').textContent = `up to ${this.state.maxNeighbours}`;
-            this.save();
-            this.calculateSoon();
-        });
-        $('geneticsGen2').addEventListener('change', e => {
-            this.state.generations = e.target.checked ? 2 : 1;
+        $('geneticsGenerations').addEventListener('change', e => {
+            this.state.generations = Number(e.target.value);
             this.save();
             this.calculate();
         });
+        $('geneticsMax').addEventListener('change', e => {
+            this.state.maxNeighbours = Number(e.target.value);
+            this.save();
+            this.calculate();
+        });
+        $('geneticsSort').addEventListener('change', e => {
+            this.state.sort = e.target.value;
+            this.save();
+            this.sortResults();
+            this.renderResults();
+            this.select(0);
+        });
     }
+
+    /* ---------- routes ---------- */
 
     calculateSoon() {
         clearTimeout(this.calcTimer);
@@ -243,52 +357,73 @@ export class GeneticsLab {
             const s = this.state;
             const started = performance.now();
             const out = solve(this.clones, {
-                target: s.mode === 'target' ? s.target : '',
+                target: s.goal === 'exact' ? s.target : '',
+                counts: GOAL_PRESETS[s.goal] || null,
                 maxNeighbours: s.maxNeighbours,
                 generations: s.generations,
-                limit: 10
+                limit: 20
             });
             this.results = out.results;
-            this.selected = 0;
+            this.sortResults();
             const ms = Math.round(performance.now() - started);
             status.textContent = this.clones.length
-                ? `${out.evaluated.toLocaleString()} layouts in ${ms} ms${out.truncated ? ' (stopped early: try fewer plants)' : ''}`
+                ? `${count(this.results.length, 'route')} · ${out.evaluated.toLocaleString()} layouts in ${ms} ms${out.truncated ? ' · stopped early' : ''}`
                 : '';
             this.renderResults();
             this.select(0);
         }, 20);
     }
 
+    goalChance(r) {
+        return this.state.goal === 'best' ? r.outcomes[0].chance : r.hit;
+    }
+
+    sortResults() {
+        const by = {
+            chance: (a, b) => this.goalChance(b) - this.goalChance(a) || b.expected - a.expected,
+            plants: (a, b) => a.plants - b.plants || this.goalChance(b) - this.goalChance(a),
+            generations: (a, b) => a.generation - b.generation || this.goalChance(b) - this.goalChance(a)
+        }[this.state.sort];
+        /* 'recommended' keeps the solver's order: goal chance, then score, then fewest plants. */
+        if (by) this.results.sort(by);
+    }
+
     renderResults() {
         const list = this.container.querySelector('#geneticsResults');
         if (!this.clones.length) {
-            list.innerHTML = '<li class="genetics-empty">Add a few clones to see breeding routes.</li>';
+            list.innerHTML = '<li class="gl-empty">Add the clones you own on the left to see breeding routes.</li>';
             return;
         }
         if (!this.results.length) {
-            list.innerHTML = `<li class="genetics-empty">${this.state.mode === 'target'
-                ? 'No route reaches that target with these clones. Try more plants, a two-step route or a ? in the target.'
-                : 'These clones cannot breed anything new. Add more clones.'}</li>`;
+            list.innerHTML = `<li class="gl-empty">${this.state.goal === 'best'
+                ? 'These clones cannot breed anything better than you already have. Add more clones or allow more generations.'
+                : 'No route reaches this goal with these clones. Try more generations, more plants around the centre or another goal.'}</li>`;
             return;
         }
-        const targeted = this.state.mode === 'target';
+        const recommended = this.state.sort === 'recommended';
         list.innerHTML = this.results.map((r, i) => {
-            const top = r.outcomes[0];
-            const chance = targeted ? r.hit : top.chance;
-            const plants = r.neighbours.length + (r.center ? 1 : 0);
-            return `<li class="genetics-result ${i === this.selected ? 'selected' : ''}" data-index="${i}" tabindex="0">
-                <div class="genetics-result-main">
-                    ${geneTiles(top.genes)}
-                    ${r.outcomes.length > 1 ? `<span class="genetics-more">+${r.outcomes.length - 1} possible</span>` : ''}
-                </div>
-                <div class="genetics-result-meta">
-                    <span class="genetics-chance ${chance >= 0.995 ? 'sure' : ''}">${pct(chance)}</span>
-                    <span>${plants} plant${plants === 1 ? '' : 's'}</span>
-                    ${r.generation === 2 ? '<span class="genetics-badge">2 steps</span>' : ''}
-                </div>
+            const chance = this.goalChance(r);
+            const helpers = r.steps.length;
+            const title = i === 0 && recommended ? 'Recommended route' : `Alternative route ${i + 1}`;
+            const detail = helpers
+                ? `Uses ${count(r.ownedUsed, 'of your clones', 'of your clones')}; breed ${count(helpers, 'helper clone')} first`
+                : `Ready now with your clone bank, ${count(r.neighbours.length + 1, 'plant')} in one planter`;
+            return `<li class="gl-route gen-${r.generation} ${i === this.selected ? 'selected' : ''}" data-index="${i}" tabindex="0">
+                <span class="gl-rank">${i === 0 && recommended ? '★ Best' : `#${i + 1}`}</span>
+                <span class="gl-route-genes">${geneTiles(r.outcomes[0].genes)}${r.outcomes.length > 1 ? `<span class="gl-more">or ${count(r.outcomes.length - 1, 'other')}</span>` : ''}</span>
+                <span class="gl-route-body">
+                    <b>${title}</b>
+                    <span class="gl-route-detail">${detail}</span>
+                    <span class="gl-tags">
+                        <span class="gl-tag ${helpers ? 'warn' : 'ok'}">${helpers ? `Breed ${helpers} first` : 'Ready now'}</span>
+                        <span class="gl-tag ${chance >= 0.995 ? 'ok' : 'warn'}">${pct(chance)}</span>
+                        <span class="gl-tag gen-tag">${r.generation} gen</span>
+                        <span class="gl-tag plain">${count(r.ownedUsed, 'clone')} · ${count(r.plants, 'plant')}</span>
+                    </span>
+                </span>
             </li>`;
         }).join('');
-        list.querySelectorAll('.genetics-result').forEach(li => {
+        list.querySelectorAll('.gl-route').forEach(li => {
             const pick = () => this.select(Number(li.dataset.index));
             li.addEventListener('click', pick);
             li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
@@ -297,45 +432,79 @@ export class GeneticsLab {
 
     select(index) {
         this.selected = index;
-        this.container.querySelectorAll('.genetics-result').forEach(li =>
+        this.container.querySelectorAll('.gl-route').forEach(li =>
             li.classList.toggle('selected', Number(li.dataset.index) === index));
         const r = this.results[index];
-        this.renderRoute(r);
-        this.view?.show(r ? this.sceneFor(r) : null);
+        this.renderRows();
+        this.renderInspector(r);
+        this.showLayout(r, r ? r.steps.length : 0);
     }
 
-    sceneFor(r) {
-        const cells = planterLayout(r.neighbours, r.center);
-        const { slots } = crossbreed(r.neighbours, r.center);
-        return { cells, slots, result: r.outcomes[0].genes, outcomes: r.outcomes, plant: this.state.plant };
+    /* ---------- inspector ---------- */
+
+    /* Run `run` of a route: 0..steps-1 are helper planters, steps.length is the final one. */
+    showLayout(r, run) {
+        this.run = run;
+        const title = this.container.querySelector('#geneticsStageTitle');
+        if (!r) {
+            title.textContent = '';
+            this.view?.show(null);
+            return;
+        }
+        const layout = run < r.steps.length ? r.steps[run] : r;
+        const total = r.steps.length + 1;
+        title.textContent = total > 1 ? `Run ${run + 1} of ${total}` : '1 planter';
+        this.view?.show(this.sceneFor(layout));
+        this.container.querySelectorAll('.gl-run').forEach(el => el.classList.toggle('on', Number(el.dataset.run) === run));
     }
 
-    renderRoute(r) {
-        const el = this.container.querySelector('#geneticsRoute');
-        if (!r) { el.innerHTML = ''; return; }
-        const slotNo = i => i + 1;
-        const parentSlots = r.neighbours.map((g, i) => ({ g, slot: NEIGHBOUR_FILL_ORDER[i] }));
-        const stepHtml = (step, title) => `
-            <li><b>${title}</b> In another large planter, plant ${step.neighbours.map(g => geneTiles(g, 'sm')).join(', ')}
-            around the centre${step.center ? `, then ${geneTiles(step.center, 'sm')} in the centre` : ', then any clone in the centre'}.
-            When it is grown, clone it: you get ${geneTiles(step.genes, 'sm')}.</li>`;
-        const steps = (r.steps || []).map((s, i) => stepHtml(s, `Step ${i + 1}.`)).join('');
-        const final = r.steps?.length ? `Step ${r.steps.length + 1}.` : '';
-        const centre = r.center
-            ? `${geneTiles(r.center, 'sm')} in slot ${slotNo(LARGE_PLANTER_CENTER)} (centre). Its own genes matter here, so use this one.`
-            : `any clone or seed in slot ${slotNo(LARGE_PLANTER_CENTER)} (centre). Its own genes are all replaced.`;
-        const outcomes = r.outcomes.slice(0, 6).map(o => `<span class="genetics-outcome">${geneTiles(o.genes, 'sm')} ${pct(o.chance)}</span>`).join('');
+    sceneFor(layout) {
+        const cells = planterLayout(layout.neighbours, layout.center);
+        const { slots, outcomes } = crossbreed(layout.neighbours, layout.center);
+        return { cells, slots, result: outcomes[0].genes, outcomes, plant: this.state.plant };
+    }
+
+    renderInspector(r) {
+        const el = this.container.querySelector('#geneticsInspector');
+        if (!r) { el.innerHTML = '<p class="gl-empty">Pick a route to see how to plant it.</p>'; return; }
+        const top = r.outcomes[0].genes;
+        const chance = this.goalChance(r);
+        const runs = [...r.steps, r];
+        const runHtml = runs.map((layout, i) => {
+            const { outcomes } = crossbreed(layout.neighbours, layout.center);
+            const final = i === runs.length - 1;
+            const parents = layout.neighbours.map((g, k) => `
+                <div class="gl-slot"><span>Slot ${NEIGHBOUR_FILL_ORDER[k] + 1}</span>${geneTiles(g, 'xs')}</div>`).join('');
+            return `<li class="gl-run" data-run="${i}" tabindex="0">
+                <div class="gl-run-head">
+                    <b>Run ${i + 1} of ${runs.length}</b>
+                    <span class="gl-run-what">${final ? 'Result' : 'Helper'} ${geneTiles(final ? top : layout.genes, 'xs')}</span>
+                    <span class="gl-run-chance">${pct(final ? chance : outcomes[0].chance)}</span>
+                </div>
+                <div class="gl-run-grid">
+                    ${parents}
+                    <div class="gl-slot centre"><span>Centre · slot ${LARGE_PLANTER_CENTER + 1}</span>${layout.center ? geneTiles(layout.center, 'xs') : '<em>any clone or seed</em>'}</div>
+                </div>
+            </li>`;
+        }).join('');
+        const first = runs[0];
         el.innerHTML = `
-            <h3>How to plant it</h3>
-            <ol class="genetics-steps">
-                ${steps}
-                <li>${final ? `<b>${final}</b> ` : ''}In a large planter, plant
-                    ${parentSlots.map(p => `${geneTiles(p.g, 'sm')} in slot ${slotNo(p.slot)}`).join(', ')}.
-                    Let them grow past the sapling stage.</li>
-                <li>Then plant ${centre}</li>
-                <li>While the centre plant grows it takes on the winning genes. Clone it once it is mature.</li>
-            </ol>
-            <div class="genetics-outcomes"><span>Result:</span> ${outcomes}${r.outcomes.length > 6 ? ` <span class="genetics-more">+${r.outcomes.length - 6} more</span>` : ''}</div>`;
+            <div class="gl-result">
+                ${geneTiles(top)}
+                <div class="gl-result-meta">Gen ${r.generation} · score ${r.expected} · chance ${pct(chance)}</div>
+                ${r.outcomes.length > 1 ? `<div class="gl-outcomes">${r.outcomes.slice(0, 6).map(o => `<span>${geneTiles(o.genes, 'xs')} ${pct(o.chance)}</span>`).join('')}</div>` : ''}
+            </div>
+            <div class="gl-next">
+                <b>Next</b>
+                Plant the ${count(first.neighbours.length, 'clone')} of run 1 in a large planter and let them grow past the sapling stage.
+                Then plant ${first.center ? `<span class="gl-nowrap">${geneTiles(first.center, 'xs')}</span>` : 'any clone or seed'} in the centre, and take a cutting from it once it is grown.
+            </div>
+            <ol class="gl-runs">${runHtml}</ol>`;
+        el.querySelectorAll('.gl-run').forEach(li => {
+            const pick = () => this.showLayout(r, Number(li.dataset.run));
+            li.addEventListener('click', pick);
+            li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+        });
     }
 
     async mountView() {
@@ -345,15 +514,13 @@ export class GeneticsLab {
         try {
             const { PlanterView } = await import('./genetics-planter3d.js');
             if (!host.isConnected) return;
-            this.view = await PlanterView.create(host, {
-                onPick: info => this.showPick(info)
-            });
+            this.view = await PlanterView.create(host, { onPick: info => this.showPick(info) });
             const r = this.results[this.selected];
-            this.view.show(r ? this.sceneFor(r) : null);
+            if (r) this.showLayout(r, this.run ?? r.steps.length);
         } catch (err) {
             console.warn('[Genetics Lab] 3D view unavailable:', err);
-            host.classList.add('genetics-canvas-fallback');
-            host.textContent = '3D view is not available in this browser. The routes below still work.';
+            host.classList.add('gl-canvas-fallback');
+            host.textContent = '3D view is not available in this browser. The steps below still work.';
         }
     }
 
@@ -362,7 +529,7 @@ export class GeneticsLab {
         if (!el) return;
         if (!info) { el.innerHTML = ''; return; }
         const label = info.role === 'center' ? 'Centre (result)' : `Slot ${info.index + 1}`;
-        el.innerHTML = `<div class="genetics-pick"><span>${label}</span>${info.genes ? geneTiles(info.genes, 'sm') : '<em>any clone</em>'}</div>`;
+        el.innerHTML = `<div class="gl-pick"><span>${label}</span>${info.genes ? geneTiles(info.genes, 'xs') : '<em>any clone</em>'}</div>`;
     }
 }
 
