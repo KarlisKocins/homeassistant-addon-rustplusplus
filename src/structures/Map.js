@@ -22,7 +22,31 @@ const Fs = require('fs');
 const { Jimp, loadFont } = require('jimp');
 const Path = require('path');
 
+const { pathToFileURL } = require('url');
+
 const Client = require('../../index.js');
+
+/* Monument icons: shared with the WebUI map (an ES module), drawn here from their PNG copies. */
+const MONUMENT_ICON_SIZE = 32;
+const MONUMENT_ICON_DIR = Path.join(__dirname, '..', 'resources', 'images', 'monuments');
+let monumentIconsModule = null;
+const monumentIconJimps = {};
+
+function loadMonumentIconsModule() {
+    monumentIconsModule ??= import(
+        pathToFileURL(Path.join(__dirname, '..', '..', 'public', 'js', 'map', 'monument-icons.js')).href);
+    return monumentIconsModule;
+}
+
+async function monumentIconJimp(key) {
+    if (!monumentIconJimps[key]) {
+        monumentIconJimps[key] = Jimp.read(Path.join(MONUMENT_ICON_DIR, `${key}.png`)).then(img => {
+            img.resize({ w: MONUMENT_ICON_SIZE, h: MONUMENT_ICON_SIZE });
+            return img;
+        });
+    }
+    return monumentIconJimps[key];
+}
 
 class Map {
     constructor(map, rustplus) {
@@ -318,34 +342,27 @@ class Map {
             return;
         }
 
+        const { iconKeyForToken } = await loadMonumentIconsModule();
+
         for (let monument of this.monuments) {
             let x = monument.x * ((this.width - 2 * this.oceanMargin) / this.rustplus.info.mapSize) + this.oceanMargin;
             let n = this.height - 2 * this.oceanMargin;
             let y = this.height - (monument.y * (n / this.rustplus.info.mapSize) + this.oceanMargin);
 
             try {
-                if (monument.token === "train_tunnel_display_name") {
-                    let size = this.mapMarkerImageMeta.tunnels.size;
-                    this.mapMarkerImageMeta.map.jimp.composite(
-                        this.mapMarkerImageMeta.tunnels.jimp, x - (size / 2), y - (size / 2)
-                    );
-                }
-                else if (monument.token === "train_tunnel_link_display_name") {
-                    let size = this.mapMarkerImageMeta.tunnels_link.size;
-                    this.mapMarkerImageMeta.map.jimp.composite(
-                        this.mapMarkerImageMeta.tunnels_link.jimp, x - (size / 2), y - (size / 2)
-                    );
-                }
-                else {
-                    /* Compensate for the text placement */
-                    if (monument.token === 'DungeonBase') continue;
+                if (monument.token === 'DungeonBase') continue;
 
-                    let name = (this.monumentInfo.hasOwnProperty(monument.token)) ?
-                        this.monumentInfo[monument.token].map : monument.token;
-                    let comp = name.length * 5;
-                    this.mapMarkerImageMeta.map.jimp.print(
-                        { font: this.font, x: x - comp, y: y - 10, text: name });
-                }
+                const size = MONUMENT_ICON_SIZE;
+                const icon = await monumentIconJimp(iconKeyForToken(monument.token));
+                this.mapMarkerImageMeta.map.jimp.composite(icon, x - (size / 2), y - (size / 2));
+
+                /* Train tunnels have no name; everything else gets its name under the icon */
+                let name = (this.monumentInfo.hasOwnProperty(monument.token)) ?
+                    this.monumentInfo[monument.token].map : monument.token;
+                if (!name) continue;
+                let comp = name.length * 5;
+                this.mapMarkerImageMeta.map.jimp.print(
+                    { font: this.font, x: x - comp, y: y + (size / 2), text: name });
             }
             catch (e) {
                 /* Ignore */

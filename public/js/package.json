@@ -1,0 +1,4 @@
+{
+    "//": "The WebUI scripts are ES modules; this tells Node so when tests or the Discord map import them.",
+    "type": "module"
+}

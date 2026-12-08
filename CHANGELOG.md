@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.13.0 (2026-12-08)
+
+### Changed
+
+- **Monument icons on the WebUI map and the Discord map image.** Each monument now has a flat white
+  icon on a coloured disc (red for monuments, green for safe zones, blue out at sea, grey for train
+  tunnels) in place of the emoji badges and the text-only Discord labels. The WebUI keeps the name
+  label above the icon; the Discord map prints the name under it. The 37 icons are drawn for this
+  add-on (`public/js/map/monument-icons.js`); the Discord map uses PNG copies made by
+  `scripts/render-monument-icons.js`. Monuments the WebUI did not know now show their proper name.
+
 ## v3.12.0 (2026-12-08)
 
 ### Added

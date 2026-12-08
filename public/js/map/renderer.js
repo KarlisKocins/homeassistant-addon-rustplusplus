@@ -1,6 +1,7 @@
 /* Extracted from app.js - methods are verbatim; they are copied onto RustPlusWebUI.prototype below. */
 import { RustPlusWebUI } from '../../app.js';
 import { nightAlpha } from './living-math.js';
+import { MONUMENT_ICONS, iconKeyForToken, monumentSvg } from './monument-icons.js';
 
 const Methods = class {
     startRenderLoop() {
@@ -202,49 +203,60 @@ const Methods = class {
 
             token = token.replace(/\s+/g, '_');
 
+            const iconKey = iconKeyForToken(m.token);
             const monumentInfo = this.monumentNames[token] || {
-                name: m.token || 'Monument',
-                emoji: '📍'
+                name: iconKey !== 'monument' ? MONUMENT_ICONS[iconKey].name : (m.token || 'Monument')
             };
 
-            const r = 9 / this.scale;
+            const r = 11 / this.scale;
+            const icon = this.monumentIcon(iconKey);
+            if (icon) {
+                ctx.drawImage(icon, x - r, y - r, r * 2, r * 2);
+            } else {
+                /* Until the icon has loaded: a plain disc in the icon colour */
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(196, 64, 47, 0.9)';
+                ctx.fill();
+            }
 
-            // Icon badge: dark disc with a monument-red ring
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(24, 24, 24, 0.78)';
-            ctx.fill();
-            ctx.lineWidth = 1.5 / this.scale;
-            ctx.strokeStyle = 'rgba(206, 65, 43, 0.95)';
-            ctx.stroke();
-
-            if (this.scale > 0.5) {
-                // Emoji glyph inside the badge
-                ctx.font = `${12 / this.scale}px Arial`;
+            // Rounded label pill above the icon
+            if (this.scale > 0.8) {
+                const name = monumentInfo.name;
+                ctx.font = `bold ${11 / this.scale}px Arial`;
+                const padX = 5 / this.scale;
+                const pillH = 16 / this.scale;
+                const pillW = ctx.measureText(name).width + padX * 2;
+                const pillX = x - pillW / 2;
+                const pillY = y - r - pillH - 3 / this.scale;
                 ctx.textAlign = 'center';
+
+                this.roundRectPath(ctx, pillX, pillY, pillW, pillH, 4 / this.scale);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(monumentInfo.emoji, x, y);
-
-                // Rounded label pill above the badge
-                if (this.scale > 0.8) {
-                    const name = monumentInfo.name;
-                    ctx.font = `bold ${11 / this.scale}px Arial`;
-                    const padX = 5 / this.scale;
-                    const pillH = 16 / this.scale;
-                    const pillW = ctx.measureText(name).width + padX * 2;
-                    const pillX = x - pillW / 2;
-                    const pillY = y - r - pillH - 3 / this.scale;
-
-                    this.roundRectPath(ctx, pillX, pillY, pillW, pillH, 4 / this.scale);
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
-                    ctx.fill();
-
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(name, x, pillY + pillH / 2 + 0.5 / this.scale);
-                }
+                ctx.fillText(name, x, pillY + pillH / 2 + 0.5 / this.scale);
             }
         });
+    }
+
+    /* The monument icon as an Image, loaded once per icon from its SVG; null until it has loaded. */
+    monumentIcon(key) {
+        this.monumentIconImages ??= {};
+        const cached = this.monumentIconImages[key];
+        if (cached !== undefined) return cached;
+        this.monumentIconImages[key] = null;
+        const img = new Image();
+        img.onload = () => {
+            this.monumentIconImages[key] = img;
+            this.dirtyStatic = true;
+            this.minimapBaseDirty = true;
+            this.needsRender = true;
+        };
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(monumentSvg(key, 64))}`;
+        return null;
     }
 
     /* Darken the map at in-game night (fades over an in-game hour at dusk and dawn). */
