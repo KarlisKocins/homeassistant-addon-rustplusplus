@@ -40,6 +40,16 @@ function findTextChannelsInCategory(guild, categoryId, name) {
         c.type === Discord.ChannelType.GuildText && c.parentId === categoryId && sameName(c.name, name));
 }
 
+/**
+ * Text channels inside any of the given categories whose name matches any of the given names.
+ */
+function findTextChannelsInCategories(guild, categoryIds, names) {
+    const wanted = names.filter(n => typeof n === 'string' && n.length > 0);
+    return [...guild.channels.cache.values()].filter(c =>
+        c.type === Discord.ChannelType.GuildText && categoryIds.includes(c.parentId) &&
+        wanted.some(n => sameName(c.name, n)));
+}
+
 async function deleteChannel(client, channel, reason) {
     try {
         await channel.delete(reason);
@@ -67,6 +77,7 @@ module.exports = {
     pickKeeper,
     findCategories,
     findTextChannelsInCategory,
+    findTextChannelsInCategories,
     deleteChannel,
     deleteCategoryWithChildren
 };

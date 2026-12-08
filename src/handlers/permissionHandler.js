@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const DiscordTools = require('../discordTools/discordTools.js');
+const Layout = require('../discordTools/channelLayout.js');
 
 module.exports = {
     getPermissionsReset: function (client, guild, permissionWrite = false) {
@@ -90,13 +91,32 @@ module.exports = {
         return perms;
     },
 
+    /** Hide every bot category (and so every synced channel in it) while it is being rebuilt. */
+    removePermissionsAllCategories: async function (client, guild) {
+        const instance = client.getInstance(guild.id);
+        const perms = module.exports.getPermissionsRemoved(client, guild);
+
+        for (const categoryId of Layout.categoryIds(instance)) {
+            const category = DiscordTools.getCategoryById(guild.id, categoryId);
+            if (!category) continue;
+            try {
+                await category.permissionOverwrites.set(perms);
+            }
+            catch (e) {
+                /* Ignore */
+            }
+        }
+    },
+
     resetPermissionsAllChannels: async function (client, guild) {
         const instance = client.getInstance(guild.id);
 
-        if (instance.channelId.category === null) return;
+        const categoryIds = Layout.categoryIds(instance);
+        if (categoryIds.length === 0) return;
 
-        const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-        if (category) {
+        for (const categoryId of categoryIds) {
+            const category = DiscordTools.getCategoryById(guild.id, categoryId);
+            if (!category) continue;
             const perms = module.exports.getPermissionsReset(client, guild);
             try {
                 await category.permissionOverwrites.set(perms);
@@ -107,6 +127,7 @@ module.exports = {
         }
 
         for (const [name, id] of Object.entries(instance.channelId)) {
+            if (Layout.isCategoryKey(name)) continue;
             const writePerm = (name !== 'commands' && name !== 'teamchat') ? false : true;
 
             const channel = DiscordTools.getTextChannelById(guild.id, id);

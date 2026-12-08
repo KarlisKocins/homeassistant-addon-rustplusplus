@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Discord channels in three categories:** 🎮 Rust+ Control (information, commands, switches, switch
+  groups, alarms, storage monitors), 📡 Rust+ Feeds (team chat, activity, trackers) and 🛠️ Rust+ Admin
+  (servers, settings). Channels get an emoji and a kebab-case name (`📦・storage-monitors`) and a topic.
+  Existing servers are moved over once at the first start: channels keep their ids and messages. See
+  [Discord channels](DOCS.md#discord-channels).
+
 ## v3.10.1 (2026-12-07)
 
 ### Changed
