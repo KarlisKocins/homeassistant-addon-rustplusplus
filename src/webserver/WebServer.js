@@ -798,7 +798,8 @@ class WebServer {
                 const newChannel = await DiscordTools.addTextChannel(guildId, trackerChannelName);
 
                 if (newChannel) {
-                    const category = DiscordTools.getCategoryById(guildId, instance.channelId.category);
+                    const category = DiscordTools.getCategoryById(guildId,
+                        instance.channelId.categoryFeeds ?? instance.channelId.category);
                     if (category) {
                         try {
                             await newChannel.setParent(category.id);

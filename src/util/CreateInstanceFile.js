@@ -32,6 +32,8 @@ module.exports = (client, guild) => {
             generalSettings: client.readGeneralSettingsTemplate(),
             channelId: {
                 category: null,
+                categoryFeeds: null,
+                categoryAdmin: null,
                 information: null,
                 servers: null,
                 settings: null,
@@ -112,6 +114,8 @@ module.exports = (client, guild) => {
         if (!instance.hasOwnProperty('channelId')) {
             instance.channelId = {
                 category: null,
+                categoryFeeds: null,
+                categoryAdmin: null,
                 information: null,
                 servers: null,
                 settings: null,
@@ -130,6 +134,8 @@ module.exports = (client, guild) => {
         }
         else {
             if (!instance.channelId.hasOwnProperty('category')) instance.channelId.category = null;
+            if (!instance.channelId.hasOwnProperty('categoryFeeds')) instance.channelId.categoryFeeds = null;
+            if (!instance.channelId.hasOwnProperty('categoryAdmin')) instance.channelId.categoryAdmin = null;
             if (!instance.channelId.hasOwnProperty('information')) instance.channelId.information = null;
             if (!instance.channelId.hasOwnProperty('servers')) instance.channelId.servers = null;
             if (!instance.channelId.hasOwnProperty('settings')) instance.channelId.settings = null;

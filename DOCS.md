@@ -401,6 +401,22 @@ positions_retention_days: 14
    bot's #servers channel
 4. Configure your desired features using the bot's commands
 
+### Discord channels
+
+The bot sorts its channels into three categories. Every channel has a short topic under its name.
+
+| Category | Channels | What it is for |
+|---|---|---|
+| 🎮 Rust+ Control | 🏠・information, ⌨️・commands, 🔌・switches, 🧩・switch-groups, 🚨・alarms, 📦・storage-monitors | Panels you press and commands you type |
+| 📡 Rust+ Feeds | 💬・teamchat, 📰・activity, 🎯・trackers | What the bot posts on its own |
+| 🛠️ Rust+ Admin | 🖥️・servers, ⚙️・settings (and 🐞・debug-map-markers with debug logging) | Setting the bot up |
+
+Channel names follow the bot's language. A server set up by an older version is moved over once, at the
+first start: the old `rustplusplus` category becomes 🎮 Rust+ Control, the other two categories are
+created, and every channel keeps its messages and is renamed and moved into its category. After that the
+bot never renames a channel again, so names you change by hand stay. A channel dragged into another
+category is put back at the next start.
+
 ### Common Commands
 
 - `/help` - Show all available commands

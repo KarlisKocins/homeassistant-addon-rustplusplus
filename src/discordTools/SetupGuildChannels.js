@@ -22,76 +22,76 @@ const Config = require('../../config');
 const DiscordTools = require('../discordTools/discordTools.js');
 const PermissionHandler = require('../handlers/permissionHandler.js');
 const ChannelDedup = require('../util/channelDedup.js');
+const Layout = require('./channelLayout.js');
 
-module.exports = async (client, guild, category) => {
-    await addTextChannel(client.intlGet(guild.id, 'channelNameInformation'), 'information', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameServers'), 'servers', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameSettings'), 'settings', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameCommands'), 'commands', client, guild, category, true);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameTeamchat'), 'teamchat', client, guild, category, true);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameSwitches'), 'switches', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameSwitchGroups'), 'switchGroups', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameAlarms'), 'alarms', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameStorageMonitors'),
-        'storageMonitors', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameActivity'), 'activity', client, guild, category);
-    await addTextChannel(client.intlGet(guild.id, 'channelNameTrackers'), 'trackers', client, guild, category);
+/**
+ * Create the bot's text channels in their categories, or bring existing ones in line.
+ * @param {object} categories {control, feeds, admin} from SetupGuildCategory.
+ */
+module.exports = async (client, guild, categories) => {
+    if (!categories) return;
 
-    if (Config.general.logLevel === 'debug') {
-        await addTextChannel(client.intlGet(guild.id, 'channelNameDebugMapMarkers'), 'debugMapMarkers', client, guild, category);
+    const instance = client.getInstance(guild.id);
+    const migrate = Layout.needsMigration(instance);
+    const ourCategoryIds = Object.values(categories).map(c => c.id);
 
+    for (const def of Layout.channelsFor({ debug: Config.general.logLevel === 'debug' })) {
+        await addTextChannel(client, guild, def, categories[def.group], ourCategoryIds, migrate);
+    }
+
+    if (migrate) {
+        const updated = client.getInstance(guild.id);
+        updated.channelLayoutVersion = Layout.LAYOUT_VERSION;
+        client.setInstance(guild.id, updated);
     }
 };
 
-async function addTextChannel(name, idName, client, guild, parent, permissionWrite = false) {
+async function addTextChannel(client, guild, def, parent, ourCategoryIds, migrate) {
     const instance = client.getInstance(guild.id);
+    const idName = def.idName;
+    const baseName = client.intlGet(guild.id, def.nameKey);
+    const name = Layout.channelName(def.emoji, baseName);
+    const topic = client.intlGet(guild.id, def.topicKey);
 
     let channel = undefined;
-    if (instance.channelId[idName] !== null) {
+    if (instance.channelId[idName] !== null && instance.channelId[idName] !== undefined) {
         channel = DiscordTools.getTextChannelById(guild.id, instance.channelId[idName]);
     }
 
-    /* Reuse an existing same-named channel in the category and delete any duplicates of it. */
-    if (parent) {
-        const candidates = ChannelDedup.findTextChannelsInCategory(guild, parent.id, name);
-        let { keep, remove } = ChannelDedup.pickKeeper(candidates, channel ? channel.id : null);
-        if (channel !== undefined) remove = candidates.filter(c => c.id !== channel.id);
-        for (const duplicate of remove) {
-            await ChannelDedup.deleteChannel(client, duplicate, 'rustplusplus: duplicate channel cleanup');
-        }
-        if (channel === undefined && keep) {
-            channel = keep;
-            instance.channelId[idName] = channel.id;
-            client.setInstance(guild.id, instance);
-            client.log(client.intlGet(null, 'infoCap'), `Reusing existing channel '${channel.name}' (${channel.id}).`);
-        }
+    /* Reuse an existing copy of this channel in any of our categories, under its new or its old
+       (layout 1) name, and delete any duplicates of it. */
+    const candidates = ChannelDedup.findTextChannelsInCategories(guild, ourCategoryIds, [name, baseName]);
+    let { keep, remove } = ChannelDedup.pickKeeper(candidates, channel ? channel.id : null);
+    if (channel !== undefined) remove = candidates.filter(c => c.id !== channel.id);
+    for (const duplicate of remove) {
+        await ChannelDedup.deleteChannel(client, duplicate, 'rustplusplus: duplicate channel cleanup');
+    }
+    if (channel === undefined && keep) {
+        channel = keep;
+        instance.channelId[idName] = channel.id;
+        client.setInstance(guild.id, instance);
+        client.log(client.intlGet(null, 'infoCap'), `Reusing existing channel '${channel.name}' (${channel.id}).`);
     }
 
     if (channel === undefined) {
         channel = await DiscordTools.addTextChannel(guild.id, name);
+        if (!channel) return;
         instance.channelId[idName] = channel.id;
         client.setInstance(guild.id, instance);
 
-        try {
-            channel.setParent(parent.id);
-        }
-        catch (e) {
-            client.log(client.intlGet(null, 'errorCap'),
-                client.intlGet(null, 'couldNotSetParent', { channelId: channel.id }), 'error');
-        }
+        await editChannel(client, channel, { topic: topic, parent: parent.id });
+    }
+    else {
+        /* Name and topic changes are rate limited by Discord (two per ten minutes), so they are
+           only sent once, when moving to the new layout. Moving the channel is always safe. */
+        const edit = {};
+        if (channel.parentId !== parent.id) edit.parent = parent.id;
+        if (migrate && !ChannelDedup.sameName(channel.name, name)) edit.name = name;
+        if (migrate && channel.topic !== topic) edit.topic = topic;
+        if (Object.keys(edit).length > 0) await editChannel(client, channel, edit);
     }
 
-    if (instance.firstTime) {
-        try {
-            channel.setParent(parent.id);
-        }
-        catch (e) {
-            client.log(client.intlGet(null, 'errorCap'),
-                client.intlGet(null, 'couldNotSetParent', { channelId: channel.id }), 'error');
-        }
-    }
-
-    const perms = PermissionHandler.getPermissionsReset(client, guild, permissionWrite);
+    const perms = PermissionHandler.getPermissionsReset(client, guild, def.write);
 
     try {
         await channel.permissionOverwrites.set(perms);
@@ -100,9 +100,20 @@ async function addTextChannel(name, idName, client, guild, parent, permissionWri
         /* Ignore */
     }
 
-    /* Currently, this halts the entire application... Too lazy to fix...
-       It is possible to just remove the channels and let the bot recreate them with correct name language */
-    //channel.setName(name);
+    try {
+        await channel.lockPermissions();
+    }
+    catch (e) {
+        /* Ignore */
+    }
+}
 
-    channel.lockPermissions();
+async function editChannel(client, channel, edit) {
+    try {
+        await channel.edit(edit);
+    }
+    catch (e) {
+        client.log(client.intlGet(null, 'errorCap'),
+            `Could not update channel '${channel.name}' (${channel.id}): ${e.message}`, 'error');
+    }
 }
