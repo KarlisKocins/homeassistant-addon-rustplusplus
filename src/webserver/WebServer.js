@@ -116,6 +116,12 @@ class WebServer {
             }
         }));
         this.app.use('/images', Express.static(Path.join(__dirname, '..', 'resources', 'images')));
+        /* three.js for the Genetics Lab's 3D planter, loaded on demand (only the two module files). */
+        const threeBuild = Path.dirname(require.resolve('three'));
+        this.app.get(['/vendor/three/three.module.js', '/vendor/three/three.core.js'], (req, res) => {
+            res.set('Cache-Control', 'public, max-age=86400');
+            res.sendFile(Path.join(threeBuild, Path.basename(req.path)));
+        });
     }
 
     setupAuthRoutes() {

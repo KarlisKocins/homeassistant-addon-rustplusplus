@@ -158,6 +158,10 @@ const Methods = class {
             }
         });
 
+        document.getElementById('geneticsNavBtn')?.addEventListener('click', () => {
+            window.geneticsLab?.show();
+        });
+
         document.getElementById('hideMainMap')?.addEventListener('change', (e) => {
             const mapContainer = document.querySelector('.map-container');
             if (mapContainer) mapContainer.style.display = e.target.checked ? 'none' : 'flex';

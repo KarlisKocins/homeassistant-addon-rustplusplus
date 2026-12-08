@@ -47,6 +47,7 @@
         "request-promise": "file:vendor/shims/request-promise",
         "socket.io": "^4.8.3",
         "steam-session": "^1.9.4",
+        "three": "^0.187.0",
         "translate": "^3.0.1",
         "uuid": "file:vendor/shims/uuid",
         "winston": "^3.8.2",
