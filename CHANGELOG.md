@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Discord channels in three categories:** 🎮 Rust+ Control (information, commands, switches, switch
+  groups, alarms, storage monitors), 📡 Rust+ Feeds (team chat, activity, trackers) and 🛠️ Rust+ Admin
+  (servers, settings). Channels get an emoji and a kebab-case name (`📦・storage-monitors`) and a topic.
+  Existing servers are moved over once at the first start: channels keep their ids and messages. See
+  [Discord channels](DOCS.md#discord-channels).
 - **Every bot message now uses Discord's newer layout (Components V2)**, like the settings and switch panels.
   - Server, tracker, Smart Alarm and Storage Monitor cards: a coloured card with the title and picture at
     the top, the details below and the buttons inside the card.

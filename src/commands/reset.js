@@ -81,16 +81,10 @@ module.exports = {
 			case 'discord': {
 				await require('../discordTools/RemoveGuildChannels')(client, guild);
 
-				const category = await require('../discordTools/SetupGuildCategory')(client, guild);
-				await require('../discordTools/SetupGuildChannels')(client, guild, category);
+				const categories = await require('../discordTools/SetupGuildCategory')(client, guild);
+				await require('../discordTools/SetupGuildChannels')(client, guild, categories);
 
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				await DiscordTools.clearTextChannel(guild.id, instance.channelId.information, 100);
 				await DiscordTools.clearTextChannel(guild.id, instance.channelId.switches, 100);
@@ -139,14 +133,7 @@ module.exports = {
 			} break;
 
 			case 'servers': {
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				await require('../discordTools/SetupServerList')(client, guild);
 
@@ -159,14 +146,7 @@ module.exports = {
 			} break;
 
 			case 'settings': {
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				await require('../discordTools/SetupSettingsMenu')(client, guild, true);
 
@@ -182,14 +162,7 @@ module.exports = {
 				await DiscordTools.clearTextChannel(guild.id, instance.channelId.switches, 100);
 				await DiscordTools.clearTextChannel(guild.id, instance.channelId.switchGroups, 100);
 
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				const rustplus = client.rustplusInstances[guild.id];
 				if (rustplus && rustplus.isOperational) {
@@ -220,14 +193,7 @@ module.exports = {
 			case 'storagemonitors': {
 				await DiscordTools.clearTextChannel(guild.id, instance.channelId.storageMonitors, 100);
 
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				const rustplus = client.rustplusInstances[guild.id];
 				if (rustplus && rustplus.isOperational) {
@@ -243,14 +209,7 @@ module.exports = {
 			} break;
 
 			case 'trackers': {
-				const perms = PermissionHandler.getPermissionsRemoved(client, guild);
-				try {
-					const category = await DiscordTools.getCategoryById(guild.id, instance.channelId.category);
-					await category.permissionOverwrites.set(perms);
-				}
-				catch (e) {
-					/* Ignore */
-				}
+				await PermissionHandler.removePermissionsAllCategories(client, guild);
 
 				await require('../discordTools/SetupTrackers')(client, guild);
 

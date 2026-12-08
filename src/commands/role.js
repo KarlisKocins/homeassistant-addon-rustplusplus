@@ -86,8 +86,8 @@ module.exports = {
 
 		const guild = DiscordTools.getGuild(interaction.guildId);
 		if (guild) {
-			const category = await require('../discordTools/SetupGuildCategory')(client, guild);
-			await require('../discordTools/SetupGuildChannels')(client, guild, category);
+			const categories = await require('../discordTools/SetupGuildCategory')(client, guild);
+			await require('../discordTools/SetupGuildChannels')(client, guild, categories);
 			await PermissionHandler.resetPermissionsAllChannels(client, guild);
 		}
 
