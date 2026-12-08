@@ -356,7 +356,24 @@ WebUI highlights:
 
 **On a phone** (for example in the Home Assistant app): the map fills the screen. Drag to move it, pinch to
 zoom and double-tap to zoom in. A bar at the bottom opens Squad, Chat and Settings as a drawer, and
-**More** holds Switches, Trackers, Raid Planner and the wall display.
+**More** holds Switches, Trackers, Raid Planner, Genetics Lab and the wall display.
+
+#### Genetics Lab
+
+**Genetics Lab** in the menu plans plant breeding from the clones you own.
+
+- Pick the plant and type your clones into the numbered rows (six genes each: G, Y, H, W, X), or use
+  **Paste a list**. They are saved in your browser, per plant.
+- Choose a goal: **Best**, a preset such as **3G 3Y** (genes in any order) or **Exact** genes, with `?` for
+  any gene. **Steps** allows routes of up to three generations that breed helper clones first.
+- Each route card shows whether you can plant it now, the chance of reaching the goal, and how many of
+  your clones and plants it needs. The rows of the clones a route uses are marked with ✓.
+- The route inspector shows each planter run in a 3D large planter with Rust's own models: which clone
+  goes in which slot, and seeds flying into the centre for each winning gene. Drag to turn, scroll to
+  zoom, click a plant for its genes.
+- Rules used: green genes (G, Y, H) weigh 0.6 and red genes (W, X) weigh 1. For each gene the type with
+  the highest total among the neighbours wins; the centre keeps its own gene if it weighs at least as
+  much; a tie is a coin flip.
 
 #### Wall display
 
