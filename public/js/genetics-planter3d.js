@@ -35,9 +35,9 @@ const PLANT_STYLE = {
 
 /* Rough grown height in metres, used to size the real models. */
 const PLANT_HEIGHT = {
-    hemp: 1.25, corn: 1.5, wheat: 1.0, sunflower: 1.4, rose: 0.7, orchid: 0.6,
-    pumpkin: 0.55, potato: 0.5,
-    'blue-berry': 0.75, 'red-berry': 0.75, 'yellow-berry': 0.75, 'green-berry': 0.75, 'white-berry': 0.75
+    hemp: 1.9, corn: 2.2, wheat: 1.2, sunflower: 1.8, rose: 0.8, orchid: 0.7,
+    pumpkin: 0.6, potato: 0.6,
+    'blue-berry': 1, 'red-berry': 1, 'yellow-berry': 1, 'green-berry': 1, 'white-berry': 1
 };
 
 /* Rust ships one berry bush mesh and colours the berries in a shader. */
@@ -83,7 +83,10 @@ export class PlanterView {
         if (!this.gltf) return Promise.resolve(null);
         if (!this.modelCache.has(path)) {
             const url = new URL(`../models/genetics/${path}`, import.meta.url).href;
-            this.modelCache.set(path, this.gltf.loadAsync(url).then(g => g.scene).catch(() => null));
+            this.modelCache.set(path, this.gltf.loadAsync(url).then(g => {
+                g.scene.traverse(o => { o.userData.shared = true; });
+                return g.scene;
+            }).catch(() => null));
         }
         return this.modelCache.get(path);
     }
@@ -94,9 +97,12 @@ export class PlanterView {
            matching the slot grid (Rust's large planter is 3 m square, soil at ~0.4 m). */
         const box = new T.Box3().setFromObject(model);
         const size = box.getSize(new T.Vector3());
-        const scale = (CELL * 3 + 0.25) / Math.max(size.x, size.z);
-        model.scale.setScalar(scale);
-        box.setFromObject(model);
+        const width = Math.max(size.x, size.z);
+        /* Rust models are in metres; only rescale a file that clearly is not. */
+        if (width < 2 || width > 4.5) {
+            model.scale.setScalar((CELL * 3 + 0.25) / width);
+            box.setFromObject(model);
+        }
         const centre = box.getCenter(new T.Vector3());
         model.position.set(-centre.x, -box.min.y, -centre.z);
         model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -242,7 +248,7 @@ export class PlanterView {
         if (!scene) return;
         const style = PLANT_STYLE[scene.plant] || PLANT_STYLE.hemp;
         const token = (this.showToken = (this.showToken || 0) + 1);
-        const modelPromise = this.loadModel(`plants/${scene.plant}.glb`);
+        const modelPromise = this.loadModel(`plants/${BERRY_TINT[scene.plant] ? 'berry' : scene.plant}.glb`);
         modelPromise.then(model => {
             if (model && token === this.showToken) this.swapInPlantModel(model, scene.plant);
         });
@@ -273,11 +279,14 @@ export class PlanterView {
         const box = new T.Box3().setFromObject(model);
         const size = box.getSize(new T.Vector3());
         const target = PLANT_HEIGHT[plantKey] || 1;
+        /* Real Rust plants come in metres; only rescale one that is far off its usual height. */
+        const scale = size.y > target * 0.4 && size.y < target * 2.5 ? 1 : target / Math.max(size.y, 0.01);
         const tint = BERRY_TINT[plantKey];
+        const berryMaterial = tint ? this.berryMaterial(model, plantKey, tint) : null;
         for (const holder of this.plants.children) {
             if (holder.userData.isLabel || holder.userData.index === undefined) continue;
             const copy = model.clone(true);
-            copy.scale.setScalar(target / Math.max(size.y, 0.01));
+            copy.scale.setScalar(scale);
             const b = new T.Box3().setFromObject(copy);
             const c = b.getCenter(new T.Vector3());
             copy.position.set(-c.x, -b.min.y, -c.z);
@@ -285,9 +294,13 @@ export class PlanterView {
                 if (!o.isMesh) return;
                 o.castShadow = true;
                 o.receiveShadow = true;
-                if (tint && /berr/i.test(o.material?.name || '')) {
+                if (berryMaterial) o.material = berryMaterial;
+                /* Leaves are alpha-cut cards: without a cutoff their transparent parts show black. */
+                if (o.material.map && !o.material.userData.cutout) {
                     o.material = o.material.clone();
-                    o.material.color.setHex(tint);
+                    o.material.alphaTest = 0.45;
+                    o.material.side = T.DoubleSide;
+                    o.material.userData.cutout = true;
                 }
                 if (holder.userData.role === 'center') {
                     o.material = o.material.clone();
@@ -297,6 +310,55 @@ export class PlanterView {
             this.clear(holder);
             holder.add(copy);
         }
+        /* Lift the gene labels above the real plant and frame the taller scene. */
+        const top = SOIL_Y + size.y * scale + 0.2;
+        for (const obj of this.plants.children) {
+            if (!obj.userData.isLabel) continue;
+            obj.position.y = top + (obj.userData.index === 4 ? 0.35 : 0);
+        }
+        this.lookY = Math.max(0.55, (size.y * scale) / 2);
+        this.orbit.dist = Math.max(this.orbit.dist, 5.6 + size.y * scale * 0.9);
+    }
+
+    /*
+     * Rust has one berry bush mesh whose berries are pale grey in the texture (the game colours
+     * them in a shader). Paint the pale, unsaturated texels in the variety's colour, keeping
+     * their shading; leaves (green) and stems and dry leaves (brown) are saturated and stay.
+     */
+    berryMaterial(model, plantKey, tint) {
+        this.berryMaterials ||= new Map();
+        if (this.berryMaterials.has(plantKey)) return this.berryMaterials.get(plantKey);
+        let source = null;
+        model.traverse(o => { if (!source && o.isMesh && o.material?.map?.image) source = o.material; });
+        if (!source) return null;
+        const img = source.map.image;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const px = data.data;
+        const tr = (tint >> 16) & 255, tg = (tint >> 8) & 255, tb = tint & 255;
+        for (let i = 0; i < px.length; i += 4) {
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+            if (px[i + 3] > 0 && hi > 105 && hi - lo < 38) {
+                const light = Math.min(1.25, (hi / 255) * 1.3);
+                px[i] = Math.min(255, tr * light);
+                px[i + 1] = Math.min(255, tg * light);
+                px[i + 2] = Math.min(255, tb * light);
+            }
+        }
+        ctx.putImageData(data, 0, 0);
+        const material = source.clone();
+        material.map = new this.T.CanvasTexture(canvas);
+        material.map.colorSpace = source.map.colorSpace;
+        material.map.flipY = source.map.flipY;
+        material.map.wrapS = source.map.wrapS;
+        material.map.wrapT = source.map.wrapT;
+        this.berryMaterials.set(plantKey, material);
+        return material;
     }
 
     makePlant(style, isCenter) {
@@ -441,7 +503,7 @@ export class PlanterView {
         if (this.orbit.auto) this.orbit.yaw += dt * 0.18;
         const { yaw, pitch, dist } = this.orbit;
         this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + 0.3, Math.cos(yaw) * Math.cos(pitch) * dist);
-        this.camera.lookAt(0, 0.55, 0);
+        this.camera.lookAt(0, this.lookY || 0.55, 0);
 
         /* Seeds: slot s flies during its sixth of the cycle. */
         const phase = (flowT % FLOW_PERIOD) / FLOW_PERIOD * 6;
@@ -494,7 +556,7 @@ export class PlanterView {
         });
         c.addEventListener('wheel', e => {
             e.preventDefault();
-            this.orbit.dist = Math.min(11, Math.max(3.2, this.orbit.dist * (1 + Math.sign(e.deltaY) * 0.08)));
+            this.orbit.dist = Math.min(14, Math.max(3.2, this.orbit.dist * (1 + Math.sign(e.deltaY) * 0.08)));
         }, { passive: false });
     }
 
@@ -523,6 +585,8 @@ export class PlanterView {
         for (const child of [...group.children]) {
             group.remove(child);
             child.traverse(o => {
+                /* Loaded models are shared between plants and kept in the cache. */
+                if (o.userData.shared) return;
                 o.geometry?.dispose();
                 const m = o.material;
                 if (m) { m.map?.dispose(); m.dispose(); }
