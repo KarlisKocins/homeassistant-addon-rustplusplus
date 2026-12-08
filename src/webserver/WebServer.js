@@ -116,11 +116,25 @@ class WebServer {
             }
         }));
         this.app.use('/images', Express.static(Path.join(__dirname, '..', 'resources', 'images')));
-        /* three.js for the Genetics Lab's 3D planter, loaded on demand (only the two module files). */
-        const threeBuild = Path.dirname(require.resolve('three'));
-        this.app.get(['/vendor/three/three.module.js', '/vendor/three/three.core.js'], (req, res) => {
+        /* three.js for the Genetics Lab's 3D planter, loaded on demand: the core module, the glTF and
+           Draco loaders (with the two helpers GLTFLoader imports) and the Draco decoder. Nothing else. */
+        const threeRoot = Path.join(Path.dirname(require.resolve('three')), '..');
+        const threeFiles = {
+            'three.module.js': 'build/three.module.js',
+            'three.core.js': 'build/three.core.js',
+            'addons/loaders/GLTFLoader.js': 'examples/jsm/loaders/GLTFLoader.js',
+            'addons/loaders/DRACOLoader.js': 'examples/jsm/loaders/DRACOLoader.js',
+            'addons/utils/BufferGeometryUtils.js': 'examples/jsm/utils/BufferGeometryUtils.js',
+            'addons/utils/SkeletonUtils.js': 'examples/jsm/utils/SkeletonUtils.js',
+            'draco/draco_decoder.js': 'examples/jsm/libs/draco/gltf/draco_decoder.js',
+            'draco/draco_decoder.wasm': 'examples/jsm/libs/draco/gltf/draco_decoder.wasm',
+            'draco/draco_wasm_wrapper.js': 'examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js'
+        };
+        this.app.get('/vendor/three/*file', (req, res, next) => {
+            const file = Object.hasOwn(threeFiles, req.params.file.join('/')) ? threeFiles[req.params.file.join('/')] : null;
+            if (!file) return next();
             res.set('Cache-Control', 'public, max-age=86400');
-            res.sendFile(Path.join(threeBuild, Path.basename(req.path)));
+            res.sendFile(Path.join(threeRoot, file));
         });
     }
 

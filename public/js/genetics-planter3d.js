@@ -1,10 +1,14 @@
 /*
     3D large planter for the Genetics Lab (three.js, loaded on demand).
 
-    Everything is built from primitives here: a wooden 3x3 planter, simple
-    stylised plants, gene labels above each plant, and glowing seeds that fly
-    from the parent plants into the centre slot by slot, coloured by the gene
-    that wins. Click a plant to read its genes.
+    Shows a large planter with a plant in each used slot, gene labels above each
+    plant, and glowing seeds that fly from the parent plants into the centre slot
+    by slot, coloured by the gene that wins. Click a plant to read its genes.
+
+    Real Rust models are used when they are present in public/models/genetics/
+    (see the README there): planters/large.glb and plants/<plant>.glb, glTF with
+    optional Draco compression. Any model that is missing is drawn from simple
+    primitives instead, so the lab works without them.
 */
 
 import { GENE_INFO } from './genetics-math.js';
@@ -29,12 +33,76 @@ const PLANT_STYLE = {
     potato: { kind: 'ground', leaf: 0x56903a, fruit: 0x9c7a4a, small: true }
 };
 
+/* Rough grown height in metres, used to size the real models. */
+const PLANT_HEIGHT = {
+    hemp: 1.25, corn: 1.5, wheat: 1.0, sunflower: 1.4, rose: 0.7, orchid: 0.6,
+    pumpkin: 0.55, potato: 0.5,
+    'blue-berry': 0.75, 'red-berry': 0.75, 'yellow-berry': 0.75, 'green-berry': 0.75, 'white-berry': 0.75
+};
+
+/* Rust ships one berry bush mesh and colours the berries in a shader. */
+const BERRY_TINT = {
+    'blue-berry': 0x3c5fd2, 'red-berry': 0xcd232d, 'yellow-berry': 0xeec028,
+    'green-berry': 0x60b234, 'white-berry': 0xf0f0ea
+};
+
 export class PlanterView {
     static async create(host, options = {}) {
-        const THREE = await import('../vendor/three/three.module.js');
+        const THREE = await import('three');
         const view = new PlanterView(THREE, options);
         view.attach(host);
+        view.loadModels();
         return view;
+    }
+
+    /* Loads the real planter and plant models in the background. Missing files are fine. */
+    async loadModels() {
+        let loader;
+        try {
+            const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+                import('three/addons/loaders/GLTFLoader.js'),
+                import('three/addons/loaders/DRACOLoader.js')
+            ]);
+            loader = new GLTFLoader();
+            this.draco = new DRACOLoader();
+            this.draco.setDecoderPath(new URL('../vendor/three/draco/', import.meta.url).href);
+            loader.setDRACOLoader(this.draco);
+        } catch (err) {
+            console.warn('[Genetics Lab] glTF loader unavailable:', err);
+            return;
+        }
+        this.gltf = loader;
+        this.modelCache = new Map();
+        const planter = await this.loadModel('planters/large.glb');
+        if (planter && !this.disposed) this.usePlanterModel(planter);
+        if (this.scenario) this.show(this.scenario);
+    }
+
+    /** Resolves to a model's scene, or null when the file is missing or broken. */
+    loadModel(path) {
+        if (!this.gltf) return Promise.resolve(null);
+        if (!this.modelCache.has(path)) {
+            const url = new URL(`../models/genetics/${path}`, import.meta.url).href;
+            this.modelCache.set(path, this.gltf.loadAsync(url).then(g => g.scene).catch(() => null));
+        }
+        return this.modelCache.get(path);
+    }
+
+    usePlanterModel(model) {
+        const T = this.T;
+        /* Centre the planter on the origin with its base on the ground and the soil
+           matching the slot grid (Rust's large planter is 3 m square, soil at ~0.4 m). */
+        const box = new T.Box3().setFromObject(model);
+        const size = box.getSize(new T.Vector3());
+        const scale = (CELL * 3 + 0.25) / Math.max(size.x, size.z);
+        model.scale.setScalar(scale);
+        box.setFromObject(model);
+        const centre = box.getCenter(new T.Vector3());
+        model.position.set(-centre.x, -box.min.y, -centre.z);
+        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        this.planterGroup.visible = false;
+        this.scene.add(model);
+        this.planterModel = model;
     }
 
     constructor(THREE, options) {
@@ -98,6 +166,8 @@ export class PlanterView {
     buildPlanter() {
         const T = this.T;
         const group = new T.Group();
+        this.planterGroup = group;
+        const markers = new T.Group();
         const wood = this.mat(0x7a5532);
         const woodDark = this.mat(0x5c3f24);
         const size = CELL * 3 + 0.25;
@@ -137,7 +207,7 @@ export class PlanterView {
             ring.rotation.x = -Math.PI / 2;
             const { x, z } = slotPosition(i);
             ring.position.set(x, SOIL_Y + 0.03, z);
-            group.add(ring);
+            markers.add(ring);
             this.slotRings.push(ring);
             /* Slot number painted on the soil, matching "slot N" in the steps. */
             const c = document.createElement('canvas');
@@ -153,14 +223,13 @@ export class PlanterView {
             const num = new T.Mesh(new T.PlaneGeometry(0.16, 0.16), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
             num.rotation.x = -Math.PI / 2;
             num.position.set(x - 0.3, SOIL_Y + 0.031, z + 0.3);
-            group.add(num);
+            markers.add(num);
         }
 
         const ground = new T.Mesh(new T.CircleGeometry(4.5, 48), new T.ShadowMaterial({ opacity: 0.28 }));
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
-        group.add(ground);
-        this.scene.add(group);
+        this.scene.add(group, markers, ground);
     }
 
     /** Shows a breeding layout: { cells[9], slots[6], result, plant }. */
@@ -172,6 +241,11 @@ export class PlanterView {
         this.onPick(null);
         if (!scene) return;
         const style = PLANT_STYLE[scene.plant] || PLANT_STYLE.hemp;
+        const token = (this.showToken = (this.showToken || 0) + 1);
+        const modelPromise = this.loadModel(`plants/${scene.plant}.glb`);
+        modelPromise.then(model => {
+            if (model && token === this.showToken) this.swapInPlantModel(model, scene.plant);
+        });
         scene.cells.forEach((cell, i) => {
             if (!cell) return;
             const isCenter = cell.role === 'center';
@@ -184,12 +258,45 @@ export class PlanterView {
             plant.scale.setScalar(isCenter ? 0.2 : 1);
             this.plants.add(plant);
             const label = this.makeLabel(genes, isCenter);
-            label.position.set(x, isCenter ? 1.75 : 1.4, z);
+            const top = Math.max(1.1, (PLANT_HEIGHT[scene.plant] || 1) + 0.25);
+            label.position.set(x, top + (isCenter ? 0.35 : 0), z);
             label.userData = { index: i, isLabel: true };
             this.plants.add(label);
         });
         this.buildFlights(scene);
         this.flowStart = this.timer.getElapsed();
+    }
+
+    /* Replaces the primitive plants with copies of the real model, scaled to the same height. */
+    swapInPlantModel(model, plantKey) {
+        const T = this.T;
+        const box = new T.Box3().setFromObject(model);
+        const size = box.getSize(new T.Vector3());
+        const target = PLANT_HEIGHT[plantKey] || 1;
+        const tint = BERRY_TINT[plantKey];
+        for (const holder of this.plants.children) {
+            if (holder.userData.isLabel || holder.userData.index === undefined) continue;
+            const copy = model.clone(true);
+            copy.scale.setScalar(target / Math.max(size.y, 0.01));
+            const b = new T.Box3().setFromObject(copy);
+            const c = b.getCenter(new T.Vector3());
+            copy.position.set(-c.x, -b.min.y, -c.z);
+            copy.traverse(o => {
+                if (!o.isMesh) return;
+                o.castShadow = true;
+                o.receiveShadow = true;
+                if (tint && /berr/i.test(o.material?.name || '')) {
+                    o.material = o.material.clone();
+                    o.material.color.setHex(tint);
+                }
+                if (holder.userData.role === 'center') {
+                    o.material = o.material.clone();
+                    o.material.emissive?.setHex(0x0c1f0a);
+                }
+            });
+            this.clear(holder);
+            holder.add(copy);
+        }
     }
 
     makePlant(style, isCenter) {
@@ -424,6 +531,8 @@ export class PlanterView {
     }
 
     dispose() {
+        this.disposed = true;
+        this.draco?.dispose();
         this.renderer.setAnimationLoop(null);
         this.resizeObserver.disconnect();
         this.clear(this.plants);

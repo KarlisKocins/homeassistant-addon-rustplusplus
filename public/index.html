@@ -7,6 +7,8 @@
     <title data-i18n="header.title">Rust++</title>
     <link rel="icon" type="image/png" href="img/favicon.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <!-- three.js for the Genetics Lab (fetched only when the lab opens); relative, so it works under ingress -->
+    <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
     <script>
         /* Path prefix awareness: '' when served at /, or the ingress prefix
            (/api/hassio_ingress/<token>) when served through Home Assistant.
