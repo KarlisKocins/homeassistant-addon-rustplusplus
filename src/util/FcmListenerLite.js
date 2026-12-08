@@ -34,6 +34,9 @@ module.exports = async (client, guild, steamId) => {
     const credentials = InstanceUtils.readCredentialsFile(guild.id);
     const hoster = credentials.hoster;
 
+    /* SteamIDs key plain objects: never let one reach the prototype */
+    if (steamId === '__proto__' || steamId === 'constructor' || steamId === 'prototype') return;
+
     if (!Object.keys(credentials).includes(steamId)) {
         client.log(client.intlGet(null, 'warningCap'), client.intlGet(null, 'credentialsNotRegistered', {
             steamId: steamId

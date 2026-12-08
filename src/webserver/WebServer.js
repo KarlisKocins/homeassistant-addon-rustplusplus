@@ -98,6 +98,11 @@ class WebServer {
     }
 
     setupMiddleware() {
+        /* Generous app-wide cap in front of everything (static files, auth status, API). It only
+           stops floods: behind Home Assistant ingress every user shares one address, and a WebUI
+           page load is well under a hundred requests. Stricter per-route limits come on top. */
+        this.app.use(createRateLimitMiddleware(
+            1000, 60 * 1000, 'Too many requests. Please try again later.'));
         this.app.use(Compression());
         this.app.use(Express.json());
         /* Authentication in front of every route and all static assets
@@ -486,7 +491,8 @@ class WebServer {
                     // Or read current state and flip it?
                     // WebServer doesn't track state perfectly unless we look at instance.serverList
                     const instance = this.client.getInstance(guildId);
-                    const current = instance.serverList[rustplus.serverId]?.switches[entityId]?.active;
+                    const switches = instance.serverList[rustplus.serverId]?.switches;
+                    const current = switches?.hasOwnProperty(entityId) ? switches[entityId].active : undefined;
                     targetState = !current;
                 }
 
@@ -495,7 +501,7 @@ class WebServer {
                 // Update local state immediately for UI responsiveness (though polling/socket will confirm)
                 const instance = this.client.getInstance(guildId);
                 const server = instance.serverList[rustplus.serverId];
-                if (server && server.switches[entityId]) {
+                if (server && server.switches.hasOwnProperty(entityId)) {
                     server.switches[entityId].active = targetState;
                     this.client.setInstance(guildId, instance);
 

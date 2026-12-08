@@ -51,6 +51,9 @@ module.exports = async (client, guild) => {
         return;
     }
 
+    /* SteamIDs key plain objects: never let a credentials file key reach the prototype */
+    if (hoster === '__proto__' || hoster === 'constructor' || hoster === 'prototype') return;
+
     /* Destroy previous instance of fcm listener */
     if (client.fcmListeners[guild.id]) client.fcmListeners[guild.id].destroy();
     if (client.fcmListenersLite[guild.id][hoster]) {
