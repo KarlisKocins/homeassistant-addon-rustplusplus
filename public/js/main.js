@@ -4,6 +4,7 @@
     Import order matters only for side-effect modules:
     - map-tools.js augments RustPlusWebUI.prototype (must load before construction)
     - raid-planner.js self-instantiates window.raidPlanner
+    - genetics-lab.js self-instantiates window.geneticsLab (three.js loads on first open)
 
     All other modules are pulled in transitively by app.js. Window globals are
     assigned inside the RustPlusWebUI constructor (rustplusUI, switchesModal,
@@ -38,6 +39,7 @@ import './stats/activity.js';
 
 /* Self-instantiating side-effect modules */
 import './raid-planner.js';
+import './genetics-lab.js';
 import './relay-token.js';
 import './raid-timeline.js';
 

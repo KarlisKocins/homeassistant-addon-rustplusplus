@@ -7,6 +7,8 @@
     <title data-i18n="header.title">Rust++</title>
     <link rel="icon" type="image/png" href="img/favicon.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+    <!-- three.js for the Genetics Lab (fetched only when the lab opens); relative, so it works under ingress -->
+    <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
     <script>
         /* Path prefix awareness: '' when served at /, or the ingress prefix
            (/api/hassio_ingress/<token>) when served through Home Assistant.
@@ -47,6 +49,8 @@
                     </button>
                     <!-- Feature buttons -->
                     <button id="raidPlannerNavBtn" class="header-nav-btn">Raid Planner</button>
+                    <button id="geneticsNavBtn" class="header-nav-btn"
+                        title="Plan plant breeding from your clones and see the planter in 3D">Genetics Lab</button>
                     <button id="wallModeNavBtn" class="header-nav-btn" data-i18n="header.wall"
                         title="Full-screen view for a wall tablet: map, squad, upkeep and a latched raid alarm">Wall display</button>
                 </nav>
@@ -701,6 +705,16 @@
                 <button class="close-modal-btn" onclick="window.raidPlanner?.hide()">&times;</button>
             </div>
             <div id="raidPlannerContent" class="modal-body raid-planner-body"></div>
+        </div>
+    </div>
+    <!-- Genetics Lab Modal -->
+    <div id="geneticsModal" class="modal-overlay" style="display:none;">
+        <div class="modal-container genetics-modal-container">
+            <div class="modal-header">
+                <h2>🧬 Genetics Lab</h2>
+                <button class="close-modal-btn" onclick="window.geneticsLab?.hide()">&times;</button>
+            </div>
+            <div id="geneticsContent" class="modal-body genetics-body"></div>
         </div>
     </div>
 </body>

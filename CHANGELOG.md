@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.12.0 (2026-12-08)
+
+### Added
+
+- **Genetics Lab in the WebUI.** Enter your clones per plant in numbered gene rows, pick a breeding
+  goal (best clone, 3G 3Y, 4G 2Y and other presets, or exact genes with `?` for any gene) and get ranked
+  route cards with their chance, generations, clones and plants, including routes of up to three
+  generations that breed helper clones first. The route inspector walks through each planter run. A 3D large planter shows where each clone goes, with numbered slots,
+  gene labels and seeds flying into the centre for each winning gene. It uses Facepunch's own Rust
+  models of the large planter and each plant (see `public/models/genetics/README.md`). three.js (MIT)
+  and the models are served by the add-on, so the lab works offline. The lab's code is written for
+  this add-on; the idea comes from the Genetics Lab in RustPlusDesktop.
+
 ## v3.11.0 (2026-12-08)
 
 ### Changed
