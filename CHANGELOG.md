@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v3.11.0 (2026-12-08)
 
 ### Changed
 
@@ -9,6 +9,19 @@
   (servers, settings). Channels get an emoji and a kebab-case name (`📦・storage-monitors`) and a topic.
   Existing servers are moved over once at the first start: channels keep their ids and messages. See
   [Discord channels](DOCS.md#discord-channels).
+- **Every bot message now uses Discord's newer layout (Components V2)**, like the settings and switch panels.
+  - Server, tracker, Smart Alarm and Storage Monitor cards: a coloured card with the title and picture at
+    the top, the details below and the buttons inside the card.
+  - Trackers list one player per line with links to Steam and BattleMetrics.
+  - Storage Monitor contents read as "Item · Quantity" rows.
+  - The activity feed, the BattleMetrics player list and the raid summary use the same cards.
+  - The map in #information is a card with the server name and when it was last updated.
+  - Slash command replies (/craft, /recycle, /upkeep, /players, errors and so on) are cards too.
+  - Only an @everyone alarm pings: names and chat text inside cards never do.
+- Existing cards switch over the next time they update: the bot posts the new card and deletes the old one,
+  so a card can move to the bottom of its channel once. Raid cards posted before the update keep their old
+  look, because their thread hangs off that message.
+- Team chat sent as embeds (when the webhook can't be used) stays as before.
 
 ## v3.10.1 (2026-12-07)
 

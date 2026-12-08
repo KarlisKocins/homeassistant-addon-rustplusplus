@@ -36,8 +36,9 @@ const devicePanelSignatures = new Map();
 module.exports = {
     sendMessage: async function (guildId, content, messageId, channelId, interaction = null) {
         if (interaction) {
-            await Client.client.interactionUpdate(interaction, content);
-            return;
+            /* A Message comes back only when an old embed card was re-sent as Components V2. */
+            const result = await Client.client.interactionUpdate(interaction, content);
+            return result instanceof Discord.Message ? result : undefined;
         }
 
         let message = messageId !== null ?
@@ -71,7 +72,7 @@ module.exports = {
         const message = await module.exports.sendMessage(guildId, content, server.messageId,
             instance.channelId.servers, interaction);
 
-        if (!interaction) {
+        if (message) {
             instance.serverList[serverId].messageId = message.id;
             Client.client.setInstance(guildId, instance);
         }
@@ -89,7 +90,7 @@ module.exports = {
         const message = await module.exports.sendMessage(guildId, content, tracker.messageId,
             instance.channelId.trackers, interaction);
 
-        if (!interaction) {
+        if (message) {
             instance.trackers[trackerId].messageId = message.id;
             Client.client.setInstance(guildId, instance);
         }
@@ -143,7 +144,7 @@ module.exports = {
         const message = await module.exports.sendMessage(guildId, content, entity.messageId,
             instance.channelId.alarms, interaction);
 
-        if (!interaction) {
+        if (message) {
             instance.serverList[serverId].alarms[entityId].messageId = message.id;
             Client.client.setInstance(guildId, instance);
         }
@@ -170,7 +171,7 @@ module.exports = {
         const message = await module.exports.sendMessage(guildId, content, entity.messageId,
             instance.channelId.storageMonitors, interaction);
 
-        if (!interaction) {
+        if (message) {
             instance.serverList[serverId].storageMonitors[entityId].messageId = message.id;
             Client.client.setInstance(guildId, instance);
         }
@@ -231,13 +232,25 @@ module.exports = {
 
     /* Replace a device card opened from ⚙ by a short text (after a delete, or when the device is gone). */
     closeDeviceCard: async function (interaction, text) {
+        if (module.exports.isComponentsV2(interaction.message)) {
+            await Client.client.interactionUpdate(interaction, {
+                components: [new Discord.TextDisplayBuilder().setContent(text)],
+                attachments: [], files: [], flags: Discord.MessageFlags.IsComponentsV2
+            });
+            return;
+        }
         await Client.client.interactionUpdate(interaction, {
             content: text, embeds: [], components: [], attachments: [], files: []
         });
     },
 
-    isPanelMessage: function (message) {
+    isComponentsV2: function (message) {
         return Boolean(message && message.flags && message.flags.has(Discord.MessageFlags.IsComponentsV2));
+    },
+
+    /* A #switches or #switchgroups panel page; device cards opened from ⚙ are Components V2 too, but ephemeral. */
+    isPanelMessage: function (message) {
+        return module.exports.isComponentsV2(message) && !message.flags.has(Discord.MessageFlags.Ephemeral);
     },
 
     /* Forget what the panels last showed, so the next refresh re-sends them (after a channel was cleared). */
@@ -494,15 +507,51 @@ module.exports = {
         await module.exports.sendMessage(guildId, content, null, instance.channelId.activity);
     },
 
+    /* The map in #information: a Components V2 card with the map as a media gallery. */
+    getInformationMapContent: function (guildId) {
+        const instance = Client.client.getInstance(guildId);
+        const rustplus = Client.client.rustplusInstances ? Client.client.rustplusInstances[guildId] : null;
+        const server = rustplus && instance.serverList ? instance.serverList[rustplus.serverId] : null;
+        const file = `${guildId}_map_full.png`;
+
+        let title = `### 🗺️ ${Client.client.intlGet(guildId, 'map')}`;
+        if (server && server.title) title += ` · ${Discord.escapeMarkdown(`${server.title}`)}`;
+
+        const container = new Discord.ContainerBuilder()
+            .setAccentColor(Discord.resolveColor(Constants.COLOR_DEFAULT))
+            .addTextDisplayComponents(new Discord.TextDisplayBuilder().setContent(title))
+            .addMediaGalleryComponents(new Discord.MediaGalleryBuilder()
+                .addItems(new Discord.MediaGalleryItemBuilder().setURL(`attachment://${file}`)))
+            .addTextDisplayComponents(new Discord.TextDisplayBuilder()
+                .setContent(`-# <t:${Math.floor(Date.now() / 1000)}:R>`));
+
+        return {
+            components: [container],
+            files: [new Discord.AttachmentBuilder(Path.join(__dirname, '..', '..', 'maps', file), { name: file })],
+            attachments: [],
+            flags: Discord.MessageFlags.IsComponentsV2,
+            allowedMentions: { parse: [] }
+        };
+    },
+
+    /* Map messages were plain attachments: re-send those once as the new card. */
+    sendMapContent: async function (guildId, messageId, channelId) {
+        let id = messageId;
+        if (id) {
+            const old = await DiscordTools.getMessageById(guildId, channelId, id);
+            if (old && !module.exports.isComponentsV2(old)) {
+                await old.delete().catch(() => { });
+                id = null;
+            }
+        }
+        return await module.exports.sendMessage(guildId, module.exports.getInformationMapContent(guildId), id,
+            channelId);
+    },
+
     sendInformationMapMessage: async function (guildId) {
         const instance = Client.client.getInstance(guildId);
 
-        const content = {
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', '..', `maps/${guildId}_map_full.png`))]
-        }
-
-        const message = await module.exports.sendMessage(guildId, content, instance.informationMessageId.map,
+        const message = await module.exports.sendMapContent(guildId, instance.informationMessageId.map,
             instance.channelId.information);
 
         if (message) {
@@ -546,7 +595,9 @@ module.exports = {
             embeds: [DiscordEmbeds.getEmbed({
                 color: color,
                 description: `**${message.name}**: ${message.message}`
-            })]
+            })],
+            /* The chat history sync (StatisticsTracker) reads these embeds back. */
+            classicEmbed: true
         }
 
         if (message.message.includes('@everyone')) {
@@ -570,15 +621,10 @@ module.exports = {
     sendUpdateMapInformationMessage: async function (rustplus) {
         const instance = Client.client.getInstance(rustplus.guildId);
 
-        const content = {
-            files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', '..', `maps/${rustplus.guildId}_map_full.png`))]
-        }
-
-        const message = await module.exports.sendMessage(rustplus.guildId, content,
+        const message = await module.exports.sendMapContent(rustplus.guildId,
             instance.informationMessageId.map, instance.channelId.information);
 
-        if (message.id !== instance.informationMessageId.map) {
+        if (message && message.id !== instance.informationMessageId.map) {
             instance.informationMessageId.map = message.id;
             Client.client.setInstance(rustplus.guildId, instance);
         }
@@ -624,7 +670,7 @@ module.exports = {
         const message = await module.exports.sendMessage(rustplus.guildId, content,
             instance.informationMessageId.battlemetricsPlayers, instance.channelId.information);
 
-        if (message.id !== instance.informationMessageId.battlemetricsPlayers) {
+        if (message && message.id !== instance.informationMessageId.battlemetricsPlayers) {
             instance.informationMessageId.battlemetricsPlayers = message.id;
             Client.client.setInstance(rustplus.guildId, instance);
         }

@@ -133,3 +133,24 @@ test('a button for a deleted switch on a ⚙ card closes the card', async () => 
     assert.strictEqual(updates[0].content.content, en.panelDeviceGone);
     assert.deepStrictEqual(updates[0].content.components, []);
 });
+
+test('a ⚙ card sent as Components V2 (ephemeral) is still routed as a card, not a panel', async () => {
+    const interaction = {
+        message: { id: 'ephemeral-v2', flags: flags(Discord.MessageFlags.Ephemeral, Discord.MessageFlags.IsComponentsV2) }
+    };
+    assert.strictEqual(DiscordMessages.isPanelMessage(interaction.message), false);
+    await DiscordMessages.sendSmartSwitchMessage(GUILD, SERVER, '2', interaction);
+    assert.strictEqual(updates.length, 1);
+    assert.ok(updates[0].content.embeds, 'the card content (converted by the client helper)');
+    await wait(1700);
+});
+
+test('closing a Components V2 ⚙ card replaces it with a text display', async () => {
+    const interaction = {
+        message: { id: 'ephemeral-v2', flags: flags(Discord.MessageFlags.Ephemeral, Discord.MessageFlags.IsComponentsV2) }
+    };
+    await DiscordMessages.answerStaleDeviceInteraction(interaction, GUILD, SERVER, 'switches');
+    assert.strictEqual(updates.length, 1);
+    assert.strictEqual(updates[0].content.content, undefined);
+    assert.strictEqual(updates[0].content.components[0].toJSON().content, en.panelDeviceGone);
+});
