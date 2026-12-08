@@ -54,7 +54,9 @@ function isBlank(text) {
 
 /* Field names were padded with "\n\u200B" to line up embed columns. */
 function cleanName(name) {
-    return isBlank(name) ? '' : `${name}`.replace(/\u200B/g, '').replace(/\s*\n\s*/g, ' ').trim();
+    if (isBlank(name)) return '';
+    /* Split and trim rather than a regex replace, which is slow on long runs of spaces. */
+    return `${name}`.replace(/\u200B/g, '').split('\n').map(part => part.trim()).filter(part => part !== '').join(' ');
 }
 
 function linesOf(value) {
@@ -93,10 +95,16 @@ class Budget {
     }
 }
 
+function trimTrailingNewlines(text) {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === '\n') end--;
+    return text.slice(0, end);
+}
+
 /* One field as text: a bold name over its value. */
 function fieldText(field) {
     const name = cleanName(field.name);
-    const value = isBlank(field.value) ? '' : `${field.value}`.replace(/\n+$/, '');
+    const value = isBlank(field.value) ? '' : trimTrailingNewlines(`${field.value}`);
     if (name === '') return value;
     if (value === '') return `**${name}**`;
     return `**${name}**\n${value}`;
