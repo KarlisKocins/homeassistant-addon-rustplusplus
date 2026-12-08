@@ -451,9 +451,10 @@ export class PlanterView {
         [...(genes || '??????')].forEach((g, i) => {
             const x = pad + i * (tile + gap);
             ctx.fillStyle = GENE_INFO[g]?.color || '#666b75';
-            roundRect(ctx, x, pad, tile, tile, 12);
+            ctx.beginPath();
+            ctx.arc(x + tile / 2, pad + tile / 2, tile / 2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = '#0b0c0e';
+            ctx.fillStyle = '#ffffff';
             ctx.font = 'bold 44px Inter, system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';

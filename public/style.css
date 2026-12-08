@@ -5931,11 +5931,11 @@ body.wall-mode .wall-alarm:not([hidden]) {
     box-shadow: none;
 }
 
-.gene-G { background: #4cc38a; }
-.gene-Y { background: #e8c547; }
-.gene-H { background: #5fb3d9; }
-.gene-W { background: #f0524b; }
-.gene-X { background: #b04545; color: #fff; }
+.gene-G,
+.gene-Y,
+.gene-H { background: #5f9e2f; color: #fff; }
+.gene-W,
+.gene-X { background: #c0392b; color: #fff; }
 .gene-any { background: #3a3f48; color: #9aa1ac; }
 
 /* Goal bar and toolbar */

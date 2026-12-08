@@ -17,12 +17,13 @@
 
 export const GENES = ['G', 'Y', 'H', 'W', 'X'];
 export const GENE_WEIGHT = { G: 0.6, Y: 0.6, H: 0.6, W: 1, X: 1 };
+/* Colours match the game: green genes on green circles, red genes on red ones. */
 export const GENE_INFO = {
-    G: { name: 'Growth', color: '#4cc38a', good: true },
-    Y: { name: 'Yield', color: '#e8c547', good: true },
-    H: { name: 'Hardiness', color: '#5fb3d9', good: true },
-    W: { name: 'Water', color: '#f0524b', good: false },
-    X: { name: 'Empty', color: '#b04545', good: false }
+    G: { name: 'Growth', color: '#5f9e2f', good: true },
+    Y: { name: 'Yield', color: '#5f9e2f', good: true },
+    H: { name: 'Hardiness', color: '#5f9e2f', good: true },
+    W: { name: 'Water', color: '#c0392b', good: false },
+    X: { name: 'Empty', color: '#c0392b', good: false }
 };
 
 /* How much each gene is worth in a finished clone. Users can change this. */
