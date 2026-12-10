@@ -32,6 +32,7 @@ const RustAccount = require('../util/rustAccount');
 const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
 const UpkeepReport = require('../util/upkeepReport');
+const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
 
 // Cache node-fetch import to avoid dynamic import on every request
@@ -1177,6 +1178,15 @@ class WebServer {
         return data;
     }
 
+    /* [{ shortname, name, perDay }] of a TC once its upkeep cost is known, else null. */
+    upkeepPerDay(rustplus, serverInfo, entityId) {
+        const data = UpkeepView.cardData(serverInfo?.storageMonitors?.[entityId],
+            rustplus.storageMonitors ? rustplus.storageMonitors[entityId] : null);
+        if (!data || !data.ratesKnown) return null;
+        return data.items.filter(item => item.perDay > 0)
+            .map(item => ({ shortname: item.shortname, name: item.name, perDay: item.perDay }));
+    }
+
     /* Tool Cupboard runways and Smart Alarms, slimmed for the wall display. */
     getBaseSummary(rustplus, serverInfo) {
         let toolCupboards = [];
@@ -1187,7 +1197,8 @@ class WebServer {
                 reachable: tc.reachable,
                 expiry: tc.expiry,
                 runway: tc.runway,
-                decaying: tc.decaying
+                decaying: tc.decaying,
+                perDay: this.upkeepPerDay(rustplus, serverInfo, tc.entityId)
             }));
         }
         catch (e) {

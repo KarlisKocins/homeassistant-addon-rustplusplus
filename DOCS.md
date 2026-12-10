@@ -336,6 +336,12 @@ Adding by ID is for a device whose ID you already know, for example one you remo
 teammate paired; the bot asks the server about that ID first and only saves it when the server answers
 with a device of that type. Every change also updates the Discord channels and Home Assistant.
 
+**Tool Cupboard upkeep.** A Tool Cupboard monitor shows its upkeep like the game's TC panel, in the
+Discord storage monitor message and in the Devices panel: the cost per 24 hours of stones, metal
+fragments, high quality metal and wood with their icons, and how long the base is protected. Rust+
+does not send the upkeep cost, so the add-on estimates it from how fast the cupboard empties; it
+appears after about 2 hours of tracking.
+
 **Reaching the WebUI from the internet.** The add-on uses the host network, so the WebUI port is open on
 every network interface of the Home Assistant machine. Keep it that way only on your home network:
 

@@ -310,7 +310,8 @@ module.exports = {
         });
     },
 
-    getStorageMonitorEmbed: function (guildId, serverId, entityId) {
+    /* `upkeepImage`: the in-game style upkeep card (upkeepCard.js) is attached as upkeep.png. */
+    getStorageMonitorEmbed: function (guildId, serverId, entityId, upkeepImage = false) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
         const rustplus = Client.client.rustplusInstances[guildId];
@@ -371,7 +372,7 @@ module.exports = {
                 instance.serverList[serverId].storageMonitors[entityId].upkeep = `${upkeepTime}`;
             }
             description += `\n**${Client.client.intlGet(guildId, 'upkeep')}** ${upkeep}`;
-            description += module.exports.getUpkeepRunwayText(guildId, entity, items, expiry);
+            description += module.exports.getUpkeepRunwayText(guildId, entity, items, expiry, !upkeepImage);
             Client.client.setInstance(guildId, instance);
         }
 
@@ -398,6 +399,7 @@ module.exports = {
             color: Constants.COLOR_DEFAULT,
             description: description,
             thumbnail: `attachment://${entity.image}`,
+            ...(upkeepImage ? { image: 'attachment://upkeep.png' } : {}),
             footer: { text: `${entity.server}` },
             fields: [
                 { name: Client.client.intlGet(guildId, 'item'), value: itemName, inline: true },
@@ -407,8 +409,11 @@ module.exports = {
         });
     },
 
-    /* Extra TC lines: the resource that runs out first and the upkeep per day (empty until known). */
-    getUpkeepRunwayText: function (guildId, entity, items, expiry) {
+    /*
+        Extra TC lines: the resource that runs out first and the upkeep per day (empty until known).
+        `perDayLine` false leaves out the per-day line (the upkeep card shows it).
+    */
+    getUpkeepRunwayText: function (guildId, entity, items, expiry, perDayLine = true) {
         const now = Math.floor(Date.now() / 1000);
         const summary = Upkeep.summarize(entity.upkeepHistory, now, expiry, items);
         if (!summary.ratesKnown) {
@@ -422,7 +427,7 @@ module.exports = {
         const perDay = Upkeep.UPKEEP_ITEM_IDS
             .filter(id => summary.perDay[id] > 0)
             .map(id => `\`${summary.perDay[id]} ${Client.client.items.getName(id)}\``);
-        if (perDay.length > 0) {
+        if (perDayLine && perDay.length > 0) {
             text += `\n**${Client.client.intlGet(guildId, 'upkeepPerDay')}** ${perDay.join(' ')}`;
         }
         return text;

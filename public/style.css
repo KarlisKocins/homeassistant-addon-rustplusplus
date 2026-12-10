@@ -6635,3 +6635,189 @@ body.wall-mode .wall-alarm:not([hidden]) {
         justify-content: flex-end;
     }
 }
+
+/* Tool Cupboard upkeep card (public/js/upkeep-card.js): styled like the game's TC panel, dark in
+   both themes because the item icons are cut for a dark background. */
+.upkeep-card {
+    margin-top: 0.8rem;
+    background: linear-gradient(#1f211f, #191a18);
+    border: 1px solid #33352f;
+    border-radius: 10px;
+    padding: 0.8rem 0.9rem 0.75rem;
+    color: #e3ddcf;
+}
+
+.upkeep-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.upkeep-title {
+    font-weight: 700;
+    color: #d6d0c2;
+}
+
+.upkeep-note {
+    font-size: 0.75rem;
+    color: #8b8f86;
+}
+
+.upkeep-items {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.upkeep-item {
+    position: relative;
+    background: #121311;
+    border: 1px solid #2b2d29;
+    border-radius: 8px;
+    padding: 0.5rem 0.3rem 0.4rem;
+    text-align: center;
+    min-width: 0;
+}
+
+.upkeep-icon {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+}
+
+.upkeep-count {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #e3ddcf;
+}
+
+.upkeep-sub {
+    font-size: 0.72rem;
+    color: #8b8f86;
+    margin-top: 0.1rem;
+}
+
+.upkeep-item.limiting {
+    border-color: #c98a1c;
+}
+
+.upkeep-item.limiting .upkeep-count {
+    color: #f0b232;
+}
+
+.upkeep-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    background: #c98a1c;
+    color: #111;
+    border-radius: 3px;
+    padding: 0 4px;
+}
+
+.upkeep-protected-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.6rem;
+}
+
+.upkeep-protected {
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.upkeep-protected.ok { color: #9bc53d; }
+.upkeep-protected.low { color: #f0b232; }
+.upkeep-protected.decaying { color: #e5534b; }
+
+.upkeep-until {
+    font-size: 0.8rem;
+    color: #a9aeb6;
+}
+
+.upkeep-contents-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin: 0.7rem 0 0.35rem;
+}
+
+.upkeep-contents {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.upkeep-slot {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    background: #121317;
+    border: 1px solid #2a2d33;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.upkeep-slot img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.upkeep-slot span {
+    position: absolute;
+    right: 4px;
+    bottom: 1px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+}
+
+@media (max-width: 520px) {
+    .upkeep-icon { width: 40px; height: 40px; }
+    .upkeep-count { font-size: 0.9rem; }
+}
+
+/* Wall display: upkeep per day under a TC's runway. */
+.wall-upkeep {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.7rem;
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.wall-upkeep span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.wall-upkeep img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.wall-upkeep em {
+    font-style: normal;
+    opacity: 0.7;
+}

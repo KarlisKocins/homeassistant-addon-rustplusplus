@@ -28,6 +28,8 @@ const DiscordEmbeds = require('./discordEmbeds.js');
 const DiscordSelectMenus = require('./discordSelectMenus.js');
 const DiscordTools = require('./discordTools.js');
 const Scrape = require('../util/scrape.js');
+const UpkeepCard = require('./upkeepCard.js');
+const UpkeepView = require('../util/upkeepView.js');
 
 /* Device panels: pending refreshes and what each panel message last showed. */
 const devicePanelTimers = new Map();
@@ -150,20 +152,49 @@ module.exports = {
         }
     },
 
+    /* The in-game style upkeep card of a Tool Cupboard as upkeep.png, or null when it can't be read. */
+    getUpkeepCardFile: async function (guildId, serverId, entityId) {
+        const rustplus = Client.client.rustplusInstances[guildId];
+        if (!rustplus || rustplus.serverId !== serverId || !rustplus.storageMonitors) return null;
+        const instance = Client.client.getInstance(guildId);
+        const data = UpkeepView.cardData(instance.serverList[serverId].storageMonitors[entityId],
+            rustplus.storageMonitors[entityId]);
+        if (!data) return null;
+        try {
+            const buffer = await UpkeepCard.render(data, {
+                title: Client.client.intlGet(guildId, 'upkeepCardTitle'),
+                contents: Client.client.intlGet(guildId, 'upkeepCardContents'),
+                protectedFor: Client.client.intlGet(guildId, 'upkeepCardProtected', { time: '{time}' }),
+                decaying: Client.client.intlGet(guildId, 'upkeepCardDecaying'),
+                learning: Client.client.intlGet(guildId, 'upkeepCardLearning')
+            });
+            return new Discord.AttachmentBuilder(buffer, { name: 'upkeep.png' });
+        }
+        catch (e) {
+            Client.client.log(Client.client.intlGet(null, 'errorCap'), `Upkeep card: ${e.message}`, 'error');
+            return null;
+        }
+    },
+
     sendStorageMonitorMessage: async function (guildId, serverId, entityId, interaction = null) {
         let instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
 
+        const upkeepCard = entity.reachable && entity.type === 'toolCupboard' ?
+            await module.exports.getUpkeepCardFile(guildId, serverId, entityId) : null;
+
         const content = {
             embeds: [entity.reachable ?
-                DiscordEmbeds.getStorageMonitorEmbed(guildId, serverId, entityId) :
+                DiscordEmbeds.getStorageMonitorEmbed(guildId, serverId, entityId, upkeepCard !== null) :
                 DiscordEmbeds.getNotFoundSmartDeviceEmbed(guildId, serverId, entityId, 'storageMonitors')],
             components: [entity.type === 'toolCupboard' ?
                 DiscordButtons.getStorageMonitorToolCupboardButtons(guildId, serverId, entityId) :
                 DiscordButtons.getStorageMonitorContainerButton(guildId, serverId, entityId)],
             files: [
                 new Discord.AttachmentBuilder(
-                    Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`))]
+                    Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`)),
+                ...(upkeepCard ? [upkeepCard] : [])],
+            ...(upkeepCard ? { imageFirst: true } : {})
         }
 
         instance = Client.client.getInstance(guildId);

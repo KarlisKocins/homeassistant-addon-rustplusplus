@@ -7,6 +7,8 @@
     with textContent, never innerHTML.
 */
 
+import { renderUpkeepCard, renderUpkeepContents, tickUpkeepCards } from './upkeep-card.js';
+
 const KINDS = [
     { key: 'switches', label: 'Smart Switches', single: 'Smart Switch', image: 'smart_switch.png' },
     { key: 'alarms', label: 'Smart Alarms', single: 'Smart Alarm', image: 'smart_alarm.png' },
@@ -87,11 +89,15 @@ export class DevicesModalManager {
     open() {
         this.modal.classList.add('open');
         this.refresh();
+        clearInterval(this.ticker);
+        this.ticker = setInterval(() => tickUpkeepCards(this.list), 1000);
     }
 
     close() {
         this.modal.classList.remove('open');
         this.editing = null;
+        clearInterval(this.ticker);
+        this.ticker = null;
     }
 
     isOpen() {
@@ -232,6 +238,12 @@ export class DevicesModalManager {
         const top = el('div', 'device-top');
         top.append(img, info, actions);
         row.append(top);
+        if (kind.key === 'storageMonitors' && device.upkeep) {
+            row.append(renderUpkeepCard(device.upkeep));
+            if (device.upkeep.ratesKnown) {
+                row.append(el('div', 'upkeep-contents-label', 'In the cupboard'), renderUpkeepContents(device.upkeep));
+            }
+        }
         if (this.editing === device.entityId) row.append(this.renderEditForm(kind, device));
         return row;
     }

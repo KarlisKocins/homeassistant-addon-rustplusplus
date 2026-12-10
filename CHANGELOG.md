@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.15.0 (2026-12-10)
+
+### Added
+
+- **Tool Cupboard upkeep with item icons, like in game.** A Tool Cupboard's storage monitor message in
+  Discord now carries a card drawn like the game's TC panel: "Cost per 24 hours" with the icons and
+  amounts of stones, metal fragments, high quality metal and wood, and "Protected for 0d 15h 28m 48s"
+  in green (amber under 6 hours, red when decaying). The resource that runs out first is amber. The
+  card is redrawn every time the monitor updates; the live countdown stays in the text above it.
+- The WebUI **Devices** panel shows the same card for each Tool Cupboard, with how long each resource
+  lasts, a "first out" badge, a countdown that ticks every second and what is in the cupboard. The wall
+  display's Tool Cupboard tiles show the upkeep per day with icons.
+- Rust+ does not send the upkeep cost, so it is estimated from how fast the cupboard empties (as
+  `!upkeep` already did). Until about 2 hours of data are in, the card shows what is in the cupboard
+  and says it is still learning.
+- The four item icons are Facepunch's own (`src/resources/images/items/`, see the README there).
+
 ## v3.14.0 (2026-12-10)
 
 ### Added

@@ -97,6 +97,21 @@ test('activity: the author line is the message and its icon the thumbnail; image
     assert.strictEqual(gallery.items[0].media.url, 'attachment://map.png');
 });
 
+test('imageFirst puts the image under the header, before the fields, and is not sent on', () => {
+    const embed = new Discord.EmbedBuilder().setTitle('Main TC').setDescription('ID 1')
+        .addFields({ name: 'Item', value: 'Wood', inline: true })
+        .setImage('attachment://upkeep.png');
+    const payload = ComponentsV2.convert({ embeds: [embed], imageFirst: true });
+    assert.strictEqual(payload.imageFirst, undefined);
+    const [container] = json(payload);
+    const types = container.components.map(c => c.type);
+    assert.ok(types.indexOf(T.MediaGallery) < types.lastIndexOf(T.TextDisplay));
+    assert.strictEqual(types[1], T.MediaGallery);
+    const plain = json(ComponentsV2.convert({ embeds: [embed] }))[0].components.map(c => c.type);
+    assert.strictEqual(plain[plain.length - 1], T.MediaGallery);
+    assert.strictEqual(ComponentsV2.classic({ embeds: [embed], imageFirst: true, classicEmbed: true }).imageFirst, undefined);
+});
+
 test('@everyone content becomes a text display above the card and is the only thing that pings', () => {
     const embed = new Discord.EmbedBuilder().setTitle('Alarm').setDescription('<@123> was here @everyone');
     const payload = ComponentsV2.convert({ embeds: [embed], content: '@everyone', files: ['f'] });
