@@ -22,6 +22,7 @@ const Discord = require('discord.js');
 
 const Battlemetrics = require('../structures/Battlemetrics.js');
 const Config = require('../../config');
+const CustomId = require('../util/customId.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const SettingsPanel = require('../discordTools/settingsPanel.js');
@@ -417,7 +418,7 @@ module.exports = async (client, interaction) => {
         });
     }
     else if (interaction.customId.startsWith('ServerConnect')) {
-        const ids = JSON.parse(interaction.customId.replace('ServerConnect', ''));
+        const ids = CustomId.decode(interaction.customId.replace('ServerConnect', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -449,7 +450,7 @@ module.exports = async (client, interaction) => {
         newRustplus.isNewConnection = true;
     }
     else if (interaction.customId.startsWith('ServerEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('ServerEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('ServerEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -461,7 +462,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('DeleteUnreachableDevices')) {
-        const ids = JSON.parse(interaction.customId.replace('DeleteUnreachableDevices', ''));
+        const ids = CustomId.decode(interaction.customId.replace('DeleteUnreachableDevices', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -512,7 +513,7 @@ module.exports = async (client, interaction) => {
         client.setInstance(guildId, instance);
     }
     else if (interaction.customId.startsWith('CreateTracker')) {
-        const ids = JSON.parse(interaction.customId.replace('CreateTracker', ''));
+        const ids = CustomId.decode(interaction.customId.replace('CreateTracker', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -542,7 +543,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendTrackerMessage(guildId, trackerId);
     }
     else if (interaction.customId.startsWith('CreateGroup')) {
-        const ids = JSON.parse(interaction.customId.replace('CreateGroup', ''));
+        const ids = CustomId.decode(interaction.customId.replace('CreateGroup', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -572,8 +573,8 @@ module.exports = async (client, interaction) => {
     }
     else if (interaction.customId.startsWith('ServerDisconnect') ||
         interaction.customId.startsWith('ServerReconnecting')) {
-        const ids = JSON.parse(interaction.customId.replace('ServerDisconnect', '')
-            .replace('ServerReconnecting', ''));
+        const ids = CustomId.decode(interaction.customId.replace('ServerDisconnect', '')
+            .replace('ServerReconnecting', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server) {
@@ -594,7 +595,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendServerMessage(guildId, ids.serverId, null, interaction);
     }
     else if (interaction.customId.startsWith('ServerDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('ServerDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('ServerDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -649,7 +650,7 @@ module.exports = async (client, interaction) => {
     }
     else if (interaction.customId.startsWith('SmartSwitchOn') ||
         interaction.customId.startsWith('SmartSwitchOff')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartSwitchOn', '').replace('SmartSwitchOff', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartSwitchOn', '').replace('SmartSwitchOff', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
@@ -710,7 +711,7 @@ module.exports = async (client, interaction) => {
         SmartSwitchGroupHandler.updateSwitchGroupIfContainSwitch(client, guildId, ids.serverId, ids.entityId);
     }
     else if (interaction.customId.startsWith('SmartSwitchEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartSwitchEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartSwitchEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
@@ -722,7 +723,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('SmartSwitchDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartSwitchDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartSwitchDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -766,14 +767,14 @@ module.exports = async (client, interaction) => {
     }
     else if (interaction.customId.startsWith('IncidentAck') || interaction.customId.startsWith('IncidentSnooze')) {
         const ack = interaction.customId.startsWith('IncidentAck');
-        const ids = JSON.parse(interaction.customId.replace(ack ? 'IncidentAck' : 'IncidentSnooze', ''));
+        const ids = CustomId.decode(interaction.customId.replace(ack ? 'IncidentAck' : 'IncidentSnooze', ''), instance);
         await interaction.deferReply({ flags: Discord.MessageFlags.Ephemeral });
         const answer = await require('./alarmTriggerHandler.js').incidentAction(client, guildId, ids.serverId,
             ack ? 'ack' : 'snooze', interaction.user);
         await client.interactionEditReply(interaction, { content: answer || '✅' });
     }
     else if (interaction.customId.startsWith('AlarmNotify')) {
-        const ids = JSON.parse(interaction.customId.replace('AlarmNotify', ''));
+        const ids = CustomId.decode(interaction.customId.replace('AlarmNotify', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || !server.alarms.hasOwnProperty(ids.entityId)) {
@@ -792,7 +793,7 @@ module.exports = async (client, interaction) => {
         });
     }
     else if (interaction.customId.startsWith('SmartAlarmEveryone')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartAlarmEveryone', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartAlarmEveryone', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.alarms.hasOwnProperty(ids.entityId))) {
@@ -811,7 +812,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartAlarmMessage(guildId, ids.serverId, ids.entityId, interaction);
     }
     else if (interaction.customId.startsWith('SmartAlarmDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartAlarmDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartAlarmDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -832,7 +833,7 @@ module.exports = async (client, interaction) => {
         client.setInstance(guildId, instance);
     }
     else if (interaction.customId.startsWith('SmartAlarmEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartAlarmEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartAlarmEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.alarms.hasOwnProperty(ids.entityId))) {
@@ -844,7 +845,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('StorageMonitorToolCupboardEveryone')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorToolCupboardEveryone', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorToolCupboardEveryone', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.storageMonitors.hasOwnProperty(ids.entityId))) {
@@ -863,7 +864,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendStorageMonitorMessage(guildId, ids.serverId, ids.entityId, interaction);
     }
     else if (interaction.customId.startsWith('StorageMonitorToolCupboardInGame')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorToolCupboardInGame', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorToolCupboardInGame', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.storageMonitors.hasOwnProperty(ids.entityId))) {
@@ -882,7 +883,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendStorageMonitorMessage(guildId, ids.serverId, ids.entityId, interaction);
     }
     else if (interaction.customId.startsWith('StorageMonitorEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.storageMonitors.hasOwnProperty(ids.entityId))) {
@@ -894,7 +895,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('StorageMonitorToolCupboardDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorToolCupboardDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorToolCupboardDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -915,7 +916,7 @@ module.exports = async (client, interaction) => {
         client.setInstance(guildId, instance);
     }
     else if (interaction.customId.startsWith('StorageMonitorRecycle')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorRecycle', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorRecycle', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.storageMonitors.hasOwnProperty(ids.entityId))) {
@@ -952,7 +953,7 @@ module.exports = async (client, interaction) => {
         }, 30000);
     }
     else if (interaction.customId.startsWith('StorageMonitorContainerDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorContainerDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorContainerDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -982,7 +983,7 @@ module.exports = async (client, interaction) => {
     }
     else if (interaction.customId.startsWith('GroupTurnOn') ||
         interaction.customId.startsWith('GroupTurnOff')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupTurnOn', '').replace('GroupTurnOff', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupTurnOn', '').replace('GroupTurnOff', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
@@ -1023,7 +1024,7 @@ module.exports = async (client, interaction) => {
         }
     }
     else if (interaction.customId.startsWith('GroupEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
@@ -1035,7 +1036,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('GroupDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupDelete', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -1070,7 +1071,7 @@ module.exports = async (client, interaction) => {
         }
     }
     else if (interaction.customId.startsWith('GroupAddSwitch')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupAddSwitch', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupAddSwitch', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
@@ -1082,7 +1083,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('GroupRemoveSwitch')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupRemoveSwitch', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupRemoveSwitch', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switchGroups.hasOwnProperty(ids.groupId))) {
@@ -1094,7 +1095,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('TrackerEveryone')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerEveryone', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerEveryone', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {
@@ -1113,7 +1114,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendTrackerMessage(guildId, ids.trackerId, interaction);
     }
     else if (interaction.customId.startsWith('TrackerUpdate')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerUpdate', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerUpdate', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {
@@ -1126,7 +1127,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendTrackerMessage(guildId, ids.trackerId, interaction);
     }
     else if (interaction.customId.startsWith('TrackerEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerEdit', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {
@@ -1138,7 +1139,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('TrackerDelete')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerDelete', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerDelete', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (Config.discord.needAdminPrivileges && !client.isAdministrator(interaction)) {
@@ -1158,7 +1159,7 @@ module.exports = async (client, interaction) => {
         client.setInstance(guildId, instance);
     }
     else if (interaction.customId.startsWith('TrackerAddPlayer')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerAddPlayer', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerAddPlayer', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {
@@ -1170,7 +1171,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('TrackerRemovePlayer')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerRemovePlayer', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerRemovePlayer', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {
@@ -1182,7 +1183,7 @@ module.exports = async (client, interaction) => {
         await interaction.showModal(modal);
     }
     else if (interaction.customId.startsWith('TrackerInGame')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerInGame', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerInGame', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
 
         if (!tracker) {

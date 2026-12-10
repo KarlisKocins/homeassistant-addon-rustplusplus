@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.13.1 (2026-12-10)
+
+### Fixed
+
+- **Pairing a Tool Cupboard storage monitor no longer crashes on relay servers.** Buttons, menus and
+  forms carried their server and device ids as JSON in the Discord custom id, which is capped at 100
+  characters. With a relay server key (`relay-<uuid>`) the Tool Cupboard "everyone" button came to
+  115 characters and the pairing failed with `Invalid string length`. The ids now use a compact form
+  (`src/util/customId.js`) that stays well under the cap for every button, menu and form, and buttons
+  on messages sent by older versions still work.
+
 ## v3.13.0 (2026-12-08)
 
 ### Changed

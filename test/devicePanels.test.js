@@ -75,9 +75,9 @@ test('switch panel: one row per switch with a single toggle, sorted by name, pag
     assert.match(everything, /AUTO-NIGHT \(-10m\)/);
     assert.match(everything, /unreachable/);
     assert.match(everything, /`!sw0`/);
-    assert.match(everything, /"custom_id":"SmartSwitchOff\{\\"serverId\\":\\"1\.2\.3\.4-28082\\",\\"entityId\\":\\"1000\\"\}"/);
-    assert.match(everything, /"custom_id":"SmartSwitchOn\{/);
-    assert.match(everything, /"custom_id":"SwitchPanelManage\{\\"serverId\\":\\"1\.2\.3\.4-28082\\",\\"page\\":2\}"/);
+    assert.match(everything, /"custom_id":"SmartSwitchOff~s=1\.2\.3\.4-28082;e=1000"/);
+    assert.match(everything, /"custom_id":"SmartSwitchOn~/);
+    assert.match(everything, /"custom_id":"SwitchPanelManage~s=1\.2\.3\.4-28082;p=#2"/);
 });
 
 test('group panel: on/off buttons per group and a state count', () => {
@@ -99,7 +99,7 @@ test('group panel: on/off buttons per group and a state count', () => {
     const json = JSON.stringify(pages[0].components[0].toJSON());
     assert.match(json, /:yellow_circle: \*\*Lights\*\* · 2\/3 switches on · `!lights`/);
     assert.match(json, /:black_circle: \*\*Empty\*\* · 0\/0 switches on/);
-    assert.match(json, /GroupTurnOn\{\\"serverId\\":\\"1\.2\.3\.4-28082\\",\\"groupId\\":\\"7\\"\}/);
+    assert.match(json, /GroupTurnOn~s=1\.2\.3\.4-28082;g=7/);
     assert.match(json, /GroupTurnOff/);
     assert.match(json, /GroupPanelManage/);
 

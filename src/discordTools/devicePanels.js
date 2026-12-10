@@ -13,6 +13,7 @@
 */
 
 const Discord = require('discord.js');
+const CustomId = require('../util/customId.js');
 
 const SWITCHES_PER_PAGE = 11;
 const GROUPS_PER_PAGE = 8;
@@ -88,7 +89,7 @@ function buildSwitchPages(client, guildId, serverId) {
         }
 
         for (const [entityId, entity] of page) {
-            const identifier = JSON.stringify({ serverId: serverId, entityId: entityId });
+            const identifier = CustomId.encode({ serverId: serverId, entityId: entityId });
             container.addSectionComponents(new Discord.SectionBuilder()
                 .addTextDisplayComponents(new Discord.TextDisplayBuilder()
                     .setContent(switchLine(client, guildId, prefix, entity)))
@@ -100,7 +101,7 @@ function buildSwitchPages(client, guildId, serverId) {
 
         container.addActionRowComponents(new Discord.ActionRowBuilder().addComponents(
             new Discord.StringSelectMenuBuilder()
-                .setCustomId(`SwitchPanelManage${JSON.stringify({ serverId: serverId, page: index })}`)
+                .setCustomId(`SwitchPanelManage${CustomId.encode({ serverId: serverId, page: index })}`)
                 .setPlaceholder(intl('panelManageSwitch'))
                 .addOptions(page.map(([entityId, entity]) => ({
                     label: `${entity.name}`.slice(0, 100) || `${entityId}`,
@@ -141,7 +142,7 @@ function buildGroupPages(client, guildId, serverId) {
             const icon = state.on === 0 ? ':black_circle:' : state.on === state.total ? ':green_circle:' : ':yellow_circle:';
             let line = `${icon} **${escape(group.name)}** · ${intl('panelGroupOnCount', { on: state.on, total: state.total })}`;
             if (group.command) line += ` · \`${prefix}${`${group.command}`.replace(/`/g, '')}\``;
-            const identifier = JSON.stringify({ serverId: serverId, groupId: groupId });
+            const identifier = CustomId.encode({ serverId: serverId, groupId: groupId });
             container
                 .addTextDisplayComponents(new Discord.TextDisplayBuilder().setContent(line))
                 .addActionRowComponents(new Discord.ActionRowBuilder().addComponents(
@@ -153,7 +154,7 @@ function buildGroupPages(client, guildId, serverId) {
 
         container.addActionRowComponents(new Discord.ActionRowBuilder().addComponents(
             new Discord.StringSelectMenuBuilder()
-                .setCustomId(`GroupPanelManage${JSON.stringify({ serverId: serverId, page: index })}`)
+                .setCustomId(`GroupPanelManage${CustomId.encode({ serverId: serverId, page: index })}`)
                 .setPlaceholder(intl('panelManageGroup'))
                 .addOptions(page.map(([groupId, group]) => ({
                     label: `${group.name}`.slice(0, 100) || `${groupId}`,
