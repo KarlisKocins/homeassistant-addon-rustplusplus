@@ -49,7 +49,26 @@ class DeviceError extends Error {
 }
 
 function isKind(kind) {
-    return typeof kind === 'string' && Object.prototype.hasOwnProperty.call(KINDS, kind);
+    return kindKey(kind) !== null;
+}
+
+/* The storage key as a literal, so a key from a request never indexes an object directly. */
+function kindKey(kind) {
+    switch (kind) {
+        case 'switches': return 'switches';
+        case 'alarms': return 'alarms';
+        case 'storageMonitors': return 'storageMonitors';
+        default: return null;
+    }
+}
+
+/* Entity id from a request: canonical digits only, never a prototype key. */
+function safeEntityId(value) {
+    const entityId = parseEntityId(value);
+    if (entityId === null || entityId === '__proto__' || entityId === 'constructor' || entityId === 'prototype') {
+        return null;
+    }
+    return entityId;
 }
 
 /* Entity ids are unsigned 32-bit integers. Returns the canonical string or null. */
@@ -275,15 +294,16 @@ async function addStorageMonitor(client, guildId, serverId, entityId, serverName
 }
 /* addSwitch/addAlarm/addStorageMonitor store a device (or refresh a known one) and send its Discord
    message. The location is where the pairing player stands (locationSteamId), else the bot's player. */
-const ADDERS = { switches: addSwitch, alarms: addAlarm, storageMonitors: addStorageMonitor };
+const ADDERS = new Map([['switches', addSwitch], ['alarms', addAlarm], ['storageMonitors', addStorageMonitor]]);
 
 /*
     Add a device by entity id on the server the bot is connected to. Throws a DeviceError with an
     HTTP status and a code the WebUI turns into a message.
 */
-async function addDeviceById(client, guildId, kind, rawEntityId) {
-    if (!isKind(kind)) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
-    const entityId = parseEntityId(rawEntityId);
+async function addDeviceById(client, guildId, rawKind, rawEntityId) {
+    const kind = kindKey(rawKind);
+    if (kind === null) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
+    const entityId = safeEntityId(rawEntityId);
     if (entityId === null) throw new DeviceError(400, 'invalidId', 'The entity id must be a whole number.');
 
     const rustplus = client.rustplusInstances[guildId];
@@ -311,7 +331,7 @@ async function addDeviceById(client, guildId, kind, rawEntityId) {
             'This entity id is not a Smart Switch, Smart Alarm or Storage Monitor.');
     }
 
-    await ADDERS[kind](client, guildId, serverId, entityId, server.title);
+    await ADDERS.get(kind)(client, guildId, serverId, entityId, server.title);
     const after = client.getInstance(guildId).serverList[serverId][kind][entityId];
     client.log(client.intlGet(null, 'infoCap'), `WebUI: added ${KINDS[kind].label} ${entityId} on ${serverId}`);
     return { serverId, entityId, device: after };
@@ -325,8 +345,11 @@ function cleanText(value, max) {
 }
 
 /* Change a device's name (and for alarms its message, command and @everyone setting). */
-async function editDevice(client, guildId, serverId, kind, entityId, changes) {
-    if (!isKind(kind)) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
+async function editDevice(client, guildId, serverId, rawKind, rawEntityId, changes) {
+    const kind = kindKey(rawKind);
+    if (kind === null) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
+    const entityId = safeEntityId(rawEntityId);
+    if (entityId === null) throw new DeviceError(404, 'notFound', 'Device not found.');
     const instance = client.getInstance(guildId);
     const server = instance && instance.serverList[serverId];
     if (!server || !server[kind] || !Object.prototype.hasOwnProperty.call(server[kind], entityId)) {
@@ -376,8 +399,11 @@ async function editDevice(client, guildId, serverId, kind, entityId, changes) {
 }
 
 /* Remove a device, its Discord message and its Home Assistant entity. */
-async function removeDevice(client, guildId, serverId, kind, entityId) {
-    if (!isKind(kind)) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
+async function removeDevice(client, guildId, serverId, rawKind, rawEntityId) {
+    const kind = kindKey(rawKind);
+    if (kind === null) throw new DeviceError(400, 'invalidKind', 'Unknown device type.');
+    const entityId = safeEntityId(rawEntityId);
+    if (entityId === null) throw new DeviceError(404, 'notFound', 'Device not found.');
     const instance = client.getInstance(guildId);
     const server = instance && instance.serverList[serverId];
     if (!server || !server[kind] || !Object.prototype.hasOwnProperty.call(server[kind], entityId)) {
@@ -452,6 +478,8 @@ module.exports = {
     KINDS,
     DeviceError,
     isKind,
+    kindKey,
+    safeEntityId,
     parseEntityId,
     entityTypeMatches,
     kindOfType,
