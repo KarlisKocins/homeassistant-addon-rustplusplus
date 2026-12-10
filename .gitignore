@@ -53,6 +53,7 @@ jspm_packages/
 credentials/
 instances/
 maps/
+icons/
 
 # OS generated files
 .DS_Store

@@ -26,6 +26,7 @@ const Constants = require('../util/constants.js');
 const DiscordTools = require('./discordTools.js');
 const InstanceUtils = require('../util/instanceUtils.js');
 const Timer = require('../util/timer');
+const StorageView = require('../util/storageView.js');
 const Upkeep = require('../util/upkeep.js');
 const Utils = require('../util/utils.js');
 
@@ -310,8 +311,14 @@ module.exports = {
         });
     },
 
-    /* `upkeepImage`: the in-game style upkeep card (upkeepCard.js) is attached as upkeep.png. */
-    getStorageMonitorEmbed: function (guildId, serverId, entityId, upkeepImage = false) {
+    /*
+        `card`: which picture is attached with the message. 'upkeep' (or true): the in-game style TC
+        upkeep card (upkeepCard.js) as upkeep.png. 'storage': the box drawn like the loot window
+        (storageCard.js) as storage.png, which replaces the item list.
+    */
+    getStorageMonitorEmbed: function (guildId, serverId, entityId, card = false) {
+        const upkeepImage = card === true || card === 'upkeep';
+        const storageImage = card === 'storage';
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
         const rustplus = Client.client.rustplusInstances[guildId];
@@ -352,6 +359,12 @@ module.exports = {
 
         description += `\n**${Client.client.intlGet(guildId, 'slots')}** `;
         description += `\`(${items.length}/${capacity})\``
+        if (storageImage) {
+            const changedAt = StorageView.lastChange(StorageView.boxKey(guildId, serverId, entityId));
+            if (changedAt) {
+                description += `\n**${Client.client.intlGet(guildId, 'storageChanged')}** <t:${changedAt}:R>`;
+            }
+        }
 
         if (entity.type === 'toolCupboard') {
             let seconds = 0;
@@ -394,8 +407,9 @@ module.exports = {
             itemQuantity += `\`${quantity}\`\n`;
         }
 
-        /* With the upkeep card, the list holds only the other items and is left out when there are none. */
-        const listItems = !upkeepImage || itemName !== '';
+        /* With the upkeep card, the list holds only the other items and is left out when there are none.
+           The storage card shows every item, so there is no list. */
+        const listItems = !storageImage && (!upkeepImage || itemName !== '');
         if (itemName === '') itemName = Client.client.intlGet(guildId, 'empty');
         if (itemQuantity === '') itemQuantity = Client.client.intlGet(guildId, 'empty');
 
@@ -405,6 +419,7 @@ module.exports = {
             description: description,
             thumbnail: `attachment://${entity.image}`,
             ...(upkeepImage ? { image: 'attachment://upkeep.png' } : {}),
+            ...(storageImage ? { image: 'attachment://storage.png' } : {}),
             footer: { text: `${entity.server}` },
             fields: listItems ? [
                 { name: Client.client.intlGet(guildId, 'item'), value: itemName, inline: true },

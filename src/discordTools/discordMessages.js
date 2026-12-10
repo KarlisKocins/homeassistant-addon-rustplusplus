@@ -29,6 +29,9 @@ const DiscordSelectMenus = require('./discordSelectMenus.js');
 const DiscordTools = require('./discordTools.js');
 const Scrape = require('../util/scrape.js');
 const UpkeepCard = require('./upkeepCard.js');
+const StorageCard = require('./storageCard.js');
+const StorageView = require('../util/storageView.js');
+const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView.js');
 
 /* Device panels: pending refreshes and what each panel message last showed. */
@@ -181,16 +184,46 @@ module.exports = {
         }
     },
 
+    /*
+        A box (not a TC) drawn like the in-game loot window as storage.png, or null when it can't be
+        read or drawn. Also notes what changed in it since it last changed (StorageView.recordChange).
+    */
+    getStorageCardFile: async function (guildId, serverId, entityId) {
+        const rustplus = Client.client.rustplusInstances[guildId];
+        if (!rustplus || rustplus.serverId !== serverId || !rustplus.storageMonitors) return null;
+        const state = rustplus.storageMonitors[entityId];
+        if (!state || !state.capacity) return null;
+        try {
+            const tracked = StorageView.recordChange(StorageView.boxKey(guildId, serverId, entityId), state.items);
+            const data = StorageView.cardData(state, (itemId) => Client.client.items.items[itemId], tracked);
+            if (!data) return null;
+            const shortnames = [...data.slots, ...data.removed].map(slot => slot.shortname).filter(Boolean);
+            const icons = await ItemIcons.iconPaths(shortnames);
+            const buffer = await StorageCard.render(data, icons, {
+                blueprint: Client.client.intlGet(guildId, 'storageCardBlueprint'),
+                more: Client.client.intlGet(guildId, 'storageCardMore', { count: '{count}' })
+            });
+            return new Discord.AttachmentBuilder(buffer, { name: 'storage.png' });
+        }
+        catch (e) {
+            Client.client.log(Client.client.intlGet(null, 'errorCap'), `Storage card: ${e.message}`, 'error');
+            return null;
+        }
+    },
+
     sendStorageMonitorMessage: async function (guildId, serverId, entityId, interaction = null) {
         let instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
 
         const upkeepCard = entity.reachable && entity.type === 'toolCupboard' ?
             await module.exports.getUpkeepCardFile(guildId, serverId, entityId) : null;
+        const storageCard = entity.reachable && entity.type !== 'toolCupboard' ?
+            await module.exports.getStorageCardFile(guildId, serverId, entityId) : null;
+        const card = upkeepCard ? 'upkeep' : storageCard ? 'storage' : false;
 
         const content = {
             embeds: [entity.reachable ?
-                DiscordEmbeds.getStorageMonitorEmbed(guildId, serverId, entityId, upkeepCard !== null) :
+                DiscordEmbeds.getStorageMonitorEmbed(guildId, serverId, entityId, card) :
                 DiscordEmbeds.getNotFoundSmartDeviceEmbed(guildId, serverId, entityId, 'storageMonitors')],
             components: [entity.type === 'toolCupboard' ?
                 DiscordButtons.getStorageMonitorToolCupboardButtons(guildId, serverId, entityId) :
@@ -198,8 +231,9 @@ module.exports = {
             files: [
                 new Discord.AttachmentBuilder(
                     Path.join(__dirname, '..', `resources/images/electrics/${entity.image}`)),
-                ...(upkeepCard ? [upkeepCard] : [])],
-            ...(upkeepCard ? { imageFirst: true } : {})
+                ...(upkeepCard ? [upkeepCard] : []),
+                ...(storageCard ? [storageCard] : [])],
+            ...(card ? { imageFirst: true } : {})
         }
 
         instance = Client.client.getInstance(guildId);

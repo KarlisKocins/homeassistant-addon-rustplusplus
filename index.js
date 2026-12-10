@@ -48,7 +48,7 @@ const client = new DiscordBot({
 client.build();
 
 function createMissingDirectories() {
-    const directories = ['logs', 'instances', 'credentials', 'maps'];
+    const directories = ['logs', 'instances', 'credentials', 'maps', 'icons'];
 
     directories.forEach(dir => {
         const dirPath = Path.join(__dirname, dir);

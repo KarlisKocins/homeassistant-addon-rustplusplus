@@ -32,6 +32,7 @@ const RustAccount = require('../util/rustAccount');
 const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
 const UpkeepReport = require('../util/upkeepReport');
+const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
 
@@ -117,6 +118,15 @@ class WebServer {
                 if (/\.(?:html|js|css)$/i.test(filePath)) res.set('Cache-Control', 'no-cache');
             }
         }));
+        /* Item icons: the bundled ones, else downloaded once and cached (util/itemIcons.js). */
+        this.app.get('/images/items/:file', async (req, res, next) => {
+            const match = /^(.+)\.png$/.exec(req.params.file);
+            if (!match || !ItemIcons.isValidShortname(match[1])) return next();
+            const file = await ItemIcons.iconPath(match[1]);
+            if (!file) return res.status(404).end();
+            res.set('Cache-Control', 'public, max-age=604800');
+            res.sendFile(file);
+        });
         this.app.use('/images', Express.static(Path.join(__dirname, '..', 'resources', 'images')));
         /* three.js for the Genetics Lab's 3D planter, loaded on demand: the core module, the glTF and
            Draco loaders (with the two helpers GLTFLoader imports) and the Draco decoder. Nothing else. */
