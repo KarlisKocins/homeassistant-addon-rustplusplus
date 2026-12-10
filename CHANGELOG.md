@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.16.0 (2026-12-10)
+
+### Added
+
+- **Storage boxes look like the in-game loot window.** A storage monitor on a box (anything but a Tool
+  Cupboard) now shows its contents as a grid of slots with Rust's own item icons and amounts, blueprints
+  marked "BP", in Discord (as a picture in the message) and in the WebUI (Devices > Storage Monitors).
+  What changed since the box last changed gets a green +N or red -N, items taken out entirely show as
+  faded slots, and the message says when it changed.
+- **Icons for every Rust item.** The add-on downloads an item's icon the first time it is needed and
+  keeps it in `/data/icons`, so the repository ships no copies. Icons come from a Rust wiki that serves
+  Facepunch's 180 px item renders; only items listed in the add-on's item list are fetched. When an icon
+  can't be had, the slot shows the item's name. The WebUI serves them under `/images/items/`.
+
 ## v3.15.2 (2026-12-10)
 
 ### Changed

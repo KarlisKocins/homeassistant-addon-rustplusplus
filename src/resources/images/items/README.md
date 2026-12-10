@@ -15,3 +15,9 @@ unofficial and not endorsed by Facepunch.
 These copies were taken from the item renders on a Rust wiki page against its dark background and
 made transparent again, so their edges are tuned for dark backgrounds. Icons exported from the
 game files can replace them under the same names.
+
+## Other items
+
+Icons of all other items are not in the repository. `src/util/itemIcons.js` downloads each one the
+first time it is needed, on the machine the add-on runs on, from a Rust wiki that serves Facepunch's
+180 px item renders by shortname, and keeps it in `icons/` (`/data/icons` in Home Assistant).

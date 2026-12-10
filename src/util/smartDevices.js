@@ -31,6 +31,7 @@
 
 const Constants = require('./constants.js');
 const Keywords = require('./keywords.js');
+const StorageView = require('./storageView.js');
 const UpkeepView = require('./upkeepView.js');
 /* map.js and the Discord helpers load index.js, so they are required where they are used. */
 
@@ -471,7 +472,10 @@ function listDevices(client, guildId, serverId) {
             location: d.location || null, reachable: d.reachable !== false, image: d.image,
             itemCount: live[entityId] && Array.isArray(live[entityId].items) ? live[entityId].items.length : null,
             capacity: live[entityId] ? live[entityId].capacity || null : null,
-            upkeep: d.type === 'toolCupboard' ? UpkeepView.cardData(d, live[entityId] || null) : null
+            upkeep: d.type === 'toolCupboard' ? UpkeepView.cardData(d, live[entityId] || null) : null,
+            storage: d.type !== 'toolCupboard' && live[entityId] ? StorageView.cardData(live[entityId],
+                (itemId) => client.items && client.items.items[itemId],
+                StorageView.recordChange(StorageView.boxKey(guildId, serverId, entityId), live[entityId].items)) : null
         }))
     };
 }

@@ -8,6 +8,7 @@
 */
 
 import { renderUpkeepCard, renderUpkeepContents, tickUpkeepCards } from './upkeep-card.js';
+import { renderStorageGrid } from './storage-grid.js';
 
 const KINDS = [
     { key: 'switches', label: 'Smart Switches', single: 'Smart Switch', image: 'smart_switch.png' },
@@ -244,6 +245,7 @@ export class DevicesModalManager {
                 row.append(el('div', 'upkeep-contents-label', 'In the cupboard'), renderUpkeepContents(device.upkeep));
             }
         }
+        if (kind.key === 'storageMonitors' && device.storage) row.append(renderStorageGrid(device.storage));
         if (this.editing === device.entityId) row.append(this.renderEditForm(kind, device));
         return row;
     }

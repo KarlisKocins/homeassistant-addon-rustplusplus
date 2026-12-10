@@ -73,13 +73,14 @@ if bashio::config.has_value 'positions_retention_days'; then
 fi
 
 # Create target directories in persistent storage if they don't exist
-mkdir -p /data/credentials /data/instances /data/logs /data/maps
+mkdir -p /data/credentials /data/instances /data/logs /data/maps /data/icons
 
 # Create symlinks to persistent storage
 ln -sf /data/credentials /app/credentials
 ln -sf /data/instances /app/instances
 ln -sf /data/logs /app/logs
 ln -sf /data/maps /app/maps
+ln -sfn /data/icons /app/icons
 
 # Set log level
 bashio::log.info "Setting log level to: ${LOG_LEVEL}"
