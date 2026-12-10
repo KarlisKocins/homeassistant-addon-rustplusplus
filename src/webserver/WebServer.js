@@ -32,6 +32,7 @@ const RustAccount = require('../util/rustAccount');
 const TokenRenewal = require('../util/tokenRenewal');
 const { createRateLimitMiddleware } = require('./rateLimit');
 const UpkeepReport = require('../util/upkeepReport');
+const SmartDevices = require('../util/smartDevices');
 
 // Cache node-fetch import to avoid dynamic import on every request
 let _fetch = null;
@@ -608,68 +609,22 @@ class WebServer {
 
         /* Delete a switch */
         this.app.post('/api/switch/:guildId/:entityId/delete', async (req, res) => {
+            const { guildId, entityId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server' });
             try {
-                // Dynamic import to avoid circular dependencies
-                const DiscordTools = require('../discordTools/discordTools.js');
-                const DiscordMessages = require('../discordTools/discordMessages.js');
-
-                const { guildId, entityId } = req.params;
-                const instance = this.client.getInstance(guildId);
-                const rustplus = this.client.rustplusInstances[guildId];
-
-                if (!instance) {
-                    return res.status(404).json({ error: 'Guild not found' });
-                }
-
-                if (!rustplus || !rustplus.isOperational) {
-                    if (!instance.activeServer || instance.activeServer === null) {
-                        return res.status(404).json({ error: 'No active server' });
-                    }
-                }
-                const serverId = rustplus ? rustplus.serverId : instance.activeServer;
-                const server = instance.serverList[serverId];
-
-                if (!server || !server.switches.hasOwnProperty(entityId)) {
-                    return res.status(404).json({ error: 'Switch not found' });
-                }
-
-                // Delete Discord message
-                if (server.switches[entityId].messageId) {
-                    await DiscordTools.deleteMessageById(guildId, instance.channelId.switches,
-                        server.switches[entityId].messageId);
-                }
-
-                // Delete local object
-                delete server.switches[entityId];
-                require('../discordTools/discordMessages.js').refreshDevicePanels(guildId, serverId, 'switches');
-                const Client = require('../../index.js');
-                if (Client.ha) Client.ha.removeDiscovery(serverId, entityId, 'switch');
-
-                // Cleanup timeouts
-                if (rustplus && rustplus.currentSwitchTimeouts && rustplus.currentSwitchTimeouts[entityId]) {
-                    clearTimeout(rustplus.currentSwitchTimeouts[entityId]);
-                    delete rustplus.currentSwitchTimeouts[entityId];
-                }
-
-                // Update groups
-                for (const [groupId, content] of Object.entries(server.switchGroups)) {
-                    if (content.switches.includes(entityId.toString())) {
-                        server.switchGroups[groupId].switches = content.switches.filter(e => e !== entityId.toString());
-                        this.client.setInstance(guildId, instance);
-                        await DiscordMessages.sendSmartSwitchGroupMessage(guildId, serverId, groupId);
-                    }
-                }
-
-                this.client.setInstance(guildId, instance);
-
-                // Broadcast update to WebUI immediately
+                await SmartDevices.removeDevice(this.client, guildId, serverId, 'switches', entityId);
                 this.broadcastServerUpdate(guildId);
-
                 res.json({ success: true });
             } catch (error) {
+                if (error instanceof SmartDevices.DeviceError) {
+                    return res.status(error.status).json({ error: error.message, code: error.code });
+                }
                 res.status(500).json({ error: error.message });
             }
         });
+
+        this.setupDeviceRoutes();
 
         /* BattleMetrics Proxy to get full player list */
         this.app.get('/api/battlemetrics/players', async (req, res) => {
@@ -1320,6 +1275,85 @@ class WebServer {
 
         this.server.listen(this.port, () => {
             this.client.log(this.client.intlGet(null, 'infoCap'), `WebUI: server running on http://0.0.0.0:${this.port}`);
+        });
+    }
+
+    /* The server whose devices the WebUI manages: the connected one, else the guild's active one. */
+    deviceServerId(guildId) {
+        if (!isSafeObjectKey(guildId)) return null;
+        const rustplus = this.client.rustplusInstances[guildId];
+        if (rustplus && rustplus.isOperational && rustplus.serverId) return rustplus.serverId;
+        const instance = this.client.instances && hasOwn(this.client.instances, guildId) ?
+            this.client.getInstance(guildId) : null;
+        return instance && instance.activeServer && instance.serverList[instance.activeServer] ?
+            instance.activeServer : null;
+    }
+
+    /* Smart Switches, Smart Alarms and Storage Monitors: list, add by entity id, edit, remove.
+       Every change goes through src/util/smartDevices.js, the same code in-game pairing uses, so
+       Discord messages and Home Assistant entities follow. */
+    setupDeviceRoutes() {
+        const deviceAddRateLimit = createRateLimitMiddleware(
+            30, 5 * 60 * 1000, 'Too many devices added. Please try again later.');
+
+        const sendError = (res, error) => {
+            if (error instanceof SmartDevices.DeviceError) {
+                return res.status(error.status).json({ error: error.message, code: error.code });
+            }
+            this.client.log(this.client.intlGet(null, 'errorCap'), `WebUI devices: ${error.message}`, 'error');
+            return res.status(500).json({ error: 'Something went wrong.' });
+        };
+
+        this.app.get('/api/devices/:guildId', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            const rustplus = this.client.rustplusInstances[guildId];
+            res.json({
+                serverId: serverId,
+                serverName: instance.serverList[serverId]?.title || serverId,
+                connected: Boolean(rustplus && rustplus.isOperational && rustplus.serverId === serverId),
+                ...SmartDevices.listDevices(this.client, guildId, serverId)
+            });
+        });
+
+        this.app.post('/api/devices/:guildId/:kind', deviceAddRateLimit, async (req, res) => {
+            const { guildId, kind } = req.params;
+            if (!this.deviceServerId(guildId)) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            try {
+                const result = await SmartDevices.addDeviceById(this.client, guildId, kind, req.body?.entityId);
+                this.broadcastServerUpdate(guildId);
+                res.json({ success: true, entityId: result.entityId, kind: kind });
+            } catch (error) {
+                sendError(res, error);
+            }
+        });
+
+        this.app.post('/api/devices/:guildId/:kind/:entityId/edit', async (req, res) => {
+            const { guildId, kind, entityId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            try {
+                await SmartDevices.editDevice(this.client, guildId, serverId, kind, entityId, req.body || {});
+                this.broadcastServerUpdate(guildId);
+                res.json({ success: true });
+            } catch (error) {
+                sendError(res, error);
+            }
+        });
+
+        this.app.post('/api/devices/:guildId/:kind/:entityId/delete', async (req, res) => {
+            const { guildId, kind, entityId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            try {
+                await SmartDevices.removeDevice(this.client, guildId, serverId, kind, entityId);
+                this.broadcastServerUpdate(guildId);
+                res.json({ success: true });
+            } catch (error) {
+                sendError(res, error);
+            }
         });
     }
 

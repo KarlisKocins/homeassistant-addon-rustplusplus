@@ -78,6 +78,7 @@ const Methods = class {
             if (this.switchesManager && this.switchesManager.modal && this.switchesManager.modal.classList.contains('open')) {
                 this.switchesManager.fetchAndRender();
             }
+            if (this.devicesManager) this.devicesManager.onServerUpdate();
 
             // Update trackers modal if open
             if (this.trackersManager && this.trackersManager.modal && this.trackersManager.modal.classList.contains('open')) {
