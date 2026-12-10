@@ -1,4 +1,18 @@
 /* Raid Planner Manager for WebUI */
+import { itemIconUrl } from './upkeep-card.js';
+
+/*
+    Rust's own item icon for a structure or explosive (served by the add-on, see src/util/itemIcons.js),
+    with its emoji as the fallback when the icon can't be loaded (see wireIcons).
+*/
+function iconHtml(entry, className) {
+    if (!entry.item) return `<span class="${className}">${entry.icon}</span>`;
+    return `<span class="${className}"><img class="raid-icon-img" src="${itemIconUrl(entry.item)}" alt="" ` +
+        `data-fallback="${entry.icon}"></span>`;
+}
+
+const SULFUR_ICON = `<img class="raid-icon-img sulfur" src="${itemIconUrl('sulfur')}" alt="" data-fallback="🟡">`;
+
 export class RaidPlannerManager {
     constructor() {
         this.selectedItems = {};
@@ -8,78 +22,78 @@ export class RaidPlannerManager {
         // Source: rustlabs.com (as of 2024)
         this.structures = {
             'wood_wall': {
-                name: 'Wood Wall', icon: '🪵', hp: 250, category: 'walls',
+                name: 'Wood Wall', item: 'wood', icon: '🪵', hp: 250, category: 'walls',
                 costs: { c4: 1, rocket: 2, satchel: 3, expAmmo: 49, incRocket: 1 }
             },
             'stone_wall': {
-                name: 'Stone Wall', icon: '🧱', hp: 500, category: 'walls',
+                name: 'Stone Wall', item: 'stones', icon: '🧱', hp: 500, category: 'walls',
                 costs: { c4: 2, rocket: 4, satchel: 10, expAmmo: 185, incRocket: 0 }
             },
             'metal_wall': {
-                name: 'Metal Wall', icon: '🔩', hp: 1000, category: 'walls',
+                name: 'Metal Wall', item: 'metal.fragments', icon: '🔩', hp: 1000, category: 'walls',
                 costs: { c4: 4, rocket: 8, satchel: 23, expAmmo: 400, incRocket: 0 }
             },
             'hqm_wall': {
-                name: 'HQM Wall', icon: '💎', hp: 2000, category: 'walls',
+                name: 'HQM Wall', item: 'metal.refined', icon: '💎', hp: 2000, category: 'walls',
                 costs: { c4: 8, rocket: 15, satchel: 46, expAmmo: 799, incRocket: 0 }
             },
             'wood_door': {
-                name: 'Wooden Door', icon: '🚪', hp: 200, category: 'doors',
+                name: 'Wooden Door', item: 'door.hinged.wood', icon: '🚪', hp: 200, category: 'doors',
                 costs: { c4: 1, rocket: 1, satchel: 2, expAmmo: 19, incRocket: 1 }
             },
             'sheet_door': {
-                name: 'Sheet Metal Door', icon: '🚪', hp: 250, category: 'doors',
+                name: 'Sheet Metal Door', item: 'door.hinged.metal', icon: '🚪', hp: 250, category: 'doors',
                 costs: { c4: 1, rocket: 2, satchel: 4, expAmmo: 63, incRocket: 0 }
             },
             'armored_door': {
-                name: 'Armored Door', icon: '🛡️', hp: 800, category: 'doors',
+                name: 'Armored Door', item: 'door.hinged.toptier', icon: '🛡️', hp: 800, category: 'doors',
                 costs: { c4: 2, rocket: 4, satchel: 12, expAmmo: 200, incRocket: 0 }
             },
             'garage_door': {
-                name: 'Garage Door', icon: '🏗️', hp: 600, category: 'doors',
+                name: 'Garage Door', item: 'wall.frame.garagedoor', icon: '🏗️', hp: 600, category: 'doors',
                 costs: { c4: 2, rocket: 3, satchel: 9, expAmmo: 150, incRocket: 0 }
             },
             'ladder_hatch': {
-                name: 'Ladder Hatch', icon: '🪜', hp: 250, category: 'doors',
+                name: 'Ladder Hatch', item: 'floor.ladder.hatch', icon: '🪜', hp: 250, category: 'doors',
                 costs: { c4: 1, rocket: 2, satchel: 4, expAmmo: 63, incRocket: 0 }
             },
             'stone_foundation': {
-                name: 'Stone Foundation', icon: '🏠', hp: 500, category: 'building',
+                name: 'Stone Foundation', item: 'stones', icon: '🏠', hp: 500, category: 'building',
                 costs: { c4: 2, rocket: 4, satchel: 10, expAmmo: 185, incRocket: 0 }
             },
             'metal_foundation': {
-                name: 'Metal Foundation', icon: '🏢', hp: 1000, category: 'building',
+                name: 'Metal Foundation', item: 'metal.fragments', icon: '🏢', hp: 1000, category: 'building',
                 costs: { c4: 4, rocket: 8, satchel: 23, expAmmo: 400, incRocket: 0 }
             },
             'stone_floor': {
-                name: 'Stone Floor', icon: '⬜', hp: 500, category: 'building',
+                name: 'Stone Floor', item: 'stones', icon: '⬜', hp: 500, category: 'building',
                 costs: { c4: 2, rocket: 4, satchel: 10, expAmmo: 185, incRocket: 0 }
             },
             'metal_floor': {
-                name: 'Metal Floor', icon: '⬛', hp: 1000, category: 'building',
+                name: 'Metal Floor', item: 'metal.fragments', icon: '⬛', hp: 1000, category: 'building',
                 costs: { c4: 4, rocket: 8, satchel: 23, expAmmo: 400, incRocket: 0 }
             },
             'high_external_stone': {
-                name: 'High External Stone Wall', icon: '🏰', hp: 500, category: 'external',
+                name: 'High External Stone Wall', item: 'wall.external.high.stone', icon: '🏰', hp: 500, category: 'external',
                 costs: { c4: 2, rocket: 4, satchel: 10, expAmmo: 185, incRocket: 0 }
             },
             'high_external_wood': {
-                name: 'High External Wood Wall', icon: '🌲', hp: 500, category: 'external',
+                name: 'High External Wood Wall', item: 'wall.external.high', icon: '🌲', hp: 500, category: 'external',
                 costs: { c4: 1, rocket: 2, satchel: 3, expAmmo: 49, incRocket: 1 }
             },
             'tc': {
-                name: 'Tool Cupboard', icon: '📦', hp: 0, category: 'deployables',
+                name: 'Tool Cupboard', item: 'cupboard.tool', icon: '📦', hp: 0, category: 'deployables',
                 costs: { c4: 1, rocket: 1, satchel: 2, expAmmo: 30, incRocket: 0 }
             }
         };
 
         // Explosive crafting costs (sulfur required per unit)
         this.explosiveCosts = {
-            c4: { name: 'Timed Explosive (C4)', sulfur: 2200, icon: '💣' },
-            rocket: { name: 'Rocket', sulfur: 1400, icon: '🚀' },
-            satchel: { name: 'Satchel Charge', sulfur: 480, icon: '🎒' },
-            expAmmo: { name: 'Explosive 5.56 (x1)', sulfur: 25, icon: '🔫' },
-            incRocket: { name: 'Incendiary Rocket', sulfur: 610, icon: '🔥' }
+            c4: { name: 'Timed Explosive (C4)', sulfur: 2200, item: 'explosive.timed', icon: '💣' },
+            rocket: { name: 'Rocket', sulfur: 1400, item: 'ammo.rocket.basic', icon: '🚀' },
+            satchel: { name: 'Satchel Charge', sulfur: 480, item: 'explosive.satchel', icon: '🎒' },
+            expAmmo: { name: 'Explosive 5.56 (x1)', sulfur: 25, item: 'ammo.rifle.explosive', icon: '🔫' },
+            incRocket: { name: 'Incendiary Rocket', sulfur: 610, item: 'ammo.rocket.fire', icon: '🔥' }
         };
     }
 
@@ -130,7 +144,7 @@ export class RaidPlannerManager {
                 const qty = this.selectedItems[key] || 0;
                 html += `
                     <div class="raid-structure-item ${qty > 0 ? 'active' : ''}">
-                        <span class="raid-item-icon">${struct.icon}</span>
+                        ${iconHtml(struct, 'raid-item-icon')}
                         <span class="raid-item-name">${struct.name}</span>
                         <div class="raid-qty-controls">
                             <button class="raid-qty-btn minus" onclick="window.raidPlanner.changeQty('${key}', -1)">−</button>
@@ -157,7 +171,7 @@ export class RaidPlannerManager {
             for (const [key, qty] of Object.entries(this.selectedItems)) {
                 if (qty <= 0) continue;
                 const struct = this.structures[key];
-                html += `<div class="raid-selected-item">${struct.icon} ${struct.name} × ${qty}</div>`;
+                html += `<div class="raid-selected-item">${iconHtml(struct, 'raid-inline-icon')} ${struct.name} × ${qty}</div>`;
             }
             html += '</div>';
 
@@ -173,12 +187,12 @@ export class RaidPlannerManager {
                 html += `
                     <div class="raid-cost-card">
                         <div class="raid-cost-header">
-                            <span class="raid-cost-icon">${expData.icon}</span>
+                            ${iconHtml(expData, 'raid-cost-icon')}
                             <span class="raid-cost-name">${expData.name}</span>
                         </div>
                         <div class="raid-cost-amount">× ${count}</div>
                         <div class="raid-cost-sulfur">
-                            <span class="sulfur-icon">🟡</span>
+                            <span class="sulfur-icon">${SULFUR_ICON}</span>
                             <span>${sulfurTotal.toLocaleString()} sulfur</span>
                         </div>
                     </div>
@@ -193,9 +207,9 @@ export class RaidPlannerManager {
                     <div class="raid-cheapest">
                         <div class="raid-cheapest-title">💡 Cheapest Method</div>
                         <div class="raid-cheapest-method">
-                            ${this.explosiveCosts[cheapest.type].icon} ${cheapest.count}× ${this.explosiveCosts[cheapest.type].name}
+                            ${iconHtml(this.explosiveCosts[cheapest.type], 'raid-inline-icon')} ${cheapest.count}× ${this.explosiveCosts[cheapest.type].name}
                         </div>
-                        <div class="raid-cheapest-sulfur">🟡 ${cheapest.sulfur.toLocaleString()} total sulfur</div>
+                        <div class="raid-cheapest-sulfur">${SULFUR_ICON} ${cheapest.sulfur.toLocaleString()} total sulfur</div>
                     </div>
                 `;
             }
@@ -221,6 +235,15 @@ export class RaidPlannerManager {
         html += '</div>'; // layout
 
         this.container.innerHTML = html;
+        this.wireIcons(this.container);
+    }
+
+    /* An icon that fails to load is replaced by its emoji. */
+    wireIcons(root) {
+        for (const img of root.querySelectorAll('img.raid-icon-img[data-fallback]')) {
+            img.addEventListener('error', () => img.replaceWith(document.createTextNode(img.dataset.fallback)),
+                { once: true });
+        }
     }
 
     changeQty(key, delta) {
