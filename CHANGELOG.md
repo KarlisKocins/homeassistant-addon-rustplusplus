@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.15.1 (2026-12-10)
+
+### Changed
+
+- **Upkeep materials in colour.** On the Tool Cupboard upkeep card (Discord and WebUI) each material has
+  its own colour: stones grey, metal fragments blue, high quality metal teal, wood orange. The one that
+  runs out first gets a gold frame and a "FIRST OUT" tab, and the others are dimmed a little. The
+  Discord card also shows how much of each is in the cupboard and how long it lasts. The wall
+  display's per-day upkeep uses the same colours.
+
+### Fixed
+
+- The Discord Tool Cupboard message no longer lists the upkeep resources and the "learning" note twice:
+  the item list under the card now holds only the other items (and is left out when there are none).
+
 ## v3.15.0 (2026-12-10)
 
 ### Added

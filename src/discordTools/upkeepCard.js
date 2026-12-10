@@ -4,6 +4,7 @@
         Cost per 24 hours
         [stones] [frags] [HQM] [wood]
          x5,522   x3,045  x15   x173
+         in TC 5,330 ...
          lasts 23h ...
         Protected for 0d 15h 28m 48s
 
@@ -19,7 +20,7 @@ const { SANS_16_WHITE, SANS_32_WHITE } = require('jimp/fonts');
 const UpkeepView = require('../util/upkeepView.js');
 
 const WIDTH = 600;
-const HEIGHT = 306;
+const HEIGHT = 318;
 const ICON = 84;
 const ITEM_DIR = Path.join(__dirname, '..', 'resources', 'images', 'items');
 
@@ -102,7 +103,8 @@ function hoursText(hours) {
 
 /*
     PNG buffer for one TC. `data` is UpkeepView.cardData(...); `labels` holds the translated
-    texts: { title, contents, protectedFor and lasts (with {time}), firstOut, decaying, learning }.
+    texts: { title, contents, protectedFor and lasts (with {time}), inCupboard (with {count}), firstOut,
+    decaying, learning }.
 */
 async function render(data, labels, now = Math.floor(Date.now() / 1000)) {
     const { small, large, icons } = await loadAssets();
@@ -112,7 +114,7 @@ async function render(data, labels, now = Math.floor(Date.now() / 1000)) {
 
     const column = WIDTH / UpkeepView.CARD_ITEMS.length;
     const tileTop = 66;
-    const tileHeight = 172;
+    const tileHeight = 184;
     data.items.forEach((item, index) => {
         const x = column * index + 8;
         const w = column - 16;
@@ -129,11 +131,15 @@ async function render(data, labels, now = Math.floor(Date.now() / 1000)) {
         let value;
         if (data.ratesKnown) value = item.perDay === null ? '?' : `x${UpkeepView.count(item.perDay)}`;
         else value = `x${UpkeepView.count(item.amount)}`;
-        text(image, large, value, cx, tileTop + 100, rgb);
+        text(image, large, value, cx, tileTop + 94, rgb);
 
-        if (data.ratesKnown && item.perDay > 0 && item.hoursLeft !== null) {
-            text(image, small, labels.lasts.replace('{time}', hoursText(item.hoursLeft)), cx, tileTop + 140,
-                first ? COLOR.limiting : COLOR.note);
+        if (data.ratesKnown) {
+            text(image, small, labels.inCupboard.replace('{count}', UpkeepView.count(item.amount)), cx, tileTop + 130,
+                COLOR.count);
+            if (item.perDay > 0 && item.hoursLeft !== null) {
+                text(image, small, labels.lasts.replace('{time}', hoursText(item.hoursLeft)), cx, tileTop + 148,
+                    first ? COLOR.limiting : COLOR.note);
+            }
         }
 
         if (first) {

@@ -756,6 +756,7 @@
     "upkeepCardProtected": "Protected for {time}",
     "upkeepCardDecaying": "Decaying",
     "upkeepCardLasts": "lasts {time}",
+    "upkeepCardInCupboard": "in TC {count}",
     "upkeepCardFirstOut": "FIRST OUT",
     "upkeepCardLearning": "Learning the upkeep cost, about 2 hours",
     "upkeepTopUpFor": "Add for {time}",
