@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.15.2 (2026-12-10)
+
+### Changed
+
+- **Upkeep numbers say what they are.** Rust+ does not send the Tool Cupboard's upkeep cost, so the
+  card shows what the TC actually used. It is now titled "Used per 24 hours", a material the TC has
+  not taken yet says "not used yet" instead of a bare x0, and a note says the numbers can be below
+  the in-game cost (Rust only charges a block for upkeep after its decay delay ends, so new building
+  pays nothing at first). The protection time still comes straight from the game. The wall display
+  shows "used/day".
+
 ## v3.15.1 (2026-12-10)
 
 ### Changed

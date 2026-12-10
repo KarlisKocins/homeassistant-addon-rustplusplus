@@ -230,7 +230,7 @@ const Methods = class {
                     style="color:${/^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : 'inherit'}"><img
                     src="${esc(itemIconUrl(item.shortname))}" alt="${esc(item.name)}"
                     title="${esc(item.name)}${item.first ? ' (runs out first)' : ''}">${esc(formatCount(item.perDay))}</span>`).join('')}
-                    <em>/day</em></div>` : '';
+                    <em>used/day</em></div>` : '';
             return `<div class="wall-tc ${level}">
                 <div class="wall-name">${esc(tc.name)}${tc.location ? ` <span>${esc(tc.location)}</span>` : ''}</div>
                 <div class="wall-runway">${esc(value)}</div>

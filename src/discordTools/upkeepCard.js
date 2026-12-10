@@ -1,7 +1,7 @@
 /*
     The Tool Cupboard upkeep card for Discord: a PNG drawn like the game's own TC panel.
 
-        Cost per 24 hours
+        Used per 24 hours
         [stones] [frags] [HQM] [wood]
          x5,522   x3,045  x15   x173
          in TC 5,330 ...
@@ -140,6 +140,9 @@ async function render(data, labels, now = Math.floor(Date.now() / 1000)) {
                 text(image, small, labels.lasts.replace('{time}', hoursText(item.hoursLeft)), cx, tileTop + 148,
                     first ? COLOR.limiting : COLOR.note);
             }
+            else if (item.perDay === 0 && labels.notUsed) {
+                text(image, small, labels.notUsed, cx, tileTop + 148, COLOR.note);
+            }
         }
 
         if (first) {
@@ -160,6 +163,7 @@ async function render(data, labels, now = Math.floor(Date.now() / 1000)) {
     }
 
     if (!data.ratesKnown) text(image, small, labels.learning, WIDTH / 2, tileTop + tileHeight + 6, COLOR.note);
+    else if (labels.usedNote) text(image, small, labels.usedNote, WIDTH / 2, tileTop + tileHeight + 6, COLOR.note);
 
     const runway = data.expiry ? data.expiry - now : 0;
     if (data.decaying || runway <= 0) {
