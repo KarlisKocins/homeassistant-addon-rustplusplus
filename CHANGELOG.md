@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.17.0 (2026-12-10)
+
+### Added
+
+- **Recipe cards with item icons.** `/craft`, `/recycle` and `/research` answer with a picture of the
+  recipe in the loot-window style: ingredients + ... > result for crafting (amounts multiplied by the
+  quantity), the item > what the recycler gives for recycling (chances shown as a percentage), and the
+  item + research table scrap > blueprint for research. The craft time, the workbench scrap and the
+  calculated recycle breakdown stay as text. The Recycle button on a storage monitor shows what the box
+  turns into the same way. If the picture can't be drawn, the old text lists are used.
+
 ## v3.16.0 (2026-12-10)
 
 ### Added

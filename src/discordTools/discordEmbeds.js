@@ -593,7 +593,8 @@ module.exports = {
         });
     },
 
-    getStorageMonitorRecycleEmbed: function (guildId, serverId, entityId, items) {
+    /* `withImage`: the recipe card (recipe.png) shows what comes out instead of the lists. */
+    getStorageMonitorRecycleEmbed: function (guildId, serverId, entityId, items, withImage = false) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
         const grid = entity.location !== null ? ` (${entity.location})` : '';
@@ -612,6 +613,11 @@ module.exports = {
             description: `**${Client.client.intlGet(guildId, 'name')}** ` +
                 `\`${entity.name}${grid}\`\n**ID** \`${entityId}\``
         });
+
+        if (withImage) {
+            embed.setImage('attachment://recipe.png');
+            return embed;
+        }
 
         if (itemName === '') itemName = Client.client.intlGet(guildId, 'empty');
         if (itemQuantity === '') itemQuantity = Client.client.intlGet(guildId, 'empty');
@@ -1039,7 +1045,8 @@ module.exports = {
         });
     },
 
-    getCraftEmbed: function (guildId, craftDetails, quantity) {
+    /* `withImage`: the recipe card (recipeCard.js) is attached as recipe.png and replaces the lists. */
+    getCraftEmbed: function (guildId, craftDetails, quantity, withImage = false) {
         let title = '';
         let description = '';
 
@@ -1060,6 +1067,16 @@ module.exports = {
             quantities += `${item.quantity * quantity}\n`;
         }
 
+        if (withImage) {
+            return module.exports.getEmbed({
+                title: title,
+                description: description,
+                color: Constants.COLOR_DEFAULT,
+                timestamp: true,
+                image: 'attachment://recipe.png'
+            });
+        }
+
         return module.exports.getEmbed({
             title: title,
             description: description,
@@ -1071,7 +1088,8 @@ module.exports = {
         });
     },
 
-    getResearchEmbed: function (guildId, researchDetails) {
+    /* `withImage`: the recipe card shows the item, the research table scrap and the blueprint. */
+    getResearchEmbed: function (guildId, researchDetails, withImage = false) {
         let typeString = '', scrapString = '';
         if (researchDetails[2].researchTable !== null) {
             typeString += `${Client.client.intlGet(guildId, 'researchTable')}\n`;
@@ -1088,13 +1106,15 @@ module.exports = {
             title: `${researchDetails[1].name}`,
             color: Constants.COLOR_DEFAULT,
             timestamp: true,
+            ...(withImage ? { image: 'attachment://recipe.png' } : {}),
             fields: [
                 { name: Client.client.intlGet(guildId, 'type'), value: typeString, inline: true },
                 { name: Client.client.intlGet(guildId, 'scrap'), value: scrapString, inline: true }]
         });
     },
 
-    getRecycleEmbed: function (guildId, recycleDetails, quantity, recyclerType) {
+    /* `withImage`: the recipe card (recipe.png) shows the yield; the calculated breakdown stays as text. */
+    getRecycleEmbed: function (guildId, recycleDetails, quantity, recyclerType, withImage = false) {
         let title = quantity === 1 ? `${recycleDetails[1].name}` : `${recycleDetails[1].name} x${quantity}`;
         title += ` (${Client.client.intlGet(guildId, recyclerType)})`;
 
@@ -1112,6 +1132,18 @@ module.exports = {
         for (const item of recycleData[recyclerType]) {
             items1 += `${Client.client.items.getName(item.itemId)}\n`;
             quantities1 += `${item.quantity}\n`;
+        }
+
+        if (withImage) {
+            return module.exports.getEmbed({
+                title: title,
+                color: Constants.COLOR_DEFAULT,
+                timestamp: true,
+                image: 'attachment://recipe.png',
+                fields: [
+                    { name: Client.client.intlGet(guildId, 'calculated'), value: items1 || '\u200B', inline: true },
+                    { name: '\u200B', value: quantities1 || '\u200B', inline: true }]
+            });
         }
 
         return module.exports.getEmbed({

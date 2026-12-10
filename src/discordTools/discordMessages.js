@@ -30,6 +30,8 @@ const DiscordTools = require('./discordTools.js');
 const Scrape = require('../util/scrape.js');
 const UpkeepCard = require('./upkeepCard.js');
 const StorageCard = require('./storageCard.js');
+const RecipeCard = require('./recipeCard.js');
+const RecipeView = require('../util/recipeView.js');
 const StorageView = require('../util/storageView.js');
 const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView.js');
@@ -436,12 +438,15 @@ module.exports = {
 
     sendStorageMonitorRecycleMessage: async function (guildId, serverId, entityId, items) {
         const instance = Client.client.getInstance(guildId);
+        const card = items['recycler'] && items['recycler'].length > 0 ?
+            await module.exports.getRecipeCardFile(lookup => RecipeView.recycled(lookup, items['recycler'])) : null;
 
         const content = {
-            embeds: [DiscordEmbeds.getStorageMonitorRecycleEmbed(guildId, serverId, entityId, items)],
+            embeds: [DiscordEmbeds.getStorageMonitorRecycleEmbed(guildId, serverId, entityId, items, card !== null)],
             components: [DiscordButtons.getRecycleDeleteButton()],
             files: [new Discord.AttachmentBuilder(
-                Path.join(__dirname, '..', 'resources/images/electrics/recycler.png'))]
+                Path.join(__dirname, '..', 'resources/images/electrics/recycler.png')),
+            ...(card ? [card] : [])]
         }
 
         return await module.exports.sendMessage(guildId, content, null, instance.channelId.storageMonitors);
@@ -800,9 +805,32 @@ module.exports = {
         await Client.client.interactionEditReply(interaction, content);
     },
 
+    /*
+        A recipe card (recipeCard.js) as recipe.png from RecipeView data, or null when it can't be drawn.
+        `build(lookup)` returns the RecipeView data.
+    */
+    getRecipeCardFile: async function (build) {
+        try {
+            const data = build((itemId) => Client.client.items.items[itemId]);
+            const all = [...data.inputs, ...data.outputs];
+            const icons = await ItemIcons.iconPaths(all.map(e => e.shortname).filter(Boolean));
+            const withIcon = (list) => list.map(e => ({ ...e, icon: e.shortname ? icons[e.shortname] : null }));
+            const buffer = await RecipeCard.render({
+                inputs: withIcon(data.inputs), outputs: withIcon(data.outputs), joiner: data.joiner
+            });
+            return new Discord.AttachmentBuilder(buffer, { name: 'recipe.png' });
+        }
+        catch (e) {
+            Client.client.log(Client.client.intlGet(null, 'errorCap'), `Recipe card: ${e.message}`, 'error');
+            return null;
+        }
+    },
+
     sendCraftMessage: async function (interaction, craftDetails, quantity) {
+        const card = await module.exports.getRecipeCardFile(lookup => RecipeView.craft(lookup, craftDetails, quantity));
         const content = {
-            embeds: [DiscordEmbeds.getCraftEmbed(interaction.guildId, craftDetails, quantity)],
+            embeds: [DiscordEmbeds.getCraftEmbed(interaction.guildId, craftDetails, quantity, card !== null)],
+            ...(card ? { files: [card] } : {}),
             ephemeral: true
         }
 
@@ -810,8 +838,12 @@ module.exports = {
     },
 
     sendResearchMessage: async function (interaction, researchDetails) {
+        const scrapId = Client.client.items.getIdByName('Scrap');
+        const card = await module.exports.getRecipeCardFile(lookup =>
+            RecipeView.research(lookup, researchDetails, scrapId));
         const content = {
-            embeds: [DiscordEmbeds.getResearchEmbed(interaction.guildId, researchDetails)],
+            embeds: [DiscordEmbeds.getResearchEmbed(interaction.guildId, researchDetails, card !== null)],
+            ...(card ? { files: [card] } : {}),
             ephemeral: true
         }
 
@@ -819,8 +851,12 @@ module.exports = {
     },
 
     sendRecycleMessage: async function (interaction, recycleDetails, quantity, recyclerType) {
+        const card = await module.exports.getRecipeCardFile(lookup =>
+            RecipeView.recycle(lookup, recycleDetails, quantity, recyclerType));
         const content = {
-            embeds: [DiscordEmbeds.getRecycleEmbed(interaction.guildId, recycleDetails, quantity, recyclerType)],
+            embeds: [DiscordEmbeds.getRecycleEmbed(interaction.guildId, recycleDetails, quantity, recyclerType,
+                card !== null)],
+            ...(card ? { files: [card] } : {}),
             ephemeral: true
         }
 
