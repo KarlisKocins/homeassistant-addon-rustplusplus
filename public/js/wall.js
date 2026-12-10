@@ -15,6 +15,7 @@ import {
     addTimeSample, gameRate, untilPhaseChange, newAlarmTriggers, formatDuration, runwayLevel,
     burnInOffset, wallSignature
 } from './wall-math.js';
+import { itemIconUrl, formatCount } from './upkeep-card.js';
 
 const Methods = class {
     isWallMode() {
@@ -224,9 +225,14 @@ const Methods = class {
             let value = '?';
             if (level === 'decaying') value = 'Decaying';
             else if (level !== 'unknown') value = formatDuration(tc.expiry - nowSeconds);
+            const perDay = Array.isArray(tc.perDay) && tc.perDay.length > 0 ?
+                `<div class="wall-upkeep">${tc.perDay.map(item => `<span><img src="${esc(itemIconUrl(item.shortname))}"
+                    alt="${esc(item.name)}" title="${esc(item.name)}">${esc(formatCount(item.perDay))}</span>`).join('')}
+                    <em>/day</em></div>` : '';
             return `<div class="wall-tc ${level}">
                 <div class="wall-name">${esc(tc.name)}${tc.location ? ` <span>${esc(tc.location)}</span>` : ''}</div>
                 <div class="wall-runway">${esc(value)}</div>
+                ${perDay}
             </div>`;
         }).join('') || '<div class="wall-empty">No Tool Cupboard monitors</div>';
 

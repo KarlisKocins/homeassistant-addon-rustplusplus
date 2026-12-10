@@ -7,6 +7,7 @@
     as its accent, a `###` title, the thumbnail as a section accessory, fields as text, the image
     as a media gallery, the footer and timestamp as small text, and the button rows inside the
     container. Message `content` (an @everyone ping) becomes a text display above the container.
+    A payload with `imageFirst: true` puts the image right under the header, before the fields.
 
     The client's send, reply and edit helpers (DiscordBot.js) convert every payload, so cards and
     slash command replies change in one place. A payload with `classicEmbed: true` stays an embed.
@@ -192,8 +193,15 @@ function separator(divider = true) {
     return new Discord.SeparatorBuilder().setDivider(divider).setSpacing(Discord.SeparatorSpacingSize.Small);
 }
 
+function addImage(container, data) {
+    if (data.image && data.image.url) {
+        container.addMediaGalleryComponents(new Discord.MediaGalleryBuilder()
+            .addItems(new Discord.MediaGalleryItemBuilder().setURL(data.image.url)));
+    }
+}
+
 /* One embed as a container. `rows` (action rows) go at the bottom of it. */
-function containerFromEmbed(embed, budget, rows = []) {
+function containerFromEmbed(embed, budget, rows = [], imageFirst = false) {
     const data = embedData(embed);
     const container = new Discord.ContainerBuilder();
     if (data.color !== undefined && data.color !== null) container.setAccentColor(data.color);
@@ -220,8 +228,10 @@ function containerFromEmbed(embed, budget, rows = []) {
         container.addTextDisplayComponents(textDisplay(headText));
     }
 
+    if (imageFirst) addImage(container, data);
+
     const blocks = fieldBlocks(Array.isArray(data.fields) ? data.fields : []);
-    let first = true;
+    let first = !imageFirst;
     for (const block of blocks) {
         const text = budget.take(block);
         if (!text) break;
@@ -230,10 +240,7 @@ function containerFromEmbed(embed, budget, rows = []) {
         container.addTextDisplayComponents(textDisplay(text));
     }
 
-    if (data.image && data.image.url) {
-        container.addMediaGalleryComponents(new Discord.MediaGalleryBuilder()
-            .addItems(new Discord.MediaGalleryItemBuilder().setURL(data.image.url)));
-    }
+    if (!imageFirst) addImage(container, data);
 
     if (footer !== '') {
         if (headText || blocks.length > 0) container.addSeparatorComponents(separator(false));
@@ -275,7 +282,7 @@ function convert(payload, options = {}) {
     if (payload.classicEmbed) return classic(payload);
     if (isV2Payload(payload)) return payload;
 
-    const { embeds, content, components, ephemeral, flags, allowedMentions, tts, classicEmbed, ...rest } = payload;
+    const { embeds, content, components, ephemeral, flags, allowedMentions, tts, classicEmbed, imageFirst, ...rest } = payload;
     const budget = new Budget(TEXT_BUDGET);
     const out = [];
 
@@ -286,7 +293,7 @@ function convert(payload, options = {}) {
 
     const rows = (Array.isArray(components) ? components : []).filter(Boolean);
     embeds.forEach((embed, index) => {
-        out.push(containerFromEmbed(embed, budget, index === embeds.length - 1 ? rows : []));
+        out.push(containerFromEmbed(embed, budget, index === embeds.length - 1 ? rows : [], Boolean(imageFirst)));
     });
 
     const bits = flagsOf(flags);
@@ -304,8 +311,8 @@ function convert(payload, options = {}) {
 
 /* The payload without the classicEmbed marker (discord.js would reject it). */
 function classic(payload) {
-    if (!payload || typeof payload !== 'object' || !('classicEmbed' in payload)) return payload;
-    const { classicEmbed, ...rest } = payload;
+    if (!payload || typeof payload !== 'object' || !('classicEmbed' in payload || 'imageFirst' in payload)) return payload;
+    const { classicEmbed, imageFirst, ...rest } = payload;
     return rest;
 }
 

@@ -328,6 +328,20 @@ There are two ways to open the WebUI:
 - **Through Home Assistant (recommended)**: use the add-on's **Open Web UI** button or the sidebar panel (ingress). No extra login is needed — Home Assistant's own authentication protects it.
 - **Directly** at `http://HOME_ASSISTANT_IP:<webui_port>`: a login is required. Set `webui_password` in the configuration, or use the random access token printed prominently in the add-on log at startup (a new token is generated on every restart until a password is set).
 
+**Devices.** The **Devices** button in the WebUI header lists the Smart Switches, Smart Alarms and
+Storage Monitors of the connected server. You can edit a device's name (and an alarm's message,
+in-game command and @everyone mention), remove it, or add one by its entity ID. Rust+ has no way to
+pair a device from outside the game: pairing it in-game with the Rust+ app is still the normal way.
+Adding by ID is for a device whose ID you already know, for example one you removed or one a
+teammate paired; the bot asks the server about that ID first and only saves it when the server answers
+with a device of that type. Every change also updates the Discord channels and Home Assistant.
+
+**Tool Cupboard upkeep.** A Tool Cupboard monitor shows its upkeep like the game's TC panel, in the
+Discord storage monitor message and in the Devices panel: the cost per 24 hours of stones, metal
+fragments, high quality metal and wood with their icons, and how long the base is protected. Rust+
+does not send the upkeep cost, so the add-on estimates it from how fast the cupboard empties; it
+appears after about 2 hours of tracking.
+
 **Reaching the WebUI from the internet.** The add-on uses the host network, so the WebUI port is open on
 every network interface of the Home Assistant machine. Keep it that way only on your home network:
 

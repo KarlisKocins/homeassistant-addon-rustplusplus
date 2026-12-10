@@ -1,5 +1,39 @@
 # Changelog
 
+## v3.15.0 (2026-12-10)
+
+### Added
+
+- **Tool Cupboard upkeep with item icons, like in game.** A Tool Cupboard's storage monitor message in
+  Discord now carries a card drawn like the game's TC panel: "Cost per 24 hours" with the icons and
+  amounts of stones, metal fragments, high quality metal and wood, and "Protected for 0d 15h 28m 48s"
+  in green (amber under 6 hours, red when decaying). The resource that runs out first is amber. The
+  card is redrawn every time the monitor updates; the live countdown stays in the text above it.
+- The WebUI **Devices** panel shows the same card for each Tool Cupboard, with how long each resource
+  lasts, a "first out" badge, a countdown that ticks every second and what is in the cupboard. The wall
+  display's Tool Cupboard tiles show the upkeep per day with icons.
+- Rust+ does not send the upkeep cost, so it is estimated from how fast the cupboard empties (as
+  `!upkeep` already did). Until about 2 hours of data are in, the card shows what is in the cupboard
+  and says it is still learning.
+- The four item icons are Facepunch's own (`src/resources/images/items/`, see the README there).
+
+## v3.14.0 (2026-12-10)
+
+### Added
+
+- **Devices in the WebUI.** A new **Devices** panel lists the connected server's Smart Switches, Smart
+  Alarms and Storage Monitors in three tabs. Edit a device's name (alarms: also the message, in-game
+  command and @everyone mention; Tool Cupboards: the @everyone decay mention), remove it, or add one by
+  entity ID. Rust+ cannot pair a device from outside the game, so adding by ID asks the server about
+  the entity first and only saves it when the server answers with the right device type; a wrong type,
+  unknown ID or duplicate gets a clear message. Adds, edits and removals send or delete the Discord
+  message and the Home Assistant entity, exactly like pairing in-game and the Discord buttons.
+
+### Changed
+
+- In-game pairing (both notification listeners) and the WebUI now share one implementation in
+  `src/util/smartDevices.js` instead of three copies of each pairing function.
+
 ## v3.13.1 (2026-12-10)
 
 ### Fixed
