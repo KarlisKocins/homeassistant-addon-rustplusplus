@@ -165,6 +165,8 @@ module.exports = {
                 title: Client.client.intlGet(guildId, 'upkeepCardTitle'),
                 contents: Client.client.intlGet(guildId, 'upkeepCardContents'),
                 protectedFor: Client.client.intlGet(guildId, 'upkeepCardProtected', { time: '{time}' }),
+                lasts: Client.client.intlGet(guildId, 'upkeepCardLasts', { time: '{time}' }),
+                firstOut: Client.client.intlGet(guildId, 'upkeepCardFirstOut'),
                 decaying: Client.client.intlGet(guildId, 'upkeepCardDecaying'),
                 learning: Client.client.intlGet(guildId, 'upkeepCardLearning')
             });

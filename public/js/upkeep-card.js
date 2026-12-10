@@ -1,6 +1,7 @@
 /*
     Tool Cupboard upkeep card, like the game's own TC panel: cost per 24 hours of stones, metal
-    fragments, high quality metal and wood with their icons, how long each lasts, and a live
+    fragments, high quality metal and wood with their icons, each in its own colour (the first to
+    run out framed in gold, the rest dimmed), how long each lasts, and a live
     "Protected for 0d 15h 28m 48s". The data is UpkeepView.cardData from the add-on
     (src/util/upkeepView.js). Built with textContent only.
 */
@@ -68,10 +69,11 @@ export function renderUpkeepCard(upkeep) {
             'learning the upkeep cost, about 2 hours')
     );
 
-    const items = el('div', 'upkeep-items');
+    const items = el('div', `upkeep-items${upkeep.ratesKnown && upkeep.limiting ? ' has-limiting' : ''}`);
     for (const item of upkeep.items) {
         const limiting = upkeep.ratesKnown && item.shortname === upkeep.limiting;
         const cell = el('div', `upkeep-item${limiting ? ' limiting' : ''}`);
+        if (item.color) cell.style.setProperty('--material', item.color);
         if (limiting) cell.append(el('span', 'upkeep-badge', 'First out'));
         let value = `×${formatCount(item.amount)}`;
         let sub = '';
@@ -116,6 +118,7 @@ export function renderUpkeepContents(upkeep) {
     const strip = el('div', 'upkeep-contents');
     for (const item of upkeep.items) {
         const slot = el('div', 'upkeep-slot');
+        if (item.color) slot.style.setProperty('--material', item.color);
         slot.append(icon(item.shortname, item.name), el('span', null, formatCount(item.amount)));
         strip.append(slot);
     }

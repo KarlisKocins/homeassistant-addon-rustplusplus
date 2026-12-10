@@ -226,8 +226,10 @@ const Methods = class {
             if (level === 'decaying') value = 'Decaying';
             else if (level !== 'unknown') value = formatDuration(tc.expiry - nowSeconds);
             const perDay = Array.isArray(tc.perDay) && tc.perDay.length > 0 ?
-                `<div class="wall-upkeep">${tc.perDay.map(item => `<span><img src="${esc(itemIconUrl(item.shortname))}"
-                    alt="${esc(item.name)}" title="${esc(item.name)}">${esc(formatCount(item.perDay))}</span>`).join('')}
+                `<div class="wall-upkeep">${tc.perDay.map(item => `<span class="${item.first ? 'first' : ''}"
+                    style="color:${/^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : 'inherit'}"><img
+                    src="${esc(itemIconUrl(item.shortname))}" alt="${esc(item.name)}"
+                    title="${esc(item.name)}${item.first ? ' (runs out first)' : ''}">${esc(formatCount(item.perDay))}</span>`).join('')}
                     <em>/day</em></div>` : '';
             return `<div class="wall-tc ${level}">
                 <div class="wall-name">${esc(tc.name)}${tc.location ? ` <span>${esc(tc.location)}</span>` : ''}</div>

@@ -755,6 +755,8 @@
     "upkeepCardContents": "In the cupboard",
     "upkeepCardProtected": "Protected for {time}",
     "upkeepCardDecaying": "Decaying",
+    "upkeepCardLasts": "lasts {time}",
+    "upkeepCardFirstOut": "FIRST OUT",
     "upkeepCardLearning": "Learning the upkeep cost, about 2 hours",
     "upkeepTopUpFor": "Add for {time}",
     "upkeepLow": "{device} has {hours}h of upkeep left!",
