@@ -337,10 +337,12 @@ teammate paired; the bot asks the server about that ID first and only saves it w
 with a device of that type. Every change also updates the Discord channels and Home Assistant.
 
 **Tool Cupboard upkeep.** A Tool Cupboard monitor shows its upkeep like the game's TC panel, in the
-Discord storage monitor message and in the Devices panel: the cost per 24 hours of stones, metal
-fragments, high quality metal and wood with their icons, and how long the base is protected. Rust+
-does not send the upkeep cost, so the add-on estimates it from how fast the cupboard empties; it
-appears after about 2 hours of tracking.
+Discord storage monitor message and in the Devices panel: how much stones, metal fragments, high
+quality metal and wood the cupboard used per 24 hours, with their icons, and how long the base is
+protected. Rust+ does not send the upkeep cost, so the add-on measures how fast the cupboard empties;
+it appears after about 2 hours of tracking. Rust only charges a block after its decay delay ends, so
+new building pays nothing at first and the measured use can be below the in-game cost (a material
+shows "not used yet" until the TC takes some). The protection time comes straight from the game.
 
 **Reaching the WebUI from the internet.** The add-on uses the host network, so the WebUI port is open on
 every network interface of the Home Assistant machine. Keep it that way only on your home network:

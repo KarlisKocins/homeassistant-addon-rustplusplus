@@ -64,8 +64,8 @@ export function renderUpkeepCard(upkeep) {
     const card = el('div', 'upkeep-card');
     const head = el('div', 'upkeep-head');
     head.append(
-        el('span', 'upkeep-title', upkeep.ratesKnown ? 'Cost per 24 hours' : 'In the cupboard'),
-        el('span', 'upkeep-note', upkeep.ratesKnown ? 'estimated from what the TC used' :
+        el('span', 'upkeep-title', upkeep.ratesKnown ? 'Used per 24 hours' : 'In the cupboard'),
+        el('span', 'upkeep-note', upkeep.ratesKnown ? 'what the TC actually used, can be below the in-game cost' :
             'learning the upkeep cost, about 2 hours')
     );
 
@@ -80,7 +80,7 @@ export function renderUpkeepCard(upkeep) {
         if (upkeep.ratesKnown) {
             value = item.perDay === null ? '?' : `×${formatCount(item.perDay)}`;
             sub = item.perDay > 0 && item.hoursLeft !== null ? `lasts ${formatHours(item.hoursLeft)}` :
-                item.perDay === 0 ? 'not used' : '';
+                item.perDay === 0 ? 'not used yet' : '';
         }
         cell.append(icon(item.shortname, item.name), el('div', 'upkeep-count', value));
         if (sub) cell.append(el('div', 'upkeep-sub', sub));

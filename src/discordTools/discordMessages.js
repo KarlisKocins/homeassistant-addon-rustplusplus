@@ -169,7 +169,9 @@ module.exports = {
                 inCupboard: Client.client.intlGet(guildId, 'upkeepCardInCupboard', { count: '{count}' }),
                 firstOut: Client.client.intlGet(guildId, 'upkeepCardFirstOut'),
                 decaying: Client.client.intlGet(guildId, 'upkeepCardDecaying'),
-                learning: Client.client.intlGet(guildId, 'upkeepCardLearning')
+                learning: Client.client.intlGet(guildId, 'upkeepCardLearning'),
+                notUsed: Client.client.intlGet(guildId, 'upkeepCardNotUsed'),
+                usedNote: Client.client.intlGet(guildId, 'upkeepCardUsedNote')
             });
             return new Discord.AttachmentBuilder(buffer, { name: 'upkeep.png' });
         }
