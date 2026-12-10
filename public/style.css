@@ -6919,3 +6919,16 @@ body.wall-mode .wall-alarm:not([hidden]) {
     color: #8b8f86;
     margin-top: 0.4rem;
 }
+
+/* Raid planner item icons (public/js/raid-planner.js): Rust's own icons, emoji when they can't load. */
+.raid-icon-img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.raid-item-icon { width: 32px; }
+.raid-cost-icon .raid-icon-img { width: 34px; height: 34px; }
+.raid-inline-icon .raid-icon-img { width: 22px; height: 22px; }
+.raid-icon-img.sulfur { width: 18px; height: 18px; }

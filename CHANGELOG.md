@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.17.1 (2026-12-10)
+
+### Changed
+
+- **Raid planner with Rust item icons.** The WebUI raid planner shows the game's own icons for doors,
+  hatches, high external walls, the Tool Cupboard, C4, rockets, satchels, explosive ammo and sulfur
+  instead of emoji. Walls, foundations and floors show their building material. If an icon can't be
+  loaded, the old emoji is shown.
+
 ## v3.17.0 (2026-12-10)
 
 ### Added
