@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const Client = require('../../index.js');
+const CustomId = require('../util/customId.js');
 const TextInput = require('./discordTextInputs.js');
 
 module.exports = {
@@ -36,7 +37,7 @@ module.exports = {
     getServerEditModal(guildId, serverId) {
         const instance = Client.client.getInstance(guildId);
         const server = instance.serverList[serverId];
-        const identifier = JSON.stringify({ "serverId": serverId });
+        const identifier = CustomId.encode({ "serverId": serverId });
 
         const modal = module.exports.getModal({
             customId: `ServerEdit${identifier}`,
@@ -60,7 +61,7 @@ module.exports = {
     getSmartSwitchEditModal(guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].switches[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         const modal = module.exports.getModal({
             customId: `SmartSwitchEdit${identifier}`,
@@ -112,7 +113,7 @@ module.exports = {
     getGroupEditModal(guildId, serverId, groupId) {
         const instance = Client.client.getInstance(guildId);
         const group = instance.serverList[serverId].switchGroups[groupId];
-        const identifier = JSON.stringify({ "serverId": serverId, "groupId": groupId });
+        const identifier = CustomId.encode({ "serverId": serverId, "groupId": groupId });
 
         const modal = module.exports.getModal({
             customId: `GroupEdit${identifier}`,
@@ -142,7 +143,7 @@ module.exports = {
     getGroupAddSwitchModal(guildId, serverId, groupId) {
         const instance = Client.client.getInstance(guildId);
         const group = instance.serverList[serverId].switchGroups[groupId];
-        const identifier = JSON.stringify({ "serverId": serverId, "groupId": groupId });
+        const identifier = CustomId.encode({ "serverId": serverId, "groupId": groupId });
 
         const modal = module.exports.getModal({
             customId: `GroupAddSwitch${identifier}`,
@@ -164,7 +165,7 @@ module.exports = {
     getGroupRemoveSwitchModal(guildId, serverId, groupId) {
         const instance = Client.client.getInstance(guildId);
         const group = instance.serverList[serverId].switchGroups[groupId];
-        const identifier = JSON.stringify({ "serverId": serverId, "groupId": groupId });
+        const identifier = CustomId.encode({ "serverId": serverId, "groupId": groupId });
 
         const modal = module.exports.getModal({
             customId: `GroupRemoveSwitch${identifier}`,
@@ -186,7 +187,7 @@ module.exports = {
     getSmartAlarmEditModal(guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].alarms[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         const modal = module.exports.getModal({
             customId: `SmartAlarmEdit${identifier}`,
@@ -222,7 +223,7 @@ module.exports = {
     getStorageMonitorEditModal(guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         const modal = module.exports.getModal({
             customId: `StorageMonitorEdit${identifier}`,
@@ -246,7 +247,7 @@ module.exports = {
     getTrackerEditModal(guildId, trackerId) {
         const instance = Client.client.getInstance(guildId);
         const tracker = instance.trackers[trackerId];
-        const identifier = JSON.stringify({ "trackerId": trackerId });
+        const identifier = CustomId.encode({ "trackerId": trackerId });
 
         const modal = module.exports.getModal({
             customId: `TrackerEdit${identifier}`,
@@ -289,7 +290,7 @@ module.exports = {
     getTrackerAddPlayerModal(guildId, trackerId) {
         const instance = Client.client.getInstance(guildId);
         const tracker = instance.trackers[trackerId];
-        const identifier = JSON.stringify({ "trackerId": trackerId });
+        const identifier = CustomId.encode({ "trackerId": trackerId });
 
         const modal = module.exports.getModal({
             customId: `TrackerAddPlayer${identifier}`,
@@ -316,7 +317,7 @@ module.exports = {
     getTrackerRemovePlayerModal(guildId, trackerId) {
         const instance = Client.client.getInstance(guildId);
         const tracker = instance.trackers[trackerId];
-        const identifier = JSON.stringify({ "trackerId": trackerId });
+        const identifier = CustomId.encode({ "trackerId": trackerId });
 
         const modal = module.exports.getModal({
             customId: `TrackerRemovePlayer${identifier}`,

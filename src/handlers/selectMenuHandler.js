@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const CustomId = require('../util/customId.js');
 const SettingsPanel = require('../discordTools/settingsPanel.js');
 const DiscordSelectMenus = require('../discordTools/discordSelectMenus.js');
 const DiscordTools = require('../discordTools/discordTools.js');
@@ -138,7 +139,7 @@ module.exports = async (client, interaction) => {
         interaction.customId.startsWith('GroupPanelManage')) {
         /* ⚙ on a device panel: show that device's full card to the member who asked. */
         const isSwitch = interaction.customId.startsWith('SwitchPanelManage');
-        const ids = JSON.parse(interaction.customId.replace('SwitchPanelManage', '').replace('GroupPanelManage', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SwitchPanelManage', '').replace('GroupPanelManage', ''), instance);
         const server = instance.serverList[ids.serverId];
         const deviceId = interaction.values[0];
         const devices = server ? (isSwitch ? server.switches : server.switchGroups) : null;
@@ -159,14 +160,14 @@ module.exports = async (client, interaction) => {
         DiscordMessages.refreshDevicePanels(guildId, ids.serverId, isSwitch ? 'switches' : 'groups');
     }
     else if (interaction.customId.startsWith('IncidentGroup')) {
-        const ids = JSON.parse(interaction.customId.replace('IncidentGroup', ''));
+        const ids = CustomId.decode(interaction.customId.replace('IncidentGroup', ''), instance);
         await interaction.deferReply({ flags: Discord.MessageFlags.Ephemeral });
         const answer = await require('./alarmTriggerHandler.js').incidentAction(client, guildId, ids.serverId,
             'group', interaction.user, interaction.values[0]);
         await client.interactionEditReply(interaction, { content: answer || '✅' });
     }
     else if (interaction.customId.startsWith('AlarmMode')) {
-        const ids = JSON.parse(interaction.customId.replace('AlarmMode', ''));
+        const ids = CustomId.decode(interaction.customId.replace('AlarmMode', ''), instance);
         const server = instance.serverList[ids.serverId];
         const AlarmModes = require('../util/alarmModes.js');
 
@@ -199,7 +200,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartAlarmMessage(guildId, ids.serverId, ids.entityId, interaction);
     }
     else if (interaction.customId.startsWith('AutoDayNightOnOff')) {
-        const ids = JSON.parse(interaction.customId.replace('AutoDayNightOnOff', ''));
+        const ids = CustomId.decode(interaction.customId.replace('AutoDayNightOnOff', ''), instance);
         const server = instance.serverList[ids.serverId];
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {

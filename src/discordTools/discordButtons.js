@@ -21,6 +21,7 @@
 const Discord = require('discord.js');
 
 const Constants = require('../util/constants.js');
+const CustomId = require('../util/customId.js');
 const Client = require('../../index.js');
 
 const SUCCESS = Discord.ButtonStyle.Success;
@@ -46,7 +47,7 @@ module.exports = {
     getServerButtons: function (guildId, serverId, state = null) {
         const instance = Client.client.getInstance(guildId);
         const server = instance.serverList[serverId];
-        const identifier = JSON.stringify({ "serverId": serverId });
+        const identifier = CustomId.encode({ "serverId": serverId });
 
         if (state === null) {
             if (instance.activeServer === serverId && Client.client.activeRustplusInstances[guildId]) {
@@ -147,7 +148,7 @@ module.exports = {
     getSmartSwitchButtons: function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].switches[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         return new Discord.ActionRowBuilder().addComponents(
             module.exports.getButton({
@@ -170,7 +171,7 @@ module.exports = {
     },
 
     getSmartSwitchGroupButtons: function (guildId, serverId, groupId) {
-        const identifier = JSON.stringify({ "serverId": serverId, "groupId": groupId });
+        const identifier = CustomId.encode({ "serverId": serverId, "groupId": groupId });
 
         return [
             new Discord.ActionRowBuilder().addComponents(
@@ -211,7 +212,7 @@ module.exports = {
     getSmartAlarmButtons: function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].alarms[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         return new Discord.ActionRowBuilder().addComponents(
             module.exports.getButton({
@@ -241,7 +242,7 @@ module.exports = {
     getStorageMonitorToolCupboardButtons: function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         return new Discord.ActionRowBuilder().addComponents(
             module.exports.getButton({
@@ -267,7 +268,7 @@ module.exports = {
     },
 
     getStorageMonitorContainerButton: function (guildId, serverId, entityId) {
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         return new Discord.ActionRowBuilder().addComponents(
             module.exports.getButton({
@@ -402,7 +403,7 @@ module.exports = {
     getTrackerButtons: function (guildId, trackerId) {
         const instance = Client.client.getInstance(guildId);
         const tracker = instance.trackers[trackerId];
-        const identifier = JSON.stringify({ "trackerId": trackerId });
+        const identifier = CustomId.encode({ "trackerId": trackerId });
 
         return [
             new Discord.ActionRowBuilder().addComponents(

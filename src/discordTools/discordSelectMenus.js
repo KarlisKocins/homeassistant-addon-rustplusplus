@@ -24,6 +24,7 @@ const Path = require('path');
 
 const Client = require('../../index.js');
 const Constants = require('../util/constants.js');
+const CustomId = require('../util/customId.js');
 const Languages = require('../util/languages.js');
 
 module.exports = {
@@ -222,7 +223,7 @@ module.exports = {
     getSmartSwitchSelectMenu: function (guildId, serverId, entityId) {
         const instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].switches[entityId];
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
 
         const autoSetting = Client.client.intlGet(guildId, 'autoSettingCap');
         const off = Client.client.intlGet(guildId, 'offCap');
@@ -332,7 +333,7 @@ module.exports = {
         const intl = (key) => Client.client.intlGet(guildId, key);
         const entity = Client.client.getInstance(guildId).serverList[serverId].alarms[entityId];
         const mode = require('../util/alarmModes.js').modeOf(entity);
-        const identifier = JSON.stringify({ "serverId": serverId, "entityId": entityId });
+        const identifier = CustomId.encode({ "serverId": serverId, "entityId": entityId });
         const choices = [
             { value: 'alarm', emoji: '🔔', label: intl('alarmModeAlarm'), description: intl('alarmModeAlarmDesc') },
             { value: 'incident', emoji: '🚨', label: intl('alarmModeIncident'), description: intl('alarmModeIncidentDesc') },

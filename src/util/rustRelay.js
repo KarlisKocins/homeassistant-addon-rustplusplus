@@ -105,10 +105,10 @@ function tokenStatus(token, now = Date.now()) {
    Pairing: which server entry does a notification belong to?
    --------------------------------------------------------------------------------------------- */
 
-/* Discord component custom ids embed the server key and are capped at 100 characters. The longest
-   one (the Smart Switch auto mode menu) is 98 characters with a 42-character key, so the part of
-   the key derived from a relay id is limited to 36 characters. Anything longer or with unusual
-   characters is replaced by a short hash; the full id stays in relayServerId. */
+/* Keep relay-derived keys short and plain: they end up in entity ids, MQTT topics and Discord
+   custom ids (see util/customId.js, which shortens long keys further). Anything longer than 36
+   characters or with unusual characters is replaced by a short hash; the full id stays in
+   relayServerId. */
 function relayKeyPart(relayServerId) {
     const id = `${relayServerId}`;
     if (id.length <= 36 && /^[A-Za-z0-9_-]+$/.test(id)) return id;

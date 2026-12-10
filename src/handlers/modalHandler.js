@@ -22,6 +22,7 @@ const Discord = require('discord.js');
 
 const Battlemetrics = require('../structures/Battlemetrics');
 const Constants = require('../util/constants.js');
+const CustomId = require('../util/customId.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const { clampOffsetMinutes } = require('../util/dayNight.js');
 const Keywords = require('../util/keywords.js');
@@ -88,7 +89,7 @@ module.exports = async (client, interaction) => {
     }
 
     if (interaction.customId.startsWith('ServerEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('ServerEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('ServerEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
         const battlemetricsId = interaction.fields.getTextInputValue('ServerBattlemetricsId');
 
@@ -124,7 +125,7 @@ module.exports = async (client, interaction) => {
         client.battlemetricsIntervalCounter = 0;
     }
     else if (interaction.customId.startsWith('SmartSwitchEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartSwitchEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartSwitchEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
         const smartSwitchName = interaction.fields.getTextInputValue('SmartSwitchName');
         const smartSwitchCommand = interaction.fields.getTextInputValue('SmartSwitchCommand');
@@ -176,7 +177,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartSwitchMessage(guildId, ids.serverId, ids.entityId);
     }
     else if (interaction.customId.startsWith('GroupEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
         const groupName = interaction.fields.getTextInputValue('GroupName');
         const groupCommand = interaction.fields.getTextInputValue('GroupCommand');
@@ -202,7 +203,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartSwitchGroupMessage(interaction.guildId, ids.serverId, ids.groupId);
     }
     else if (interaction.customId.startsWith('GroupAddSwitch')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupAddSwitch', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupAddSwitch', ''), instance);
         const server = instance.serverList[ids.serverId];
         const switchId = interaction.fields.getTextInputValue('GroupAddSwitchId');
 
@@ -228,7 +229,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartSwitchGroupMessage(interaction.guildId, ids.serverId, ids.groupId);
     }
     else if (interaction.customId.startsWith('GroupRemoveSwitch')) {
-        const ids = JSON.parse(interaction.customId.replace('GroupRemoveSwitch', ''));
+        const ids = CustomId.decode(interaction.customId.replace('GroupRemoveSwitch', ''), instance);
         const server = instance.serverList[ids.serverId];
         const switchId = interaction.fields.getTextInputValue('GroupRemoveSwitchId');
 
@@ -249,7 +250,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartSwitchGroupMessage(interaction.guildId, ids.serverId, ids.groupId);
     }
     else if (interaction.customId.startsWith('SmartAlarmEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('SmartAlarmEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('SmartAlarmEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
         const smartAlarmName = interaction.fields.getTextInputValue('SmartAlarmName');
         const smartAlarmMessage = interaction.fields.getTextInputValue('SmartAlarmMessage');
@@ -281,7 +282,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendSmartAlarmMessage(interaction.guildId, ids.serverId, ids.entityId);
     }
     else if (interaction.customId.startsWith('StorageMonitorEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('StorageMonitorEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('StorageMonitorEdit', ''), instance);
         const server = instance.serverList[ids.serverId];
         const storageMonitorName = interaction.fields.getTextInputValue('StorageMonitorName');
 
@@ -305,7 +306,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendStorageMonitorMessage(interaction.guildId, ids.serverId, ids.entityId);
     }
     else if (interaction.customId.startsWith('TrackerEdit')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerEdit', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerEdit', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
         const trackerName = interaction.fields.getTextInputValue('TrackerName');
         /* Not in the modal when Steam drives the trackers. */
@@ -356,7 +357,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendTrackerMessage(interaction.guildId, ids.trackerId);
     }
     else if (interaction.customId.startsWith('TrackerAddPlayer')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerAddPlayer', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerAddPlayer', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
         const id = interaction.fields.getTextInputValue('TrackerAddPlayerId');
 
@@ -418,7 +419,7 @@ module.exports = async (client, interaction) => {
         await DiscordMessages.sendTrackerMessage(interaction.guildId, ids.trackerId);
     }
     else if (interaction.customId.startsWith('TrackerRemovePlayer')) {
-        const ids = JSON.parse(interaction.customId.replace('TrackerRemovePlayer', ''));
+        const ids = CustomId.decode(interaction.customId.replace('TrackerRemovePlayer', ''), instance);
         const tracker = instance.trackers[ids.trackerId];
         const id = interaction.fields.getTextInputValue('TrackerRemovePlayerId');
 

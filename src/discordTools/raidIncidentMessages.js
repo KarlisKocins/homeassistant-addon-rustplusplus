@@ -14,6 +14,7 @@ const Path = require('path');
 
 const ComponentsV2 = require('./componentsV2.js');
 const Constants = require('../util/constants.js');
+const CustomId = require('../util/customId.js');
 const RaidIncident = require('../util/raidIncident.js');
 const AlarmModes = require('../util/alarmModes.js');
 
@@ -96,7 +97,7 @@ function buildCard(client, guildId, serverId, incident, now = Date.now()) {
 
     const components = [];
     if (!ended) {
-        const identifier = JSON.stringify({ serverId: serverId });
+        const identifier = CustomId.encode({ serverId: serverId });
         components.push(new Discord.ActionRowBuilder().addComponents(
             new Discord.ButtonBuilder().setCustomId(`IncidentAck${identifier}`)
                 .setLabel(intl('incidentOnIt')).setEmoji('🙋').setStyle(Discord.ButtonStyle.Success),
