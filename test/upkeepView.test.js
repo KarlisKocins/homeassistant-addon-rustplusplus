@@ -90,7 +90,7 @@ test('the Discord card renders a PNG of the card size', async () => {
     const { entity, state, now } = tc();
     const labels = {
         title: 'Cost per 24 hours', contents: 'In the cupboard', protectedFor: 'Protected for {time}',
-        decaying: 'Decaying', learning: 'Learning'
+        lasts: 'lasts {time}', inCupboard: 'in TC {count}', firstOut: 'FIRST OUT', decaying: 'Decaying', learning: 'Learning'
     };
     for (const data of [UpkeepView.cardData(entity, state, now),
         UpkeepView.cardData({ upkeepHistory: [] }, { ...state, expiry: 0 }, now)]) {

@@ -372,12 +372,15 @@ module.exports = {
                 instance.serverList[serverId].storageMonitors[entityId].upkeep = `${upkeepTime}`;
             }
             description += `\n**${Client.client.intlGet(guildId, 'upkeep')}** ${upkeep}`;
-            description += module.exports.getUpkeepRunwayText(guildId, entity, items, expiry, !upkeepImage);
+            /* The upkeep card shows the first-out resource, the cost per day and the learning note. */
+            if (!upkeepImage) description += module.exports.getUpkeepRunwayText(guildId, entity, items, expiry);
             Client.client.setInstance(guildId, instance);
         }
 
         let itemName = '', itemQuantity = '', storageItems = new Object();
         for (const item of items) {
+            /* The upkeep card already shows the upkeep resources in the cupboard. */
+            if (upkeepImage && !item.itemIsBlueprint && Upkeep.UPKEEP_ITEM_IDS.includes(`${item.itemId}`)) continue;
             if (storageItems.hasOwnProperty(item.itemId)) {
                 storageItems[item.itemId] += item.quantity;
             }
@@ -391,6 +394,8 @@ module.exports = {
             itemQuantity += `\`${quantity}\`\n`;
         }
 
+        /* With the upkeep card, the list holds only the other items and is left out when there are none. */
+        const listItems = !upkeepImage || itemName !== '';
         if (itemName === '') itemName = Client.client.intlGet(guildId, 'empty');
         if (itemQuantity === '') itemQuantity = Client.client.intlGet(guildId, 'empty');
 
@@ -401,19 +406,18 @@ module.exports = {
             thumbnail: `attachment://${entity.image}`,
             ...(upkeepImage ? { image: 'attachment://upkeep.png' } : {}),
             footer: { text: `${entity.server}` },
-            fields: [
+            fields: listItems ? [
                 { name: Client.client.intlGet(guildId, 'item'), value: itemName, inline: true },
                 { name: Client.client.intlGet(guildId, 'quantity'), value: itemQuantity, inline: true }
-            ],
+            ] : [],
             timestamp: true
         });
     },
 
     /*
         Extra TC lines: the resource that runs out first and the upkeep per day (empty until known).
-        `perDayLine` false leaves out the per-day line (the upkeep card shows it).
     */
-    getUpkeepRunwayText: function (guildId, entity, items, expiry, perDayLine = true) {
+    getUpkeepRunwayText: function (guildId, entity, items, expiry) {
         const now = Math.floor(Date.now() / 1000);
         const summary = Upkeep.summarize(entity.upkeepHistory, now, expiry, items);
         if (!summary.ratesKnown) {
@@ -427,7 +431,7 @@ module.exports = {
         const perDay = Upkeep.UPKEEP_ITEM_IDS
             .filter(id => summary.perDay[id] > 0)
             .map(id => `\`${summary.perDay[id]} ${Client.client.items.getName(id)}\``);
-        if (perDayLine && perDay.length > 0) {
+        if (perDay.length > 0) {
             text += `\n**${Client.client.intlGet(guildId, 'upkeepPerDay')}** ${perDay.join(' ')}`;
         }
         return text;

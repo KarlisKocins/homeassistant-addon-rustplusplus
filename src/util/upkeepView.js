@@ -7,12 +7,12 @@
 
 const Upkeep = require('./upkeep.js');
 
-/* In the game's order: stones, metal fragments, high quality metal, wood. */
+/* In the game's order: stones, metal fragments, high quality metal, wood. Each has its own colour. */
 const CARD_ITEMS = [
-    { itemId: '-2099697608', shortname: 'stones', name: 'Stones' },
-    { itemId: '69511070', shortname: 'metal.fragments', name: 'Metal Fragments' },
-    { itemId: '317398316', shortname: 'metal.refined', name: 'High Quality Metal' },
-    { itemId: '-151838493', shortname: 'wood', name: 'Wood' }
+    { itemId: '-2099697608', shortname: 'stones', name: 'Stones', color: '#b9bec6' },
+    { itemId: '69511070', shortname: 'metal.fragments', name: 'Metal Fragments', color: '#6fa8dc' },
+    { itemId: '317398316', shortname: 'metal.refined', name: 'High Quality Metal', color: '#4fd1c5' },
+    { itemId: '-151838493', shortname: 'wood', name: 'Wood', color: '#d08a4a' }
 ];
 
 /*
@@ -20,7 +20,7 @@ const CARD_ITEMS = [
     ({ items, expiry, capacity }) or null. Returns null when the TC can't be read.
 
     { expiry, runway, decaying, ratesKnown, limiting: shortname | null,
-      items: [{ itemId, shortname, name, amount, perDay: number | null, hoursLeft: number | null }] }
+      items: [{ itemId, shortname, name, color, amount, perDay: number | null, hoursLeft: number | null }] }
 
     perDay is null while the rate is still being learned; 0 means the base does not use it.
 */
@@ -43,6 +43,7 @@ function cardData(entity, state, now = Math.floor(Date.now() / 1000)) {
                 itemId: item.itemId,
                 shortname: item.shortname,
                 name: item.name,
+                color: item.color,
                 amount: amount,
                 perDay: perDay === undefined ? null : perDay,
                 hoursLeft: perDay > 0 ? amount / perDay * 24 : null

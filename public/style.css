@@ -6669,17 +6669,24 @@ body.wall-mode .wall-alarm:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.5rem;
-    margin-top: 0.6rem;
+    margin-top: 0.9rem;
 }
 
 .upkeep-item {
+    --material: #b9bec6;
     position: relative;
-    background: #121311;
-    border: 1px solid #2b2d29;
+    background: linear-gradient(color-mix(in srgb, var(--material) 9%, #121311), #121311);
+    border: 1px solid color-mix(in srgb, var(--material) 25%, #2b2d29);
+    border-bottom: 4px solid var(--material);
     border-radius: 8px;
-    padding: 0.5rem 0.3rem 0.4rem;
+    padding: 0.55rem 0.3rem 0.4rem;
     text-align: center;
     min-width: 0;
+    transition: opacity 0.2s;
+}
+
+.upkeep-items.has-limiting .upkeep-item:not(.limiting) {
+    opacity: 0.72;
 }
 
 .upkeep-icon {
@@ -6691,7 +6698,7 @@ body.wall-mode .wall-alarm:not([hidden]) {
 .upkeep-count {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #e3ddcf;
+    color: var(--material, #e3ddcf);
 }
 
 .upkeep-sub {
@@ -6701,17 +6708,23 @@ body.wall-mode .wall-alarm:not([hidden]) {
 }
 
 .upkeep-item.limiting {
-    border-color: #c98a1c;
+    border: 2px solid #f0b232;
+    border-bottom: 4px solid var(--material);
+    background: linear-gradient(color-mix(in srgb, var(--material) 18%, #121311), #121311);
+    box-shadow: 0 0 0 1px rgba(240, 178, 50, 0.35), 0 0 14px rgba(240, 178, 50, 0.35);
 }
 
-.upkeep-item.limiting .upkeep-count {
+.upkeep-item.limiting .upkeep-sub {
     color: #f0b232;
+    font-weight: 700;
 }
 
 .upkeep-badge {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
     font-size: 0.6rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -6766,6 +6779,7 @@ body.wall-mode .wall-alarm:not([hidden]) {
     height: 58px;
     background: #121317;
     border: 1px solid #2a2d33;
+    border-bottom: 3px solid var(--material, #2a2d33);
     border-radius: 6px;
     display: flex;
     align-items: center;
@@ -6815,6 +6829,11 @@ body.wall-mode .wall-alarm:not([hidden]) {
     width: 24px;
     height: 24px;
     object-fit: contain;
+}
+
+.wall-upkeep span.first {
+    color: #f0b232;
+    border-bottom: 2px solid #f0b232;
 }
 
 .wall-upkeep em {
