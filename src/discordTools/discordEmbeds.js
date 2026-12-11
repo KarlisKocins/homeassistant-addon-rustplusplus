@@ -996,7 +996,7 @@ module.exports = {
 
     getHelpEmbed: function (guildId) {
         const repository = 'https://github.com/alexemanuelol/rustplusplus';
-        const credentials = `${repository}/blob/master/docs/credentials.md`;
+        const credentials = 'https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/docs/installation.md#step-7-link-your-rust-account-steam';
         const pairServer = `${repository}/blob/master/docs/pair_and_connect_to_server.md`;
         const commands = `${repository}/blob/master/docs/commands.md`;
 
