@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.19.1 (2026-12-11)
+
+### Fixed
+
+- **Rust++ dashboard tiles showed only the server name.** Home Assistant puts the server (device) name in
+  front of every entity name, so on the tiles "Rustafied.com - EU Long - ..." cut off the part that matters.
+  Each tile now shows the entity's own name (Player Count, Night, the teammate's name, the Tool Cupboard's
+  name, ...), or the name you gave it in Home Assistant. Press *Create or update the Rust++ dashboard* in the
+  WebUI again to get the new names.
+
 ## v3.19.0 (2026-12-11)
 
 ### Added
