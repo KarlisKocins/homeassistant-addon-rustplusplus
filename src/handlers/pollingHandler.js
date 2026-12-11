@@ -89,5 +89,15 @@ module.exports = {
         await StorageMonitorHandler.handler(rustplus, client);
         await SmartAlarmHandler.handler(rustplus, client);
         await require('./alarmTriggerHandler.js').tick(rustplus, client);
+
+        /* Home Assistant: in-game time, teammates, Tool Cupboards (only what changed). */
+        if (Client.ha && typeof Client.ha.publishLive === 'function') {
+            try {
+                Client.ha.publishLive(rustplus);
+            }
+            catch (e) {
+                rustplus.log('HA', `Could not publish live entities: ${e.message}`, 'error');
+            }
+        }
     },
 };

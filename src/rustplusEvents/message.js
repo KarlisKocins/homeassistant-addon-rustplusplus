@@ -180,6 +180,7 @@ async function messageBroadcastEntityChangedSmartSwitch(rustplus, client, messag
             entityId: entityId,
             value: active,
             guildId: rustplus.guildId,
+            serverId: rustplus.serverId,
             serverIp: rustplus.server,
             port: rustplus.port,
             type: 'smart_switch'
@@ -236,6 +237,7 @@ async function messageBroadcastEntityChangedStorageMonitor(rustplus, client, mes
                 entityId: entityId,
                 value: rustplus.storageMonitors[entityId],
                 guildId: rustplus.guildId,
+                serverId: rustplus.serverId,
                 serverIp: rustplus.server,
                 port: rustplus.port,
                 type: 'storage_monitor'
@@ -288,6 +290,7 @@ async function updateToolCupboard(rustplus, client, message) {
             entityId: entityId,
             value: rustplus.storageMonitors[entityId],
             guildId: rustplus.guildId,
+            serverId: rustplus.serverId,
             serverIp: rustplus.server,
             port: rustplus.port,
             type: 'storage_monitor'

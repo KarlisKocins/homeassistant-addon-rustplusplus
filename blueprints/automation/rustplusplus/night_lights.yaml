@@ -1,0 +1,75 @@
+blueprint:
+  name: Rust++ in-game night lights
+  description: >
+    Follows the Rust day and night cycle with real lights: at in-game sunset the lights go to a dim,
+    warm "night" level, at sunrise back to normal. Pick the "Night" binary sensor that the Rust++
+    add-on makes for your Rust server.
+  domain: automation
+  source_url: https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/night_lights.yaml
+  input:
+    night:
+      name: Night sensor
+      description: The "Night" binary sensor of your Rust server (under the Rust server device).
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    lights:
+      name: Lights
+      selector:
+        target:
+          entity:
+            domain: light
+    night_brightness:
+      name: Night brightness
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    day_brightness:
+      name: Day brightness
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    only_when_online:
+      name: Only while a teammate is online
+      description: Optional. The "Teammates online" sensor; the lights only change while it is above 0.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+
+mode: restart
+
+variables:
+  only_when_online: !input only_when_online
+  night_brightness: !input night_brightness
+  day_brightness: !input day_brightness
+
+trigger:
+  - platform: state
+    entity_id: !input night
+    from:
+      - "on"
+      - "off"
+    to:
+      - "on"
+      - "off"
+
+condition:
+  - condition: template
+    value_template: "{{ only_when_online | length == 0 or states(only_when_online) | int(0) > 0 }}"
+
+action:
+  - service: light.turn_on
+    target: !input lights
+    data:
+      brightness_pct: "{{ night_brightness if trigger.to_state.state == 'on' else day_brightness }}"
+      color_temp_kelvin: "{{ 2200 if trigger.to_state.state == 'on' else 4000 }}"
+      transition: 5

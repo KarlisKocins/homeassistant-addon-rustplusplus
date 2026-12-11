@@ -23,6 +23,16 @@ const DiscordMessages = require('../discordTools/discordMessages.js');
 module.exports = async function (rustplus, client, message) {
     await DiscordMessages.sendTeamChatMessage(rustplus.guildId, message);
 
+    /* Home Assistant: the server's Team chat message event entity */
+    const Client = require('../../index.js');
+    if (Client.ha && typeof Client.ha.publishChatEvent === 'function') {
+        Client.ha.publishChatEvent(rustplus.serverId, {
+            name: message.name,
+            steam_id: message.steamId.toString(),
+            message: message.message
+        });
+    }
+
     // Track chat message in statistics database
     if (client.statisticsTracker) {
         client.statisticsTracker.trackChatMessage(

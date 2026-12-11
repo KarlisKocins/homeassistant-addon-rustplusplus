@@ -291,7 +291,8 @@ async function addStorageMonitor(client, guildId, serverId, entityId, serverName
         Client.ha.publishStorageMonitorDiscovery(serverId, entityId, entity.name, guildId);
 
         if (rustplus && rustplus.serverId === serverId && rustplus.storageMonitors?.[entityId]) {
-            Client.ha.publishState(serverId, entityId, rustplus.storageMonitors[entityId]);
+            Client.ha.publishState(serverId, entityId,
+                require('./haLive.js').storageState(rustplus.storageMonitors[entityId]));
         }
     }
     return true;

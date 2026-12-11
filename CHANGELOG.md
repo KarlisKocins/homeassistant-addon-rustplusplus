@@ -1,5 +1,36 @@
 # Changelog
 
+## v3.19.0 (2026-12-11)
+
+### Added
+
+- **Much more of the game in Home Assistant.** Next to the smart devices, each Rust server device now has:
+  - a sensor per **teammate**: `online`, `afk`, `dead` or `offline`, with grid, monument, leader, AFK minutes
+    and spawn, death and offline times as attributes. Teammates who leave the team are removed.
+  - **In-game time**, **Night** (on at in-game night), **Next sunrise or sunset** (a timestamp),
+    **Wipe started** and **Teammates online**.
+  - **Rust+ connected**, which stays readable when the server connection is down.
+  - a **"<name> protected until"** timestamp sensor for every Tool Cupboard (empty while decaying), with
+    hours left, the resource that runs out first and the materials as attributes.
+  - three **event entities**: **Raid** (`started`, `ended` with a summary), **Team** (`died`, `came_online`,
+    `went_offline`, `went_afk`, `joined`, `left`) and **Team chat message**.
+  - a **Team chat** notify entity: `notify.send_message` to it writes in the in-game team chat.
+  - the server **Map** as an image entity (with monument icons, as on Discord).
+- **A ready-made Rust++ dashboard.** The new *Home Assistant* window in the WebUI creates (or updates) a
+  "Rust++" dashboard in the Home Assistant sidebar with one page per server: server and time, team, Tool
+  Cupboards, raid and team activity, the map, switches, alarms and storage monitors. *Show YAML* gives the
+  same dashboard to paste into one of your own. The add-on now asks for Home Assistant API access
+  (`homeassistant_api`) for this: it reads the entity ids from Home Assistant's registry and saves the
+  dashboard.
+- **Three new blueprints:** Tool Cupboard upkeep low (phone alert under a number of hours or when it
+  starts decaying), teammate alerts (phone and/or a speaker when a teammate dies, comes online, ...), and
+  in-game night lights (lights dim at Rust sunset and come back at sunrise).
+
+### Fixed
+
+- Storage monitor sensors showed `<built-in method items ...>` instead of a value: the template read the
+  Jinja dict's `items` method. The state is now the total number of items, the contents stay attributes.
+
 ## v3.18.1 (2026-12-11)
 
 ### Added

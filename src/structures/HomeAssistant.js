@@ -3,7 +3,15 @@
 */
 
 const axios = require('axios');
+const crypto = require('crypto');
+const fs = require('fs');
 const mqtt = require('mqtt');
+const Path = require('path');
+
+const HaLive = require('../util/haLive.js');
+
+/* Kept small: the map goes over MQTT as one retained JPEG. */
+const MAP_IMAGE_SIZE = 1024;
 
 class HomeAssistant {
     constructor(client) {
@@ -11,6 +19,14 @@ class HomeAssistant {
         this.mqttClient = null;
         this.connected = false;
         this.discoveredEntities = new Set();
+
+        /* Last payload per state topic, so a poll only publishes what changed. Cleared on every
+           broker connect so retained values are written again. */
+        this.lastPayloads = new Map();
+        /* serverId -> Set of teammate steamIds with a published discovery config. */
+        this.teamMembers = new Map();
+        /* serverId -> Set of storage monitor entityIds with a "protected until" sensor. */
+        this.toolCupboards = new Map();
 
         // Supervisor token for REST API
         this.supervisorToken = process.env.SUPERVISOR_TOKEN;
@@ -75,6 +91,9 @@ class HomeAssistant {
         this.mqttClient.on('connect', () => {
             console.log('[HA] Connected to MQTT broker.');
             this.connected = true;
+            this.lastPayloads.clear();
+            this.teamMembers.clear();
+            this.toolCupboards.clear();
 
             this.mqttClient.publish(this.bridgeAvailabilityTopic, 'online', { qos: 1, retain: true });
 
@@ -266,6 +285,12 @@ class HomeAssistant {
 
         const serverId = parts[1];
         const entityId = parts[2];
+
+        if (entityId === HaLive.TEAM_CHAT_ID) {
+            this.sendTeamChat(serverId, payload);
+            return;
+        }
+
         const command = payload.toUpperCase();
 
         console.log(`[HA] Received command for ${serverId}/${entityId}: ${command}`);
@@ -367,7 +392,10 @@ class HomeAssistant {
             name: name,
             unique_id: uniqueId,
             state_topic: `${this.devicePrefix}/${serverId}/${entityId}/state`,
-            value_template: '{{ value_json.items }}',
+            /* value_json.items would be the dict's items() method in Jinja, not the list. */
+            value_template: '{{ value_json.total if value_json.total is defined else none }}',
+            unit_of_measurement: 'items',
+            icon: 'mdi:package-variant-closed',
             json_attributes_topic: `${this.devicePrefix}/${serverId}/${entityId}/state`,
             ...this.getAvailabilityConfig(serverId),
             device: {
@@ -489,6 +517,8 @@ class HomeAssistant {
         this.mqttClient.publish(topic, '', { retain: true }); // Empty payload removes
         this.mqttClient.publish(`${this.devicePrefix}/${serverId}/${entityId}/state`, '', { retain: true });
         this.discoveredEntities.delete(uniqueId);
+        this.lastPayloads.delete(`${this.devicePrefix}/${serverId}/${entityId}/state`);
+        if (type === 'sensor') this.removeToolCupboard(serverId, entityId);
         console.log(`[HA] Removed discovery for ${type}: ${entityId}`);
     }
 
@@ -503,6 +533,7 @@ class HomeAssistant {
         this.mqttClient.publish(`${topicBase}/${deviceId}_queued/config`, '', { retain: true });
         this.mqttClient.publish(`${this.devicePrefix}/${serverId}/info/state`, '', { retain: true });
         this.mqttClient.publish(this.getServerAvailabilityTopic(serverId), '', { retain: true });
+        this.removeLiveDiscovery(serverId);
 
         console.log(`[HA] Removed discovery for server info: ${serverId}`);
     }
@@ -536,6 +567,13 @@ class HomeAssistant {
             this.publishServerInfo(serverId, rustplus.info);
         }
 
+        // Clock, team, events, team chat and map
+        this.publishLiveDiscovery(serverId, server.title);
+        if (serverConnected) {
+            this.publishLive(rustplus);
+            this.publishMapImage(serverId, guildId);
+        }
+
         // Publish switches
         for (const [entityId, data] of Object.entries(server.switches || {})) {
             this.publishSwitchDiscovery(serverId, entityId, data.name, guildId);
@@ -553,11 +591,313 @@ class HomeAssistant {
         for (const [entityId, data] of Object.entries(server.storageMonitors || {})) {
             this.publishStorageMonitorDiscovery(serverId, entityId, data.name, guildId);
             if (rustplus && rustplus.serverId === serverId && rustplus.storageMonitors?.[entityId]) {
-                this.publishState(serverId, entityId, rustplus.storageMonitors[entityId]);
+                this.publishState(serverId, entityId, HaLive.storageState(rustplus.storageMonitors[entityId]));
             }
         }
 
         console.log(`[HA] Published all devices for server ${serverId}`);
+    }
+
+    /* ------------------------------------------------------------ live entities */
+
+    getLiveTopic(serverId, name) {
+        return `${this.devicePrefix}/${serverId}/${name}`;
+    }
+
+    getServerDevice(serverId, serverName) {
+        return {
+            identifiers: [this.getDeviceIdentifier(serverId)],
+            name: serverName || `Rust Server ${serverId}`,
+            manufacturer: 'RustPlusPlus',
+            model: 'Rust Server'
+        };
+    }
+
+    /* Publish only when the payload differs from the last one on that topic. */
+    publishIfChanged(topic, payload, options = { retain: true }) {
+        const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+        if (this.lastPayloads.get(topic) === text) return false;
+        this.lastPayloads.set(topic, text);
+        this.mqttClient.publish(topic, text, options);
+        return true;
+    }
+
+    /* The per-server entities that are not smart devices, as [component, objectId, config]. */
+    liveDiscoveryConfigs(serverId, serverName) {
+        const deviceId = this.getDeviceIdentifier(serverId);
+        const device = this.getServerDevice(serverId, serverName);
+        const availability = this.getAvailabilityConfig(serverId);
+        const liveTopic = this.getLiveTopic(serverId, 'live/state');
+        const live = { state_topic: liveTopic, ...availability, device: device };
+
+        return [
+            ['sensor', `${deviceId}_ingame_time`, {
+                ...live, name: 'In-game time', icon: 'mdi:clock-outline',
+                value_template: '{{ value_json.time }}',
+                json_attributes_topic: liveTopic,
+                json_attributes_template: '{{ {"sunrise": value_json.sunrise, "sunset": value_json.sunset} | tojson }}'
+            }],
+            ['binary_sensor', `${deviceId}_night`, {
+                ...live, name: 'Night', icon: 'mdi:weather-night',
+                payload_on: 'ON', payload_off: 'OFF',
+                value_template: '{{ value_json.night }}'
+            }],
+            ['sensor', `${deviceId}_next_day_night`, {
+                ...live, name: 'Next sunrise or sunset', device_class: 'timestamp',
+                value_template: '{{ value_json.next_change if value_json.next_change else none }}',
+                json_attributes_topic: liveTopic,
+                json_attributes_template: '{{ {"next_phase": value_json.next_phase} | tojson }}'
+            }],
+            ['sensor', `${deviceId}_wipe_started`, {
+                ...live, name: 'Wipe started', device_class: 'timestamp', icon: 'mdi:calendar-refresh',
+                value_template: '{{ value_json.wipe_started if value_json.wipe_started else none }}'
+            }],
+            ['sensor', `${deviceId}_team_online`, {
+                ...live, name: 'Teammates online', icon: 'mdi:account-group-outline',
+                state_class: 'measurement',
+                value_template: '{{ value_json.team_online }}',
+                json_attributes_topic: liveTopic,
+                json_attributes_template: '{{ {"team_size": value_json.team_size} | tojson }}'
+            }],
+            /* Follows the add-on only, not the server: it is how a dashboard shows the server is down. */
+            ['binary_sensor', `${deviceId}_connected`, {
+                name: 'Rust+ connected', device_class: 'connectivity', entity_category: 'diagnostic',
+                state_topic: this.getServerAvailabilityTopic(serverId),
+                payload_on: 'online', payload_off: 'offline',
+                availability_topic: this.bridgeAvailabilityTopic,
+                payload_available: 'online', payload_not_available: 'offline',
+                device: device
+            }],
+            ['event', `${deviceId}_raid`, {
+                name: 'Raid', icon: 'mdi:alarm-light',
+                state_topic: this.getLiveTopic(serverId, 'events/raid'),
+                event_types: HaLive.RAID_EVENT_TYPES, ...availability, device: device
+            }],
+            ['event', `${deviceId}_team_event`, {
+                name: 'Team', icon: 'mdi:account-group',
+                state_topic: this.getLiveTopic(serverId, 'events/team'),
+                event_types: HaLive.TEAM_EVENT_TYPES, ...availability, device: device
+            }],
+            ['event', `${deviceId}_team_message`, {
+                name: 'Team chat message', icon: 'mdi:message-text',
+                state_topic: this.getLiveTopic(serverId, 'events/chat'),
+                event_types: HaLive.CHAT_EVENT_TYPES, ...availability, device: device
+            }],
+            ['notify', `${deviceId}_team_chat`, {
+                name: 'Team chat', icon: 'mdi:message-arrow-right',
+                command_topic: `${this.devicePrefix}/${serverId}/${HaLive.TEAM_CHAT_ID}/set`,
+                ...availability, device: device
+            }],
+            ['image', `${deviceId}_map`, {
+                name: 'Map', icon: 'mdi:map',
+                image_topic: this.getLiveTopic(serverId, 'map/image'),
+                content_type: 'image/jpeg', ...availability, device: device
+            }]
+        ];
+    }
+
+    publishLiveDiscovery(serverId, serverName) {
+        if (!this.connected) return;
+        for (const [component, objectId, config] of this.liveDiscoveryConfigs(serverId, serverName)) {
+            this.publishIfChanged(`${this.discoveryPrefix}/${component}/${objectId}/config`,
+                { ...config, unique_id: objectId });
+        }
+    }
+
+    removeLiveDiscovery(serverId) {
+        if (!this.connected) return;
+        for (const [component, objectId] of this.liveDiscoveryConfigs(serverId, null)) {
+            const topic = `${this.discoveryPrefix}/${component}/${objectId}/config`;
+            this.lastPayloads.delete(topic);
+            this.mqttClient.publish(topic, '', { retain: true });
+        }
+        for (const name of ['live/state', 'map/image']) {
+            const topic = this.getLiveTopic(serverId, name);
+            this.lastPayloads.delete(topic);
+            this.mqttClient.publish(topic, '', { retain: true });
+        }
+        for (const steamId of this.teamMembers.get(serverId) || []) this.removeTeamMember(serverId, steamId);
+        for (const entityId of this.toolCupboards.get(serverId) || []) this.removeToolCupboard(serverId, entityId);
+    }
+
+    getTeamMemberIds(serverId, steamId) {
+        const objectId = `${this.getDeviceIdentifier(serverId)}_team_${steamId}`;
+        return {
+            objectId: objectId,
+            configTopic: `${this.discoveryPrefix}/sensor/${objectId}/config`,
+            stateTopic: this.getLiveTopic(serverId, `team/${steamId}/state`)
+        };
+    }
+
+    publishTeamMember(serverId, serverName, player, leaderSteamId, now = Date.now()) {
+        const ids = this.getTeamMemberIds(serverId, player.steamId);
+        this.publishIfChanged(ids.configTopic, {
+            name: player.name,
+            unique_id: ids.objectId,
+            icon: 'mdi:account',
+            device_class: 'enum',
+            options: HaLive.TEAM_STATES,
+            state_topic: ids.stateTopic,
+            value_template: '{{ value_json.state }}',
+            json_attributes_topic: ids.stateTopic,
+            ...this.getAvailabilityConfig(serverId),
+            device: this.getServerDevice(serverId, serverName)
+        });
+        /* `updated` changes every poll; leave it out of the comparison. */
+        const state = HaLive.teamMemberState(player, leaderSteamId, now);
+        const { updated, ...compare } = state;
+        const key = JSON.stringify(compare);
+        if (this.lastPayloads.get(`${ids.stateTopic}#cmp`) === key) return;
+        this.lastPayloads.set(`${ids.stateTopic}#cmp`, key);
+        this.mqttClient.publish(ids.stateTopic, JSON.stringify(state), { retain: true });
+
+        if (!this.teamMembers.has(serverId)) this.teamMembers.set(serverId, new Set());
+        this.teamMembers.get(serverId).add(`${player.steamId}`);
+    }
+
+    removeTeamMember(serverId, steamId) {
+        const ids = this.getTeamMemberIds(serverId, steamId);
+        for (const topic of [ids.configTopic, ids.stateTopic]) {
+            this.lastPayloads.delete(topic);
+            this.mqttClient.publish(topic, '', { retain: true });
+        }
+        this.lastPayloads.delete(`${ids.stateTopic}#cmp`);
+        if (this.teamMembers.has(serverId)) this.teamMembers.get(serverId).delete(`${steamId}`);
+    }
+
+    getToolCupboardIds(serverId, entityId) {
+        const objectId = `${this.getEntityUniqueId(serverId, entityId)}_protected_until`;
+        return {
+            objectId: objectId,
+            configTopic: `${this.discoveryPrefix}/sensor/${objectId}/config`,
+            stateTopic: `${this.devicePrefix}/${serverId}/${entityId}/upkeep`
+        };
+    }
+
+    publishToolCupboard(serverId, serverName, entityId, entity, state, now = Date.now()) {
+        const upkeep = HaLive.toolCupboardState(entity, state, now);
+        if (!upkeep) return;
+        const ids = this.getToolCupboardIds(serverId, entityId);
+        this.publishIfChanged(ids.configTopic, {
+            name: `${entity.name} protected until`,
+            unique_id: ids.objectId,
+            device_class: 'timestamp',
+            icon: 'mdi:shield-home',
+            state_topic: ids.stateTopic,
+            value_template: '{{ value_json.protected_until if value_json.protected_until else none }}',
+            json_attributes_topic: ids.stateTopic,
+            ...this.getAvailabilityConfig(serverId),
+            device: this.getServerDevice(serverId, serverName)
+        });
+        this.publishIfChanged(ids.stateTopic, upkeep);
+
+        if (!this.toolCupboards.has(serverId)) this.toolCupboards.set(serverId, new Set());
+        this.toolCupboards.get(serverId).add(`${entityId}`);
+    }
+
+    removeToolCupboard(serverId, entityId) {
+        const ids = this.getToolCupboardIds(serverId, entityId);
+        for (const topic of [ids.configTopic, ids.stateTopic]) {
+            this.lastPayloads.delete(topic);
+            this.mqttClient.publish(topic, '', { retain: true });
+        }
+        if (this.toolCupboards.has(serverId)) this.toolCupboards.get(serverId).delete(`${entityId}`);
+    }
+
+    /**
+     * Everything that changes while connected: clock, team, Tool Cupboards and storage totals.
+     * Called after every poll; only changed payloads go out.
+     */
+    publishLive(rustplus, now = Date.now()) {
+        if (!this.connected || !rustplus || !rustplus.serverId) return;
+        const serverId = rustplus.serverId;
+        const instance = this.client.getInstance ? this.client.getInstance(rustplus.guildId) :
+            (this.client.instances || {})[rustplus.guildId];
+        const server = instance && instance.serverList ? instance.serverList[serverId] : null;
+        if (!server) return;
+        const serverName = server.title;
+
+        this.publishLiveDiscovery(serverId, serverName);
+
+        let secondsTillChange = null;
+        try {
+            secondsTillChange = rustplus.time ? rustplus.time.getSecondsTillDayOrNight() : null;
+        }
+        catch (e) {
+            secondsTillChange = null;
+        }
+        const live = HaLive.serverState(rustplus.time, secondsTillChange, rustplus.info, rustplus.team, now);
+        /* next_change moves by a few seconds every poll; round it so the topic is not rewritten each time. */
+        if (live.next_change) {
+            live.next_change = new Date(Math.round(Date.parse(live.next_change) / 60000) * 60000).toISOString();
+        }
+        this.publishIfChanged(this.getLiveTopic(serverId, 'live/state'), live);
+
+        if (rustplus.team && Array.isArray(rustplus.team.players)) {
+            const current = new Set();
+            for (const player of rustplus.team.players) {
+                current.add(`${player.steamId}`);
+                this.publishTeamMember(serverId, serverName, player, rustplus.team.leaderSteamId, now);
+            }
+            for (const steamId of [...(this.teamMembers.get(serverId) || [])]) {
+                if (!current.has(steamId)) this.removeTeamMember(serverId, steamId);
+            }
+        }
+
+        for (const [entityId, entity] of Object.entries(server.storageMonitors || {})) {
+            const state = rustplus.storageMonitors ? rustplus.storageMonitors[entityId] : null;
+            if (!state) continue;
+            this.publishIfChanged(`${this.devicePrefix}/${serverId}/${entityId}/state`, HaLive.storageState(state));
+            if (HaLive.isToolCupboard(entity, state)) {
+                this.publishToolCupboard(serverId, serverName, entityId, entity, state, now);
+            }
+        }
+    }
+
+    publishLiveEvent(serverId, kind, eventType, attrs = {}) {
+        if (!this.connected || !serverId) return;
+        this.mqttClient.publish(this.getLiveTopic(serverId, `events/${kind}`),
+            JSON.stringify(HaLive.eventPayload(eventType, attrs)), { retain: false });
+    }
+
+    /* kind 'raid' (started, ended), 'team' (died, came_online, ...) or 'chat' (message). */
+    publishRaidEvent(serverId, eventType, attrs) { this.publishLiveEvent(serverId, 'raid', eventType, attrs); }
+    publishTeamEvent(serverId, eventType, attrs) { this.publishLiveEvent(serverId, 'team', eventType, attrs); }
+    publishChatEvent(serverId, attrs) { this.publishLiveEvent(serverId, 'chat', 'message', attrs); }
+
+    /* The server map (with monument icons, as on Discord) as a small JPEG for the image entity. */
+    async publishMapImage(serverId, guildId) {
+        if (!this.connected) return;
+        const file = Path.join(__dirname, '..', '..', 'maps', `${guildId}_map_full.png`);
+        if (!fs.existsSync(file)) return;
+        try {
+            const { Jimp } = require('jimp');
+            const image = await Jimp.read(file);
+            if (image.bitmap.width > MAP_IMAGE_SIZE) image.resize({ w: MAP_IMAGE_SIZE });
+            const buffer = await image.getBuffer('image/jpeg', { quality: 80 });
+            const topic = this.getLiveTopic(serverId, 'map/image');
+            const hash = crypto.createHash('sha1').update(buffer).digest('hex');
+            if (this.lastPayloads.get(topic) === hash) return;
+            this.lastPayloads.set(topic, hash);
+            this.mqttClient.publish(topic, buffer, { retain: true });
+        }
+        catch (e) {
+            console.error(`[HA] Could not publish the map image: ${e.message}`);
+        }
+    }
+
+    /* A message from the Home Assistant "Team chat" notify entity, sent to the in-game team chat. */
+    sendTeamChat(serverId, text) {
+        const message = `${text}`.trim();
+        if (!message) return;
+        for (const rustplus of Object.values(this.client.rustplusInstances || {})) {
+            if (rustplus && rustplus.serverId === serverId && rustplus.isOperational) {
+                rustplus.sendInGameMessage(message);
+                console.log(`[HA] Team chat message sent from Home Assistant to ${serverId}`);
+                return;
+            }
+        }
+        console.warn(`[HA] Team chat message dropped, ${serverId} is not connected`);
     }
 
     /**
@@ -609,7 +949,8 @@ class HomeAssistant {
             const hasServerParts = data.serverIp && data.port !== undefined && data.port !== null;
             const serverId = data.serverId || (hasServerParts ? `${data.serverIp}-${data.port}` : null);
             if (!serverId) return;
-            const stateValue = typeof data.value === 'boolean' ? (data.value ? 'ON' : 'OFF') : data.value;
+            let stateValue = typeof data.value === 'boolean' ? (data.value ? 'ON' : 'OFF') : data.value;
+            if (data.type === 'storage_monitor') stateValue = HaLive.storageState(data.value);
             this.publishState(serverId, data.entityId, stateValue);
         }
     }
