@@ -14,3 +14,8 @@ GPL-3.0. See the LICENSE file for the full license text.
 The bundled rustplus.js tarball in vendor/ is a build of a fork of
 https://github.com/alexemanuelol/rustplus.js, itself derived from
 https://github.com/liamcottle/rustplus.js, and remains under its own license.
+
+The camera ray decoder in public/js/camera/camera-rays.js is ported from
+RustPlusApi (https://github.com/HandyS11/RustPlusApi), Copyright (c) 2024
+Clergue Valentin, MIT License. The recorded camera frames and reference images
+in test/fixtures/camera come from the same project under the same license.

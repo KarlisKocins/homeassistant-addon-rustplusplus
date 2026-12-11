@@ -522,7 +522,29 @@ category is put back at the next start.
 - `/upkeep` - Your Tool Cupboards' upkeep and how much to add (`days:` 1–14), or with `name`/`id` the
   upkeep cost of a building block or item
 - `/notify` - Your personal alerts by direct message (see [Personal alerts](#personal-alerts))
+- `/camera id:` - An HD picture from a CCTV camera, PTZ camera, auto turret or drone (see [Cameras](#cameras))
 - `!rig` (in game or in #commands) - The running Oil Rig crate countdowns
+
+### Cameras
+
+The WebUI **Cameras** window shows a camera live: CCTV cameras, PTZ cameras, auto turrets and drones that
+you gave an ID in game, and the fixed monument cameras. Add a camera by its ID (case-sensitive) and an
+optional name; the list is kept per server.
+
+- **HD / Classic:** Rust+ sends a 320×180 depth picture (distance, surface angle and material for each
+  pixel). *HD* lights it from the depth, adds haze and a sky that follows the in-game time, and upscales it
+  3× with sharp edges. *Classic* shows the flat colours of the Rust+ app.
+- **Controls:** drag the picture or use the arrow keys to look (PTZ cameras, turrets, drones). PTZ: *Zoom*
+  (or Z). Turret: hold *Fire* (or F), *Reload* (or R). Drone: WASD to fly, Space to climb, Ctrl to descend.
+- Players in view are labelled with their names. *Save* downloads the picture.
+- One camera at a time per server: the Rust+ connection carries one camera. Opening another camera while
+  someone watches asks first.
+- `/camera id:` in Discord takes one HD picture (about 3 to 5 seconds) and replies only to you, or to the
+  channel with `share:`.
+
+The Rust+ app's "HD camera" for Rust+ Premium is a different feed: the server sends the models in view
+(only to Premium accounts) and the app draws them in 3D with the game's own models. The add-on does not
+use it.
 
 ### Base HQ board
 

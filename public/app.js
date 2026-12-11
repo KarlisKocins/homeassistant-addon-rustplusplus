@@ -5,6 +5,7 @@ import { NotificationManager } from './js/notifications.js';
 import { SwitchesModalManager } from './js/switches-modal.js';
 import { DevicesModalManager } from './js/devices-modal.js';
 import { HaModalManager } from './js/ha-modal.js';
+import { CameraModalManager } from './js/camera-modal.js';
 import { TrackersModalManager } from './js/trackers-modal.js';
 import { MapReplay } from './js/map-replay.js';
 import { AchievementManager } from './js/achievements.js';
@@ -229,6 +230,7 @@ export class RustPlusWebUI {
         this.trackersManager = new TrackersModalManager(this);
         this.devicesManager = new DevicesModalManager(this);
         this.haManager = new HaModalManager();
+        this.cameraManager = new CameraModalManager(this);
 
         // Achievement manager
         this.achievementManager = new AchievementManager(this.apiClient);
