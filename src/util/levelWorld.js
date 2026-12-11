@@ -146,12 +146,36 @@ function shrinkColours(colours) {
     return { res, rgb };
 }
 
+/* One splat channel (0-255 weights) averaged down to at most COLOUR_RES texels across. */
+function splatChannel(data, channel) {
+    if (!data || data.length < 8) return null;
+    const count = Math.floor(data.length / 8);
+    const full = Math.round(Math.sqrt(count));
+    const step = Math.max(1, Math.ceil(full / COLOUR_RES));
+    const res = Math.floor(full / step);
+    const out = new Uint8Array(res * res);
+    const base = channel * count;
+    for (let y = 0; y < res; y++) {
+        for (let x = 0; x < res; x++) {
+            let total = 0;
+            for (let dy = 0; dy < step; dy++) {
+                for (let dx = 0; dx < step; dx++) total += data[base + (y * step + dy) * full + x * step + dx];
+            }
+            out[y * res + x] = total / (step * step);
+        }
+    }
+    return { res, weights: out };
+}
+
 /* The parts of a parsed map file that the 3D view uses. */
 function buildWorld(parsed) {
     const heightMap = parsed.maps.height || parsed.maps.terrain;
     const height = heightMap ? RustMapFile.heightsFromMap(heightMap) : null;
     const water = parsed.maps.water ? RustMapFile.heightsFromMap(parsed.maps.water) : null;
     const colours = shrinkColours(parsed.maps.splat ? RustMapFile.splatColours(parsed.maps.splat) : null);
+    /* Splat channels 4 and 5 are grass and forest: where the 3D view grows grass and trees. */
+    const grass = splatChannel(parsed.maps.splat, 4);
+    const forest = splatChannel(parsed.maps.splat, 5);
 
     const categories = [];
     const categoryIndex = new Map();
@@ -192,6 +216,8 @@ function buildWorld(parsed) {
         height,
         water,
         colours,
+        grass,
+        forest,
         categories,
         prefabs,
         paths,
@@ -263,6 +289,14 @@ function terrainWindow(world, x, z, r, step) {
     const heights = new Float32Array(n * n);
     const colours = Buffer.alloc(n * n * 3);
     const water = new Float32Array(n * n);
+    const grass = new Uint8Array(n * n);
+    const forest = new Uint8Array(n * n);
+    const nearest = (layer, px, pz) => {
+        if (!layer) return 0;
+        const [tx, tz] = toTexel(world, layer.res, px, pz);
+        return layer.weights[Math.max(0, Math.min(layer.res - 1, Math.round(tz))) * layer.res +
+            Math.max(0, Math.min(layer.res - 1, Math.round(tx)))];
+    };
     const sample = (map, res, px, pz) => {
         const [tx, tz] = toTexel(world, res, px, pz);
         const x0 = Math.max(0, Math.min(res - 1, Math.floor(tx)));
@@ -278,6 +312,8 @@ function terrainWindow(world, x, z, r, step) {
             const px = x0 + i * s, pz = z0 + j * s, k = j * n + i;
             heights[k] = world.height ? sample(world.height.heights, world.height.res, px, pz) : 0;
             water[k] = world.water ? sample(world.water.heights, world.water.res, px, pz) : 0;
+            grass[k] = nearest(world.grass, px, pz);
+            forest[k] = nearest(world.forest, px, pz);
             if (world.colours) {
                 const { res, rgb } = world.colours;
                 const [tx, tz] = toTexel(world, res, px, pz);
@@ -287,7 +323,7 @@ function terrainWindow(world, x, z, r, step) {
             }
         }
     }
-    return { originX: x0, originZ: z0, step: s, n, heights, water, colours };
+    return { originX: x0, originZ: z0, step: s, n, heights, water, colours, grass, forest };
 }
 
 /* Prefabs and paths within r metres of (x, z). */

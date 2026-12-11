@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.22.0 (2026-12-11)
+
+### Added
+
+- **3D camera view.** A *3D* switch in the Cameras window shows the camera's surroundings in 3D from the
+  camera's real position: terrain, ground colours, water, roads and rocks from the server's map file, trees
+  on the map's forest areas and grass on its grass areas, and players in view with name tags. Bases,
+  deployables and rocks the camera sees are rebuilt from its depth as shaded surfaces (Rust+ does not say
+  which building piece was hit; with the Premium view that comes later). Sun and sky follow the in-game time.
+  The models are our own; no game assets. *Save* saves the 3D picture.
+- The terrain API also returns the map's grass and forest layers.
+
+### Fixed
+
+- **Bot stopped answering after a player walked in front of a camera.** Rust+ sends a player's Steam ID as
+  the camera entity id, which is larger than the 32-bit field our protocol file had, so the camera frame
+  failed to decode. The error was thrown inside the websocket handler, which stops that socket from reading
+  anything else: switches, polls and commands then timed out until the add-on was restarted. Entity ids are
+  now 64-bit, and a Rust+ message that still fails to decode is logged and skipped (a camera frame keeps its
+  picture without the entities) instead of stalling the connection.
+
 ## v3.21.0 (2026-12-11)
 
 ### Added
