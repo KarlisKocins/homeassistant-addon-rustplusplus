@@ -141,7 +141,7 @@ The bot needs to log in to Rust+ as you, the same way the Rust+ phone app does. 
 Steam account, and again about every 14 days when the login (the "Rust+ auth token") runs out. The bot
 tells you in Discord when that is due.
 
-You do **not** need the old Windows credential application, a PC or any files. Pick one of the three
+You do **not** need a PC or any files. Pick one of the three
 ways below. All of them need the **Steam mobile app** on your phone, logged in to the Steam account you
 play Rust on (it is the app that shows your Steam Guard codes).
 
@@ -190,11 +190,6 @@ Or let the add-on do it: tick **Renew the token automatically** in the WebUI, or
 which also gives web access to your Steam account, so read
 [Automatic renewal](../DOCS.md#rust-auth-token-relay-connection) first. It is off by default, and
 `/credentials stop_auto_renew` turns it off again.
-
-### Still have a credentials file from the credential application?
-
-That works too: `/credentials add` with the values from the application, then add a token with one of
-the ways above. See [DOCS.md](../DOCS.md#rust-credentials).
 
 ## Step 8: Connect to a Rust Server
 
