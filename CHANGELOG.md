@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.20.0 (2026-12-11)
+
+### Added
+
+- **Live cameras in the WebUI.** A new *Cameras* window shows CCTV cameras, PTZ cameras, auto turrets and
+  drones live, with an HD render: lighting rebuilt from the depth Rust+ sends, haze, a sky that follows the
+  in-game time and a sharp 3× upscale (*Classic* shows the flat Rust+ app colours). Look around by dragging
+  or with the arrow keys, zoom PTZ cameras, fire and reload turrets, fly drones with WASD. Players in view
+  get name labels. Cameras are saved per server, and the fixed monument cameras are one click away.
+- **`/camera id:`** posts an HD picture of a camera in Discord.
+
+### Fixed
+
+- **Cameras work with the December 2026 Rust update.** The update changed the camera protocol (a view
+  version on subscribe, a new ray encoding and sampling pattern). The add-on now speaks the new protocol;
+  the bundled rustplus.js camera code no longer works with current servers.
+
 ## v3.19.2 (2026-12-11)
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
     "name": "rustplusplus",
-    "version": "3.19.2",
+    "version": "3.20.0",
     "description": "A NodeJS Discord Bot that uses the rustplus.js library to utilize the power of the Rust+ Companion App with additional Quality-of-Life features.",
     "main": "index.js",
     "scripts": {
@@ -27,7 +27,7 @@
         "@discordjs/voice": "^0.19.2",
         "@formatjs/intl": "^6.1.4",
         "@liamcottle/push-receiver": "^0.0.4",
-        "@liamcottle/rustplus.js": "file:vendor/rustplus.js-089cfd3d-rpp1.tgz",
+        "@liamcottle/rustplus.js": "file:vendor/rustplus.js-089cfd3d-rpp2.tgz",
         "axios": "^1.3.4",
         "bcrypt": "^6.0.0",
         "better-sqlite3": "^13.0.1",

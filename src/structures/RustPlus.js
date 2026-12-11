@@ -23,6 +23,7 @@ const Path = require('path');
 const Translate = require('translate').default;
 
 const Client = require('../../index.js');
+const CameraFeed = require('./CameraFeed.js');
 const Constants = require('../util/constants.js');
 const Decay = require('../util/decay.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds');
@@ -70,6 +71,7 @@ class RustPlus extends RelayRustPlus {
 
         /* Other variable initializations */
         this.tokenBucket = new TokenBucket();       /* Rust+ request budget, refilled from the clock. */
+        this.cameraFeed = new CameraFeed(this);     /* The live camera of this connection (WebUI, /camera). */
         this.pollInFlight = false;                  /* A poll is running: the next one is skipped. */
         this.timers = new Object();                 /* Stores all custom timers that are created. */
         this.markers = new Object();                /* Stores all custom markers that are created. */
@@ -450,7 +452,9 @@ class RustPlus extends RelayRustPlus {
         }
     }
 
-    async subscribeToCameraAsync(identifier, timeout = 10000) {
+    /* Since Rust build 27096015 the server refuses a subscribe without a view version
+       ('update_app'). Version 1 is rays (everyone), 2 adds the Rust+ Premium entity view. */
+    async subscribeToCameraAsync(identifier, timeout = 10000, options = {}) {
         try {
             if (!(await this.waitForAvailableTokens(1))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
@@ -458,7 +462,9 @@ class RustPlus extends RelayRustPlus {
 
             return await this.sendRequestAsync({
                 cameraSubscribe: {
-                    cameraId: identifier
+                    cameraId: identifier,
+                    version: options.version || 1,
+                    knownTreeCells: options.knownTreeCells || []
                 }
             }, timeout).catch((e) => {
                 return e;

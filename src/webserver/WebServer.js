@@ -36,6 +36,7 @@ const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
 const HaDashboard = require('../util/haDashboard');
+const CameraList = require('../util/cameraList');
 
 // Cache node-fetch import to avoid dynamic import on every request
 let _fetch = null;
@@ -644,6 +645,7 @@ class WebServer {
 
         this.setupDeviceRoutes();
         this.setupHomeAssistantRoutes();
+        this.setupCameraRoutes();
 
         /* BattleMetrics Proxy to get full player list */
         this.app.get('/api/battlemetrics/players', async (req, res) => {
@@ -1116,6 +1118,8 @@ class WebServer {
             socket.on('disconnect', () => {
                 this.client.log(this.client.intlGet(null, 'infoCap'), `WebUI: client disconnected: ${socket.id}`);
             });
+
+            this.setupCameraSocket(socket);
         });
     }
 
@@ -1386,6 +1390,138 @@ class WebServer {
                 sendError(res, error);
             }
         });
+    }
+
+    /* Cameras: the saved camera list and Discord-style HD snapshots. The live view runs over the
+       websocket (setupWebSocket, camera* events). */
+    setupCameraRoutes() {
+        const snapshotRateLimit = createRateLimitMiddleware(
+            20, 5 * 60 * 1000, 'Too many camera snapshots. Please try again later.');
+
+        this.app.get('/api/cameras/:guildId', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            const rustplus = this.client.rustplusInstances[guildId];
+            const connected = Boolean(rustplus && rustplus.isOperational && rustplus.serverId === serverId);
+            res.json({
+                serverId: serverId,
+                connected: connected,
+                live: connected && rustplus.cameraFeed ? rustplus.cameraFeed.describe() : null,
+                cameras: CameraList.list(instance, serverId),
+                monuments: CameraList.monumentCodes(this.client.cctv ? this.client.cctv.cctvs : null)
+            });
+        });
+
+        this.app.post('/api/cameras/:guildId', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            if (!CameraList.save(instance, serverId, req.body?.cameraId, { name: req.body?.name ?? '' })) {
+                return res.status(400).json({ error: 'Enter a camera ID as set in game (letters and digits).' });
+            }
+            this.client.setInstance(guildId, instance);
+            res.json({ success: true });
+        });
+
+        this.app.post('/api/cameras/:guildId/:cameraId/delete', (req, res) => {
+            const { guildId, cameraId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            if (!CameraList.remove(instance, serverId, cameraId)) return res.status(404).json({ error: 'Camera not found' });
+            this.client.setInstance(guildId, instance);
+            res.json({ success: true });
+        });
+
+        this.app.get('/api/cameras/:guildId/:cameraId/snapshot.png', snapshotRateLimit, async (req, res) => {
+            const { guildId, cameraId } = req.params;
+            const rustplus = isSafeObjectKey(guildId) ? this.client.rustplusInstances[guildId] : null;
+            if (!rustplus || !rustplus.isOperational || !rustplus.cameraFeed) {
+                return res.status(404).json({ error: 'Not connected to the Rust server.' });
+            }
+            try {
+                const shot = await rustplus.cameraFeed.snapshot(cameraId);
+                res.set('Content-Type', 'image/png');
+                res.set('Cache-Control', 'no-store');
+                res.send(shot.png);
+            } catch (error) {
+                res.status(409).json({ error: error.message });
+            }
+        });
+    }
+
+    /* Live camera for one socket: frames go only to the socket that opened it. */
+    setupCameraSocket(socket) {
+        let session = null;
+        let inputs = 0;
+        let inputWindow = Date.now();
+
+        const close = () => {
+            if (!session) return;
+            const { feed, listener } = session;
+            session = null;
+            feed.stop(listener);
+        };
+
+        socket.on('cameraStart', async (payload, ack) => {
+            const reply = typeof ack === 'function' ? ack : () => { };
+            const guildId = payload && payload.guildId;
+            const rustplus = isSafeObjectKey(guildId) ? this.client.rustplusInstances[guildId] : null;
+            if (!rustplus || !rustplus.isOperational || !rustplus.cameraFeed) {
+                return reply({ error: 'Not connected to the Rust server.' });
+            }
+            close();
+            const feed = rustplus.cameraFeed;
+            const listener = (event) => {
+                if (event.type === 'frame') {
+                    const f = event.frame;
+                    socket.volatile.emit('cameraFrame', {
+                        rayData: f.rayData,
+                        sampleOffset: f.sampleOffset,
+                        sampleCount: f.sampleCount,
+                        verticalFov: f.verticalFov,
+                        timeOfDay: f.timeOfDay,
+                        entities: (f.entities || []).filter(e => e.type === 2 || e.name).slice(0, 64).map(e => ({
+                            name: e.name || '',
+                            position: e.position ? { x: e.position.x, y: e.position.y, z: e.position.z } : null
+                        }))
+                    });
+                }
+                else if (event.type === 'info') socket.emit('cameraInfo', event.info);
+                else if (event.type === 'closed' || event.type === 'error') {
+                    if (session && session.listener === listener) session = null;
+                    socket.emit('cameraClosed', { message: event.message || null });
+                }
+            };
+            try {
+                const info = await feed.start(payload.cameraId, listener, { force: Boolean(payload.force) });
+                session = { feed, listener };
+                const instance = this.client.getInstance(rustplus.guildId);
+                if (CameraList.save(instance, rustplus.serverId, info.cameraId, { kind: info.kind, used: true })) {
+                    this.client.setInstance(rustplus.guildId, instance);
+                }
+                reply({ info: info });
+            } catch (error) {
+                reply({ error: error.message, busy: /being watched/.test(error.message) });
+            }
+        });
+
+        socket.on('cameraInput', async (payload) => {
+            if (!session || !payload) return;
+            /* At most 20 inputs a second per viewer; the Rust+ budget is shared with the bot. */
+            const now = Date.now();
+            if (now - inputWindow > 1000) { inputWindow = now; inputs = 0; }
+            if (++inputs > 20) return;
+            try {
+                await session.feed.input(payload.buttons, Number(payload.dx), Number(payload.dy));
+            } catch (e) { }
+        });
+
+        socket.on('cameraStop', close);
+        socket.on('disconnect', close);
     }
 
     /* Home Assistant: MQTT status and the ready-made "Rust++" dashboard (util/haDashboard.js). */

@@ -1,0 +1,318 @@
+/*
+    One live Rust+ camera per server connection: the server streams one camera subscription per
+    connection, so the WebUI live view and Discord snapshots share it.
+
+    - start(cameraId, listener) subscribes (view version 1, rays), renews the subscription every
+      10 s like the Rust+ app, and passes every frame to the listeners. Another camera can only be
+      opened while nobody watches the current one, unless force is set.
+    - stop(listener) drops a listener; the last one out unsubscribes.
+    - input(buttons, dx, dy) steers PTZ cameras, turrets and drones.
+    - snapshot(cameraId) collects one full sampling cycle and renders it to an HD PNG.
+
+    Frames are decoded and drawn by public/js/camera/camera-rays.js and camera-render.js, shared
+    with the WebUI. The camera protocol is the one of Rust build 27096015 (December 2026).
+*/
+
+const Path = require('path');
+const { pathToFileURL } = require('url');
+
+const RESUBSCRIBE_MS = 10000;
+const SNAPSHOT_TIMEOUT_MS = 20000;
+const MAX_TREE_CELLS = 4096;
+
+const CONTROL_FLAGS = {
+    NONE: 0,
+    MOVEMENT: 1,
+    MOUSE: 2,
+    SPRINT_AND_DUCK: 4,
+    FIRE: 8,
+    RELOAD: 16,
+    CROSSHAIR: 32
+};
+
+const BUTTONS = {
+    NONE: 0,
+    FORWARD: 2,
+    BACKWARD: 4,
+    LEFT: 8,
+    RIGHT: 16,
+    JUMP: 32,
+    DUCK: 64,
+    SPRINT: 128,
+    USE: 256,
+    FIRE_PRIMARY: 1024,
+    FIRE_SECONDARY: 2048,
+    RELOAD: 8192
+};
+const ALL_BUTTONS = Object.values(BUTTONS).reduce((a, b) => a | b, 0);
+
+let modules = null;
+function loadModules() {
+    const dir = Path.join(__dirname, '..', '..', 'public', 'js', 'camera');
+    modules ??= Promise.all([
+        import(pathToFileURL(Path.join(dir, 'camera-rays.js')).href),
+        import(pathToFileURL(Path.join(dir, 'camera-render.js')).href)
+    ]).then(([rays, render]) => ({ ...rays, ...render }));
+    return modules;
+}
+
+/* Camera ids are typed in game: letters, digits, and a few symbols, at most 32 characters. */
+function cleanCameraId(cameraId) {
+    if (typeof cameraId !== 'string') return null;
+    const id = cameraId.trim();
+    if (id.length === 0 || id.length > 32 || !/^[\w\-.#]+$/.test(id)) return null;
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype') return null;
+    return id;
+}
+
+/* What kind of device a camera is, from the control flags of its subscribe reply. */
+function deviceKind(controlFlags) {
+    const f = controlFlags | 0;
+    if (f & CONTROL_FLAGS.MOVEMENT) return 'drone';
+    if (f & CONTROL_FLAGS.CROSSHAIR) return 'turret';
+    if (f & CONTROL_FLAGS.MOUSE) return 'ptz';
+    return 'static';
+}
+
+function errorText(response) {
+    if (!response) return 'no response';
+    if (response instanceof Error) return response.message;
+    if (typeof response.error === 'string') return response.error;
+    if (response.error && typeof response.error.error === 'string') return response.error.error;
+    return 'unknown error';
+}
+
+/* A friendlier message for the error codes the server sends back. */
+function explain(code) {
+    switch (code) {
+        case 'not_found': return 'No camera with that ID on this server (IDs are case-sensitive).';
+        case 'player_online': return 'The camera is unavailable while you are online in game.';
+        case 'no_player': return 'The camera cannot be viewed right now.';
+        case 'update_app': return 'The server needs a newer camera protocol.';
+        default: return code;
+    }
+}
+
+class CameraFeed {
+    constructor(rustplus) {
+        this.rustplus = rustplus;
+        this.cameraId = null;
+        this.info = null;
+        this.listeners = new Set();
+        this.timer = null;
+        this.knownTreeCells = new Map();
+        this.lastFrameAt = 0;
+        this.starting = null;
+    }
+
+    get active() {
+        return this.cameraId !== null && this.info !== null;
+    }
+
+    describe() {
+        if (!this.active) return null;
+        return {
+            cameraId: this.cameraId,
+            width: this.info.width,
+            height: this.info.height,
+            controlFlags: this.info.controlFlags | 0,
+            kind: deviceKind(this.info.controlFlags),
+            version: this.info.version || 1,
+            viewers: this.listeners.size
+        };
+    }
+
+    knownCells() {
+        const cells = [];
+        for (const [index, version] of this.knownTreeCells) {
+            if (index < 2 ** 20) cells.push(index * 2 ** 32 + version);
+        }
+        return cells;
+    }
+
+    async subscribe(cameraId) {
+        const response = await this.rustplus.subscribeToCameraAsync(cameraId, 10000, {
+            version: 1,
+            knownTreeCells: this.knownCells()
+        });
+        if (!response || response.error || response instanceof Error || !response.cameraSubscribeInfo) {
+            throw new Error(explain(errorText(response)));
+        }
+        return response.cameraSubscribeInfo;
+    }
+
+    /* Returns describe() of the running camera. Throws with a readable message. */
+    async start(cameraId, listener, options = {}) {
+        const id = cleanCameraId(cameraId);
+        if (!id) throw new Error('Enter a camera ID (letters and digits, as set in game).');
+        if (!this.rustplus || !this.rustplus.isOperational) throw new Error('Not connected to the Rust server.');
+
+        while (this.starting) await this.starting.catch(() => { });
+
+        if (this.active && this.cameraId === id) {
+            if (listener) this.listeners.add(listener);
+            return this.describe();
+        }
+        if (this.active && this.listeners.size > 0 && !options.force) {
+            throw new Error(`Camera ${this.cameraId} is being watched. Close it first.`);
+        }
+
+        this.starting = (async () => {
+            await this.close(true);
+            const info = await this.subscribe(id);
+            this.cameraId = id;
+            this.info = info;
+            this.lastFrameAt = Date.now();
+            this.timer = setInterval(() => this.renew(), RESUBSCRIBE_MS);
+        })();
+        try {
+            await this.starting;
+        }
+        finally {
+            this.starting = null;
+        }
+        if (listener) this.listeners.add(listener);
+        this.emit({ type: 'info', info: this.describe() });
+        return this.describe();
+    }
+
+    async renew() {
+        if (!this.active) return;
+        try {
+            const info = await this.subscribe(this.cameraId);
+            if (this.active) this.info = info;
+        }
+        catch (e) {
+            this.emit({ type: 'error', message: e.message });
+            await this.close(false);
+        }
+    }
+
+    stop(listener) {
+        this.listeners.delete(listener);
+        if (this.listeners.size === 0) this.close(false);
+    }
+
+    /* Ends the subscription. With keepListeners false the listeners are told and dropped. */
+    async close(keepListeners) {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = null;
+        const wasActive = this.active;
+        this.cameraId = null;
+        this.info = null;
+        if (!keepListeners) {
+            if (wasActive) this.emit({ type: 'closed' });
+            this.listeners.clear();
+        }
+        if (wasActive && this.rustplus && this.rustplus.isOperational) {
+            try {
+                await this.rustplus.unsubscribeFromCameraAsync();
+            }
+            catch (e) { }
+        }
+    }
+
+    /* The connection dropped: nothing to unsubscribe from. */
+    reset() {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = null;
+        if (this.active) this.emit({ type: 'closed', message: 'Disconnected from the Rust server.' });
+        this.cameraId = null;
+        this.info = null;
+        this.listeners.clear();
+        this.knownTreeCells.clear();
+    }
+
+    emit(event) {
+        for (const listener of [...this.listeners]) {
+            try {
+                listener(event);
+            }
+            catch (e) { }
+        }
+    }
+
+    onRays(rays) {
+        if (!this.active || !rays) return;
+        this.lastFrameAt = Date.now();
+        this.emit({ type: 'frame', frame: rays });
+    }
+
+    onTrees(trees) {
+        if (!trees || !Array.isArray(trees.cells)) return;
+        for (const cell of trees.cells) {
+            if (this.knownTreeCells.size >= MAX_TREE_CELLS) break;
+            if (typeof cell.index === 'number') this.knownTreeCells.set(cell.index, cell.version | 0);
+        }
+    }
+
+    async input(buttons, dx, dy) {
+        if (!this.active) return false;
+        const b = (buttons | 0) & ALL_BUTTONS;
+        const clamp = (v) => Math.max(-100, Math.min(100, Number.isFinite(v) ? v : 0));
+        const response = await this.rustplus.sendCameraInputAsync(b, clamp(dx), clamp(dy));
+        return !(response && (response.error || response instanceof Error));
+    }
+
+    /*
+        Subscribes (or reuses the running camera), waits for one full sampling cycle and renders
+        it. Returns { png, info, players } where players are the names in view.
+    */
+    async snapshot(cameraId, options = {}) {
+        const M = await loadModules();
+        let image = null;
+        let last = null;
+        const players = new Map();
+        let resolveDone;
+        const done = new Promise((resolve) => { resolveDone = resolve; });
+        const listener = (event) => {
+            if (event.type === 'closed' || event.type === 'error') resolveDone(event.message || 'Camera closed.');
+            if (event.type !== 'frame' || !image) return;
+            image.addFrame(event.frame);
+            last = event.frame;
+            for (const e of event.frame.entities || []) {
+                if (e.name && e.position) players.set(e.name, e.position);
+            }
+            if (image.complete) resolveDone(null);
+        };
+
+        const info = await this.start(cameraId, null, { force: false });
+        image = new M.CameraImage(info.width, info.height);
+        this.listeners.add(listener);
+        const timer = setTimeout(() => resolveDone(image.frames ? null : 'The camera sent no picture.'), SNAPSHOT_TIMEOUT_MS);
+        let failure;
+        try {
+            failure = await done;
+        }
+        finally {
+            clearTimeout(timer);
+            this.stop(listener);
+        }
+        if (failure) throw new Error(failure);
+
+        const out = M.renderHd(image, {
+            scale: options.scale || 4,
+            timeOfDay: last && last.timeOfDay,
+            verticalFov: last && last.verticalFov
+        });
+        const { Jimp } = require('jimp');
+        const picture = new Jimp({ width: out.width, height: out.height });
+        picture.bitmap.data = Buffer.from(out.data.buffer, out.data.byteOffset, out.data.byteLength);
+        const png = await picture.getBuffer('image/png');
+
+        const labels = [];
+        for (const [name, position] of players) {
+            const p = M.projectEntity(position, last && last.verticalFov, info.width, info.height);
+            if (p && p.x >= 0 && p.x < info.width && p.y >= 0 && p.y < info.height) labels.push(name);
+        }
+        return { png, info, players: labels, timeOfDay: last ? last.timeOfDay : null };
+    }
+}
+
+CameraFeed.BUTTONS = BUTTONS;
+CameraFeed.CONTROL_FLAGS = CONTROL_FLAGS;
+CameraFeed.cleanCameraId = cleanCameraId;
+CameraFeed.deviceKind = deviceKind;
+CameraFeed.loadModules = loadModules;
+
+module.exports = CameraFeed;
