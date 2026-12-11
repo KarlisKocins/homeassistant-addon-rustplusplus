@@ -10,7 +10,7 @@ Discord bot that uses the Rust+ Companion App API (`rustplus.js`). This repo is 
 
 ## Notes
 - Node >= 22, JavaScript only (no TypeScript).
-- `@liamcottle/rustplus.js` is vendored from `vendor/rustplus.js-089cfd3d-rpp2.tgz` (library only: no CLI). Its proto has the Dec 2026 camera fields; its camera.js is the old protocol and unused: cameras use `src/structures/CameraFeed.js` and `public/js/camera/`.
+- `@liamcottle/rustplus.js` is vendored from `vendor/rustplus.js-089cfd3d-rpp3.tgz` (library only: no CLI). Its proto has the Dec 2026 camera fields; its camera.js is the old protocol and unused: cameras use `src/structures/CameraFeed.js` and `public/js/camera/`.
 - `vendor/shims/` replaces `request`, `request-promise` and `uuid` (used only by `@liamcottle/push-receiver`) via `overrides`.
 - Add-on packaging: `config.yaml`, `Dockerfile`, `run.sh`, `repository.yaml`.
 - `credentials/`, `instances/` and `logs/` hold runtime data. Never commit secrets from them.
