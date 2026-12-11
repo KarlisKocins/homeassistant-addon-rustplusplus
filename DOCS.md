@@ -246,7 +246,61 @@ This add-on can automatically publish your Rust smart devices to Home Assistant 
 |-------------|---------------|--------------|
 | Smart Switch | `switch` | On/Off control from HA dashboard, automations, scripts |
 | Smart Alarm | `binary_sensor` (safety, or power in [power sensor mode](#smart-alarm-modes)) | Alarm state visible in HA, usable in automations |
-| Storage Monitor | `sensor` | Item contents and TC upkeep as sensor attributes |
+| Storage Monitor | `sensor` | Total number of items; contents and TC upkeep as attributes |
+
+### Server, team and events
+
+Besides the smart devices, every Rust server device gets these entities (entity ids depend on the
+server name; check the device page):
+
+| Entity | Type | What it shows |
+|--------|------|---------------|
+| *teammate name* | `sensor` (enum) | `online`, `afk`, `dead` or `offline`. Attributes: `grid`, `monument`, `leader`, `afk_minutes`, `spawned_at`, `died_at`, `offline_since`, `x`, `y` |
+| Teammates online | `sensor` | How many teammates are online (`team_size` attribute) |
+| In-game time | `sensor` | The Rust clock, like `21:15` (`sunrise`, `sunset` attributes) |
+| Night | `binary_sensor` | `on` at in-game night |
+| Next sunrise or sunset | `sensor` (timestamp) | When it turns day or night next (`next_phase`). Empty until the bot has seen one full day |
+| Wipe started | `sensor` (timestamp) | When the server last wiped |
+| Rust+ connected | `binary_sensor` (connectivity) | Whether the bot is connected to the server. Stays readable while the other entities are unavailable |
+| *TC name* protected until | `sensor` (timestamp) | One per Storage Monitor on a Tool Cupboard. Empty while decaying. Attributes: `hours_left`, `first_out`, `decaying`, `materials` |
+| Raid | `event` | `started` (alarm, location) when a [raid incident](#raid-incident) opens, `ended` with `triggers`, `duration_minutes`, `responders`, `deaths`, `storage_lost` |
+| Team | `event` | `died` (with `location`), `came_online`, `went_offline`, `went_afk`, `joined`, `left`, each with `name` and `steam_id` |
+| Team chat message | `event` | Every in-game team chat message (`name`, `steam_id`, `message`) |
+| Team chat | `notify` | Writes in the in-game team chat |
+| Map | `image` | The server map with monument icons |
+
+Send to the in-game team chat from an automation or script:
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.eu_main_team_chat
+data:
+  message: "Base alarm went off, logging in"
+```
+
+React to a teammate dying (event entities change state on every event; the type is an attribute):
+
+```yaml
+trigger:
+  - platform: state
+    entity_id: event.eu_main_team
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'died' }}"
+```
+
+### Rust++ dashboard
+
+Open the WebUI and press **Home Assistant** in the top bar, then **Create or update the Rust++ dashboard**.
+It adds a *Rust++* dashboard to the Home Assistant sidebar with one page per server: server and time,
+team, Tool Cupboards, raid and team activity, the map, switches, alarms and storage monitors. It reads the
+real entity ids from Home Assistant, so renamed entities are picked up.
+
+Pressing it again rebuilds the dashboard (for example after pairing new devices) and **replaces** any
+changes made to it in Home Assistant. To keep your own layout, use **Show YAML** and paste the result into a
+dashboard of your own (*Edit dashboard → ⋮ → Raw configuration editor*). This needs the add-on's Home
+Assistant API access, which it asks for since 3.19.0.
 
 ### How It Works
 
@@ -303,7 +357,7 @@ mqtt_password: your_mqtt_password
 mqtt_discovery: true
 ```
 
-### Raid Alerts (Blueprint)
+### Blueprints
 
 Every paired Smart Alarm is a `binary_sensor` in Home Assistant, so you can be woken up wherever you are
 without anyone needing to be in Discord. The ready-made **Rust++ raid alert** blueprint does it in one click:
@@ -317,6 +371,14 @@ When the alarm triggers it can:
 - turn on a **siren** or a switch (for example a smart plug with a loud siren) for a set time
 
 Pick the Smart Alarm and the alerts you want when you create the automation from the blueprint.
+
+More blueprints (import each from its link, like the one above):
+
+| Blueprint | What it does |
+|-----------|--------------|
+| [Tool Cupboard upkeep low](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/tc_upkeep_low.yaml) | Phone alert when a Tool Cupboard has less than a chosen number of hours left, or starts decaying |
+| [Teammate alerts](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/team_event_notify.yaml) | Phone and/or speaker announcement when a teammate dies, comes online, goes offline, ... |
+| [In-game night lights](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/night_lights.yaml) | Lights dim and turn warm at Rust sunset and come back at sunrise, optionally only while a teammate is online |
 
 ### WebUI / Statistics
 

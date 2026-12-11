@@ -22,6 +22,13 @@ const Constants = require('../util/constants.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const PersonalAlertSender = require('../discordTools/personalAlertSender.js');
 
+/* A Home Assistant event on the server's Team event entity (no-op without MQTT). */
+function haTeamEvent(serverId, eventType, name, steamId, location = null) {
+    const Client = require('../../index.js');
+    if (!Client.ha || typeof Client.ha.publishTeamEvent !== 'function') return;
+    Client.ha.publishTeamEvent(serverId, eventType, { name: name, steam_id: `${steamId}`, location: location });
+}
+
 module.exports = {
     handler: async function (rustplus, client, teamInfo) {
         /* Handle team changes */
@@ -47,6 +54,7 @@ module.exports = {
             if (instance.generalSettings.connectionNotify) await rustplus.sendInGameMessage(str);
             rustplus.log(client.intlGet(null, 'infoCap'), str);
             rustplus.updateConnections(steamId, str);
+            haTeamEvent(serverId, 'left', player.name, steamId);
         }
 
         for (const steamId of newPlayers) {
@@ -58,6 +66,7 @@ module.exports = {
                     if (instance.generalSettings.connectionNotify) await rustplus.sendInGameMessage(str);
                     rustplus.log(client.intlGet(null, 'infoCap'), str);
                     rustplus.updateConnections(steamId, str);
+                    haTeamEvent(serverId, 'joined', player.name, steamId);
                 }
             }
         }
@@ -76,6 +85,8 @@ module.exports = {
                             guildId, serverId, Constants.COLOR_INACTIVE, str, player.steamId);
                         if (instance.generalSettings.deathNotify) rustplus.sendInGameMessage(str);
                         rustplus.log(client.intlGet(null, 'infoCap'), str);
+                        haTeamEvent(serverId, 'died', player.name, player.steamId,
+                            player.pos === null ? null : player.pos.string);
                         rustplus.updateDeaths(player.steamId, {
                             name: player.name,
                             location: player.pos
@@ -99,6 +110,8 @@ module.exports = {
                     }
 
                     if (player.isGoneAfk(playerUpdated)) {
+                        haTeamEvent(serverId, 'went_afk', player.name, player.steamId,
+                            player.pos === null ? null : player.pos.string);
                         if (instance.generalSettings.afkNotify) {
                             const str = client.intlGet(guildId, 'playerJustWentAfk', { name: player.name });
                             rustplus.sendInGameMessage(str);
@@ -129,6 +142,7 @@ module.exports = {
                                 server: server.title
                             }));
                         rustplus.updateConnections(player.steamId, str);
+                        haTeamEvent(serverId, 'came_online', player.name, player.steamId);
                         await PersonalAlertSender.dispatch(client, guildId,
                             { type: 'player', steamId: player.steamId, name: player.name },
                             `🟢 ${str} · ${server.title}`).catch(() => { });
@@ -145,6 +159,7 @@ module.exports = {
                                 server: server.title
                             }));
                         rustplus.updateConnections(player.steamId, str);
+                        haTeamEvent(serverId, 'went_offline', player.name, player.steamId);
                     }
                     break;
                 }

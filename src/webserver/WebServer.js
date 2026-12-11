@@ -35,6 +35,7 @@ const UpkeepReport = require('../util/upkeepReport');
 const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
+const HaDashboard = require('../util/haDashboard');
 
 // Cache node-fetch import to avoid dynamic import on every request
 let _fetch = null;
@@ -642,6 +643,7 @@ class WebServer {
         });
 
         this.setupDeviceRoutes();
+        this.setupHomeAssistantRoutes();
 
         /* BattleMetrics Proxy to get full player list */
         this.app.get('/api/battlemetrics/players', async (req, res) => {
@@ -1382,6 +1384,48 @@ class WebServer {
                 res.json({ success: true });
             } catch (error) {
                 sendError(res, error);
+            }
+        });
+    }
+
+    /* Home Assistant: MQTT status and the ready-made "Rust++" dashboard (util/haDashboard.js). */
+    setupHomeAssistantRoutes() {
+        const dashboardRateLimit = createRateLimitMiddleware(
+            10, 5 * 60 * 1000, 'Too many dashboard requests. Please try again later.');
+
+        const haError = (res, error) => {
+            if (error.code === 'noApi') return res.status(503).json({ error: error.message, code: 'noApi' });
+            this.client.log(this.client.intlGet(null, 'errorCap'), `WebUI HA dashboard: ${error.message}`, 'error');
+            return res.status(502).json({ error: error.message });
+        };
+
+        this.app.get('/api/ha/status', (req, res) => {
+            const Client = require('../../index.js');
+            res.json({
+                mqtt: Boolean(Client.ha && Client.ha.connected),
+                discovery: Boolean(Client.ha && Client.ha.mqttDiscovery),
+                api: Boolean(process.env.SUPERVISOR_TOKEN),
+                urlPath: HaDashboard.DASHBOARD_URL_PATH
+            });
+        });
+
+        /* The dashboard as YAML for HA's raw configuration editor, without saving anything. */
+        this.app.get('/api/ha/dashboard', dashboardRateLimit, async (req, res) => {
+            try {
+                const servers = await HaDashboard.fetchServers();
+                const config = HaDashboard.buildDashboard(servers);
+                res.json({ servers: servers.length, yaml: HaDashboard.toYaml(config) });
+            } catch (error) {
+                haError(res, error);
+            }
+        });
+
+        this.app.post('/api/ha/dashboard', dashboardRateLimit, async (req, res) => {
+            try {
+                const result = await HaDashboard.install();
+                res.json({ success: true, created: result.created, urlPath: result.urlPath, servers: result.servers });
+            } catch (error) {
+                haError(res, error);
             }
         });
     }

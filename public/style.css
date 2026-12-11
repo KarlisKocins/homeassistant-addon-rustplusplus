@@ -6932,3 +6932,97 @@ body.wall-mode .wall-alarm:not([hidden]) {
 .raid-cost-icon .raid-icon-img { width: 34px; height: 34px; }
 .raid-inline-icon .raid-icon-img { width: 22px; height: 22px; }
 .raid-icon-img.sulfur { width: 18px; height: 18px; }
+
+/* ---- Home Assistant modal: MQTT status and the Rust++ dashboard ---- */
+.ha-modal-content {
+    max-width: 720px;
+}
+
+.ha-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.ha-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.ha-pill {
+    font-size: 0.85rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+}
+
+.ha-pill.is-on {
+    color: var(--success);
+}
+
+.ha-pill.is-off {
+    color: var(--warning);
+}
+
+.ha-text {
+    margin: 0;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.ha-note {
+    font-size: 0.85rem;
+}
+
+.ha-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.ha-open-link {
+    text-decoration: none;
+}
+
+.ha-result {
+    min-height: 1.2em;
+    font-size: 0.9rem;
+}
+
+.ha-result.is-error {
+    color: var(--danger, #e53935);
+}
+
+.ha-result.is-ok {
+    color: var(--success);
+}
+
+.ha-yaml {
+    width: 100%;
+    min-height: 260px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    background: var(--bg-secondary, #111);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem;
+    resize: vertical;
+}
+
+.ha-actions .ha-btn-secondary {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.ha-actions .ha-btn-secondary:hover {
+    border-color: var(--text-secondary);
+}
+
+.ha-actions .action-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

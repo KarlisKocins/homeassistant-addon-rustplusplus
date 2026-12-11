@@ -1,0 +1,64 @@
+blueprint:
+  name: Rust++ Tool Cupboard upkeep low
+  description: >
+    Sends a phone notification when a Tool Cupboard's upkeep runs low or it starts decaying. Pick
+    the "<name> protected until" sensor that the Rust++ add-on makes for every Storage Monitor on a
+    Tool Cupboard.
+
+
+    The phone notification needs the Home Assistant Companion app (its notify service looks like
+    `notify.mobile_app_<your_phone>`).
+  domain: automation
+  source_url: https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/tc_upkeep_low.yaml
+  input:
+    tool_cupboard:
+      name: Tool Cupboard
+      description: The "protected until" sensor of the Tool Cupboard (under the Rust server device).
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: timestamp
+    hours:
+      name: Warn when less than
+      default: 6
+      selector:
+        number:
+          min: 1
+          max: 72
+          unit_of_measurement: hours
+          mode: slider
+    notify_service:
+      name: Phone notification service
+      description: Notify service of the Companion app on your phone, for example `notify.mobile_app_pixel_8`.
+      selector:
+        text:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  tool_cupboard: !input tool_cupboard
+  hours: !input hours
+  notify_service: !input notify_service
+
+trigger:
+  - platform: template
+    alias: Less than the chosen hours left
+    value_template: >
+      {% set until = states(tool_cupboard) | as_datetime(none) %}
+      {{ until is not none and (until - now()).total_seconds() < hours * 3600 }}
+  - platform: state
+    alias: Started decaying
+    entity_id: !input tool_cupboard
+    attribute: decaying
+    to: true
+
+action:
+  - service: "{{ notify_service }}"
+    data:
+      title: Rust++ upkeep
+      message: >
+        {% set name = state_attr(tool_cupboard, 'friendly_name') | replace(' protected until', '') %}
+        {% if state_attr(tool_cupboard, 'decaying') %}{{ name }} is decaying! Add upkeep now.
+        {% else %}{{ name }} has {{ state_attr(tool_cupboard, 'hours_left') }} h of upkeep left{% if state_attr(tool_cupboard, 'first_out') %}, {{ state_attr(tool_cupboard, 'first_out') }} runs out first{% endif %}.{% endif %}

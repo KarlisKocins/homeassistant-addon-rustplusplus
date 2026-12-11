@@ -54,6 +54,12 @@ function alarmText(client, guildId, server, alarm) {
 
 /* ---------------------------------------------------------------- incidents */
 
+/* A Home Assistant event on the server's Raid event entity (no-op without MQTT). */
+function haRaidEvent(serverId, eventType, attrs) {
+    const Client = require('../../index.js');
+    if (Client.ha && typeof Client.ha.publishRaidEvent === 'function') Client.ha.publishRaidEvent(serverId, eventType, attrs);
+}
+
 async function incidentTrigger(rustplus, client, entityId, now) {
     const guildId = rustplus.guildId;
     const serverId = rustplus.serverId;
@@ -67,6 +73,9 @@ async function incidentTrigger(rustplus, client, entityId, now) {
         const incident = RaidIncident.open(entityId, alarm, now, snapshot);
         server.incident = incident;
         client.setInstance(guildId, instance);
+        haRaidEvent(serverId, 'started', {
+            alarm: alarm.name, entity_id: `${entityId}`, location: alarm.location || null, snoozed: snoozed
+        });
         await IncidentMessages.postCard(client, guildId, serverId, incident, alarm.everyone && !snoozed);
         client.setInstance(guildId, instance);
         if (!snoozed) {
@@ -107,6 +116,14 @@ async function closeIncident(rustplus, client, now) {
     catch (e) {
         toolCupboards = [];
     }
+    haRaidEvent(serverId, 'ended', {
+        alarms: summary.alarms.map(a => a.name),
+        triggers: summary.triggers,
+        duration_minutes: Math.round(summary.durationMs / 60000),
+        responders: summary.responders,
+        deaths: summary.deaths.length,
+        storage_lost: summary.lost.map(l => l.name)
+    });
     server.incidentHistory = RaidIncident.addToHistory(server.incidentHistory, RaidIncident.historyEntry(incident, summary));
     server.incident = null;
     client.setInstance(guildId, instance);
@@ -227,6 +244,7 @@ module.exports = {
                 entityId: entityId,
                 value: active,
                 guildId: guildId,
+                serverId: rustplus.serverId,
                 serverIp: rustplus.server,
                 port: rustplus.port,
                 type: 'smart_alarm',

@@ -53,6 +53,8 @@
                     <button id="raidPlannerNavBtn" class="header-nav-btn">Raid Planner</button>
                     <button id="geneticsNavBtn" class="header-nav-btn"
                         title="Plan plant breeding from your clones and see the planter in 3D">Genetics Lab</button>
+                    <button id="haNavBtn" class="header-nav-btn"
+                        title="Home Assistant: MQTT entities and a ready-made Rust++ dashboard">Home Assistant</button>
                     <button id="wallModeNavBtn" class="header-nav-btn" data-i18n="header.wall"
                         title="Full-screen view for a wall tablet: map, squad, upkeep and a latched raid alarm">Wall display</button>
                 </nav>
@@ -521,6 +523,44 @@
             </div>
             <div class="vending-body">
                 <div id="devices-list" class="devices-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Home Assistant Modal: MQTT status and the ready-made Rust++ dashboard -->
+    <div id="haModal" class="vending-modal">
+        <div class="vending-modal-content ha-modal-content">
+            <div class="vending-header">
+                <h2>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;">
+                        <path d="M3 11l9-8 9 8"></path>
+                        <path d="M5 10v10h14V10"></path>
+                        <path d="M10 20v-6h4v6"></path>
+                    </svg>
+                    Home Assistant
+                </h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="vending-body ha-body">
+                <div id="ha-status" class="ha-status"></div>
+                <p class="ha-text">
+                    The add-on publishes your Rust server to Home Assistant over MQTT: smart devices, teammates,
+                    in-game time and night, Tool Cupboard "protected until" times, raid, team and team chat events,
+                    a Team chat notify entity and the map. The dashboard below puts all of it on one page.
+                </p>
+                <div class="ha-actions">
+                    <button id="ha-install-btn" class="action-btn btn-red">Create or update the Rust++ dashboard</button>
+                    <button id="ha-yaml-btn" class="action-btn ha-btn-secondary">Show YAML</button>
+                    <a id="ha-open-link" class="action-btn ha-btn-secondary ha-open-link" target="_top" href="/rust-plus" hidden>Open dashboard</a>
+                </div>
+                <div id="ha-result" class="ha-result"></div>
+                <p class="ha-text ha-note">
+                    Updating replaces the whole dashboard, so changes made to it in Home Assistant are lost. To keep your
+                    own layout, use <b>Show YAML</b> and paste it into a dashboard of your own (Edit dashboard, three
+                    dots, Raw configuration editor).
+                </p>
+                <textarea id="ha-yaml" class="ha-yaml" readonly hidden></textarea>
             </div>
         </div>
     </div>

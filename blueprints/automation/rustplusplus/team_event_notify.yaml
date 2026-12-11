@@ -1,0 +1,109 @@
+blueprint:
+  name: Rust++ teammate alerts
+  description: >
+    Tells you when a teammate dies, comes online or goes offline, on your phone and/or out loud on
+    a speaker. Pick the "Team" event entity that the Rust++ add-on makes for your Rust server.
+  domain: automation
+  source_url: https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/blueprints/automation/rustplusplus/team_event_notify.yaml
+  input:
+    team_event:
+      name: Team event entity
+      description: The "Team" event entity of your Rust server (under the Rust server device).
+      selector:
+        entity:
+          filter:
+            - domain: event
+    events:
+      name: Events
+      default: [died]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Died
+              value: died
+            - label: Came online
+              value: came_online
+            - label: Went offline
+              value: went_offline
+            - label: Went AFK
+              value: went_afk
+            - label: Joined the team
+              value: joined
+            - label: Left the team
+              value: left
+    notify_service:
+      name: Phone notification service
+      description: Optional. For example `notify.mobile_app_pixel_8`. Leave empty to skip.
+      default: ""
+      selector:
+        text:
+    tts_entity:
+      name: Text-to-speech engine
+      description: Optional. A TTS entity (for example `tts.google_translate_en_com`) to say it out loud.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: tts
+    speaker:
+      name: Speaker
+      description: Optional. The media player to say it on.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+
+mode: queued
+max: 10
+
+variables:
+  events: !input events
+  notify_service: !input notify_service
+  tts_entity: !input tts_entity
+  speaker: !input speaker
+  labels:
+    died: died
+    came_online: came online
+    went_offline: went offline
+    went_afk: went AFK
+    joined: joined the team
+    left: left the team
+
+trigger:
+  - platform: state
+    entity_id: !input team_event
+    not_to:
+      - unavailable
+      - unknown
+
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type in events }}"
+
+action:
+  - variables:
+      text: >
+        {% set a = trigger.to_state.attributes %}
+        {{ a.name }} {{ labels[a.event_type] }}{% if a.location %} at {{ a.location }}{% endif %}
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 }}"
+        sequence:
+          - service: "{{ notify_service }}"
+            data:
+              title: Rust++ team
+              message: "{{ text }}"
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ tts_entity | length > 0 and speaker | length > 0 }}"
+        sequence:
+          - service: tts.speak
+            target:
+              entity_id: "{{ tts_entity }}"
+            data:
+              media_player_entity_id: "{{ speaker }}"
+              message: "{{ text }}"
