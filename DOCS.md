@@ -549,6 +549,12 @@ within about 10 m). Turn on **Premium** in the Cameras window (saved per server)
 and every other object a small marker coloured by building grade. Without Premium the server quietly sends
 rays only, and the window says so. The full 3D drawing of these objects comes with the 3D camera view.
 
+**3D view.** *3D* rebuilds what the camera looks at in 3D when the Rust server offers its map file (the log
+says "Server map file: offered" on connect): terrain, water, roads and rocks from the map, trees and grass on
+the map's forest and grass areas, players in view, and the bases and rocks the camera sees, rebuilt from its
+depth. Steering works the same as in the picture views. Trees are placed from the forest layer, not where the
+real trees stand.
+
 **Online in game:** the server refuses cameras while the paired account is online in game
 ("The camera is unavailable while you are online in game"). That check is on the Rust server.
 

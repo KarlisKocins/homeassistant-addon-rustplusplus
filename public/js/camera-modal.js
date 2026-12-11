@@ -13,7 +13,7 @@
 
 import { CameraImage } from './camera/camera-rays.js';
 import { renderHd, projectEntity } from './camera/camera-render.js';
-import { projectWorld, GRADES } from './camera/camera-view.js';
+import { projectWorld, cameraToWorld, GRADES } from './camera/camera-view.js';
 
 const BUTTONS = {
     NONE: 0, FORWARD: 2, BACKWARD: 4, LEFT: 8, RIGHT: 16, JUMP: 32, DUCK: 64, SPRINT: 128,
@@ -61,6 +61,12 @@ export class CameraModalManager {
         this.modeBtn = document.getElementById('camera-mode-btn');
         this.fpsSelect = document.getElementById('camera-fps');
         this.premiumBtn = document.getElementById('camera-premium-btn');
+        this.world3dBtn = document.getElementById('camera-3d-btn');
+        this.mode3d = localStorage.getItem('rpp_camera_3d') === '1';
+        this.world = null;             /* World3D, loaded on first use */
+        this.worldLoading = null;
+        this.areaLoading = false;
+        this.lastDepthAt = 0;
         this.premium = false;
         this.view = null;              /* Rust+ Premium entity view: { pose, entities } */
 
@@ -102,6 +108,8 @@ export class CameraModalManager {
             localStorage.setItem('rpp_camera_fps', String(this.fps));
         });
         this.premiumBtn?.addEventListener('click', () => this.togglePremium());
+        this.world3dBtn?.addEventListener('click', () => this.set3d(!this.mode3d));
+        this.world3dBtn?.classList.toggle('is-on', this.mode3d);
         document.getElementById('camera-save-btn')?.addEventListener('click', () => this.savePicture());
         document.getElementById('camera-full-btn')?.addEventListener('click', () => {
             if (document.fullscreenElement) document.exitFullscreen();
@@ -285,6 +293,97 @@ export class CameraModalManager {
         }
     }
 
+    /* ----- 3D view ----- */
+
+    async set3d(on) {
+        this.mode3d = on;
+        localStorage.setItem('rpp_camera_3d', on ? '1' : '0');
+        this.world3dBtn?.classList.toggle('is-on', on);
+        if (on && !this.world) {
+            this.worldLoading ??= import('./camera/world3d.js').then(({ World3D }) => {
+                this.world = new World3D(this.stage);
+                return this.world;
+            }).catch((e) => {
+                this.setStatus(`3D view could not start: ${e.message}`, 'error');
+                this.mode3d = false;
+                this.world3dBtn?.classList.remove('is-on');
+            });
+            await this.worldLoading;
+        }
+        if (this.world) this.world.canvas.hidden = !this.mode3d;
+        this.canvas.hidden = this.mode3d || !this.info;
+        this.dirty = true;
+    }
+
+    /* The camera pose of the newest frame (Rust world space), or null before the server sends one. */
+    pose() {
+        const f = this.lastFrame;
+        if (!f || !f.cameraPosition) return null;
+        return {
+            cameraPosition: f.cameraPosition,
+            cameraRotation: f.cameraRotation || { x: 0, y: 0, z: 0 },
+            verticalFov: f.verticalFov
+        };
+    }
+
+    async loadArea(position) {
+        const guildId = this.app.currentGuildId;
+        if (!guildId || this.areaLoading) return;
+        this.areaLoading = true;
+        try {
+            const q = `x=${position.x.toFixed(1)}&z=${position.z.toFixed(1)}`;
+            const root = `${base()}/api/world3d/${encodeURIComponent(guildId)}`;
+            const [terrain, objects] = await Promise.all([
+                fetch(`${root}/terrain?${q}&r=260&step=2`).then(r => r.json().then(d => (r.ok ? d : Promise.reject(new Error(d.error || r.statusText))))),
+                fetch(`${root}/objects?${q}&r=260`).then(r => r.json().then(d => (r.ok ? d : Promise.reject(new Error(d.error || r.statusText)))))
+            ]);
+            this.world.setArea(position, terrain, objects);
+            this.dirty = true;
+        } catch (e) {
+            this.setStatus(`3D map: ${e.message}`, 'error');
+            /* Do not ask again for every frame. */
+            this.world.area = { x: position.x, z: position.z };
+        } finally {
+            this.areaLoading = false;
+        }
+    }
+
+    render3d(frame) {
+        const world = this.world;
+        const pose = this.pose();
+        const box = this.stage.getBoundingClientRect();
+        const width = Math.floor(box.width), height = Math.floor(Math.min(box.height, box.width * 9 / 16));
+        if (world.canvas.width !== Math.floor(width * world.renderer.getPixelRatio())) world.resize(width, height);
+        this.labels.replaceChildren();
+        if (!pose) {
+            this.setStatus('Waiting for the camera position…');
+            return;
+        }
+        if (world.needsArea(pose.cameraPosition)) this.loadArea(pose.cameraPosition);
+        world.setTime(frame.timeOfDay);
+        world.setPose(pose);
+        const now = performance.now();
+        if (now - this.lastDepthAt > 1000) {
+            this.lastDepthAt = now;
+            world.setRays(this.image, pose, this.info && this.info.farPlane);
+        }
+        /* Players: the Premium view has world positions; the camera frame has camera-relative ones. */
+        const players = [];
+        if (this.view && Array.isArray(this.view.entities)) {
+            for (const e of this.view.entities) {
+                if (e.player && e.position) players.push({ name: e.name, position: e.position, heading: e.rotation && e.rotation.y });
+            }
+        }
+        else {
+            for (const e of this.entities) {
+                if (!e.position || !e.name) continue;
+                players.push({ name: e.name, position: cameraToWorld(e.position, pose.cameraPosition, pose.cameraRotation) });
+            }
+        }
+        world.setPlayers(players);
+        world.render();
+    }
+
     async removeCamera(cameraId) {
         const guildId = this.app.currentGuildId;
         await fetch(`${base()}/api/cameras/${encodeURIComponent(guildId)}/${encodeURIComponent(cameraId)}/delete`, { method: 'POST' });
@@ -336,6 +435,7 @@ export class CameraModalManager {
         this.empty.hidden = true;
         this.canvas.hidden = false;
         this.configureControls(info);
+        if (this.mode3d) this.set3d(true);
     }
 
     stopCamera() {
@@ -374,6 +474,10 @@ export class CameraModalManager {
         this.dirty = false;
         this.lastRender = now;
         const frame = this.lastFrame || {};
+        if (this.mode3d && this.world) {
+            this.render3d(frame);
+            return;
+        }
         const out = renderHd(this.image, {
             scale: 3,
             classic: this.classic,
@@ -439,7 +543,8 @@ export class CameraModalManager {
 
     savePicture() {
         if (!this.info) return;
-        this.canvas.toBlob((blob) => {
+        const source = this.mode3d && this.world ? this.world.canvas : this.canvas;
+        source.toBlob((blob) => {
             if (!blob) return;
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);

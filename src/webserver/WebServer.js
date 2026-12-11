@@ -1536,7 +1536,8 @@ class WebServer {
             res.set('Cache-Control', 'no-store');
             res.json({
                 size: world.size, originX: t.originX, originZ: t.originZ, step: t.step, n: t.n,
-                heights: b64(t.heights), water: b64(t.water), colours: t.colours.toString('base64')
+                heights: b64(t.heights), water: b64(t.water), colours: t.colours.toString('base64'),
+                grass: b64(t.grass), forest: b64(t.forest)
             });
         }));
 
