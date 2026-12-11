@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.20.2 (2026-12-11)
+
+### Added
+
+- Groundwork for the 3D camera world: when the Rust server offers its map file, the add-on downloads it once
+  (kept in `/data/maps/level`, the newest 3 maps), reads the terrain, ground types, prefab positions, roads and
+  rivers, and logs what the map holds. New WebUI API: `/api/world3d/<guild>/status`, `/terrain` and `/objects`.
+- The log shows each camera's position and rotation once, as the server reports them.
+- Our own low-poly models for the coming 3D view (`public/js/camera/fallback-models.js`): building pieces in
+  every grade, doors, high walls, deployables, trees, ores, rocks and players. No game assets.
+
+### Security
+
+- The map file URL comes from the game server, so it must be https to a public host name (no IP address,
+  localhost or port), every redirect is checked the same way, and the download is capped at 400 MB and 5 minutes.
+
 ## v3.20.1 (2026-12-11)
 
 ### Changed
