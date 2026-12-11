@@ -55,18 +55,22 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 
 ## Installation
 
+> Since Home Assistant 2026.2, add-ons are called **apps** and the Add-on Store is the **App store**.
+> Not using Home Assistant? Run it with Docker instead: see [docs/docker.md](docs/docker.md).
+
 ### Step 1: Add the Repository
 
-1. Navigate to **Settings** → **Add-ons** → **Add-on Store** in your Home Assistant
-2. Click the **⋮** menu in the top right corner
-3. Select **Repositories**
-4. Add this repository URL: `https://github.com/KarlisKocins/homeassistant-addon-rustplusplus`
-5. Click **Add**
+The quickest way is the **Add repository** button at the top of this page. To do it by hand:
+
+1. Go to **Settings** → **Apps** → **Install app** in Home Assistant (on versions before 2026.2: **Settings** → **Add-ons** → **Add-on Store**)
+2. Select the **⋮** menu in the top right corner, then **Repositories**
+3. Add this repository URL: `https://github.com/KarlisKocins/homeassistant-addon-rustplusplus`
+4. Select **Add**
 
 ### Step 2: Install the Add-on
 
-1. Find "RustPlusPlus Discord Bot" in the add-on store
-2. Click on it and press **Install**
+1. Find "RustPlusPlus Discord Bot" in the App store (use the search field)
+2. Select it and press **Install**
 3. Wait for the installation to complete
 
 ### Step 3: Configure the Add-on
@@ -94,6 +98,7 @@ RustPlusPlus is a powerful Discord bot that provides Quality-of-Life features fo
 | WebUI and statistics | [DOCS.md](DOCS.md#webui--statistics) |
 | Troubleshooting | [DOCS.md](DOCS.md#troubleshooting) |
 | Step-by-step installation walkthrough | [docs/installation.md](docs/installation.md) |
+| Running without Home Assistant (Docker) | [docs/docker.md](docs/docker.md) |
 | How the code is organised (for contributors) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Maintaining and releasing | [docs/maintaining.md](docs/maintaining.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |

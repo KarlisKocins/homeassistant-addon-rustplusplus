@@ -27,7 +27,7 @@ docs/                Guides
 3. Keep documentation and `translations/en.yaml` aligned with the `options` and `schema` in `config.yaml`.
 4. Run `npm run lint` and the unit tests: `npm test` (covers WebUI auth, BattleMetrics key handling, HA availability and statistics SQL).
 5. Run the startup smoke test (below).
-6. Merge to `main`, then push a `vX.Y.Z` tag. The `Release` workflow checks the tag against the `config.yaml` version and publishes the GitHub release using the matching `CHANGELOG.md` section as notes (the heading must look like `## vX.Y.Z (date)`).
+6. Merge to `main`. When the merge changes the `config.yaml` version, the `Release` workflow creates the `vX.Y.Z` tag and publishes the GitHub release using the matching `CHANGELOG.md` section as notes (the heading must look like `## vX.Y.Z (date)`).
 
 ## Startup smoke test
 
