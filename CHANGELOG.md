@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.22.0 (2026-12-11)
+
+### Added
+
+- **3D camera view.** A *3D* switch in the Cameras window shows the camera's surroundings in 3D from the
+  camera's real position: terrain, ground colours, water, roads and rocks from the server's map file, trees
+  on the map's forest areas and grass on its grass areas, and players in view with name tags. Bases,
+  deployables and rocks the camera sees are rebuilt from its depth as shaded surfaces (Rust+ does not say
+  which building piece was hit; with the Premium view that comes later). Sun and sky follow the in-game time.
+  The models are our own; no game assets. *Save* saves the 3D picture.
+- The terrain API also returns the map's grass and forest layers.
+
 ## v3.21.0 (2026-12-11)
 
 ### Added

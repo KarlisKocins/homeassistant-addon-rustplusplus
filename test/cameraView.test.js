@@ -81,3 +81,45 @@ test('idKey handles longs, numbers and strings', async () => {
     assert.strictEqual(M.idKey(42), '42');
     assert.strictEqual(M.idKey('7'), '7');
 });
+
+test('cameraToWorld undoes worldToCamera and the axes are orthonormal', async () => {
+    const { M } = await load();
+    const pos = { x: -788.3, y: 8.6, z: 1045.6 }, rot = { x: 0.2, y: 0.6, z: 0.05 };
+    const world = { x: -770, y: 4, z: 1080 };
+    const back = M.cameraToWorld(M.worldToCamera(world, pos, rot), pos, rot);
+    for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(back[k] - world[k]) < 1e-9);
+    const { right, up, forward } = M.cameraAxes(rot);
+    const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    assert.ok(Math.abs(dot(right, up)) < 1e-9 && Math.abs(dot(up, forward)) < 1e-9);
+    assert.ok(Math.abs(dot(forward, forward) - 1) < 1e-9);
+    /* A point straight ahead projects to the picture centre. */
+    const ahead = { x: pos.x + forward.x * 50, y: pos.y + forward.y * 50, z: pos.z + forward.z * 50 };
+    const p = M.projectWorld(ahead, { cameraPosition: pos, cameraRotation: rot, verticalFov: 65 }, 320, 180);
+    assert.ok(Math.abs(p.x - 160) < 1e-6 && Math.abs(p.y - 89) < 1e-6);
+});
+
+test('ray distances are farPlane/1023 metres (checked on the live Premium stream)', async () => {
+    const { M, messages } = await load();
+    const rays = await import(require('url').pathToFileURL(require('path').join(__dirname, '..', 'public', 'js', 'camera', 'camera-rays.js')).href);
+    const info = messages.find(m => m.response && m.response.cameraSubscribeInfo).response.cameraSubscribeInfo;
+    const image = new rays.CameraImage(info.width, info.height);
+    const scene = new M.CameraScene();
+    for (const m of messages) {
+        if (m.broadcast && m.broadcast.cameraRays) image.addFrame(m.broadcast.cameraRays);
+        if (m.broadcast && m.broadcast.cameraView) scene.apply(m.broadcast.cameraView);
+    }
+    const ratios = [];
+    for (const e of scene.list()) {
+        const p = M.projectWorld(e.position, scene.latest, info.width, info.height);
+        if (!p) continue;
+        const x = Math.round(p.x), y = Math.round(p.y);
+        if (x < 0 || y < 0 || x >= info.width || y >= info.height) continue;
+        const ray = image.rays[y * info.width + x];
+        if (ray === rays.SKY || ray < 0) continue;
+        const c = M.worldToCamera(e.position, scene.latest.cameraPosition, scene.latest.cameraRotation);
+        ratios.push((ray >> 16) * info.farPlane / 1023 / Math.hypot(c.x, c.y, c.z));
+    }
+    ratios.sort((a, b) => a - b);
+    const median = ratios[Math.floor(ratios.length / 2)];
+    assert.ok(ratios.length > 30 && median > 0.9 && median < 1.05, `median ${median}`);
+});

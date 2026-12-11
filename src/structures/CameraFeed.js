@@ -126,6 +126,7 @@ class CameraFeed {
             width: this.info.width,
             height: this.info.height,
             controlFlags: this.info.controlFlags | 0,
+            farPlane: Number(this.info.farPlane) || 0,
             kind: deviceKind(this.info.controlFlags),
             version: this.info.version || 1,
             premium: { requested: this.premium, granted: (this.info.version || 1) >= 2 },

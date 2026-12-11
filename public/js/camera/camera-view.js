@@ -124,3 +124,23 @@ export function projectWorld(point, pose, width, height) {
     const up = c.y / (c.z * worldHeight);
     return { x: across * width + width / 2, y: height - 1 - (up * height + height / 2), depth: c.z };
 }
+
+/* The camera's right, up and forward directions in world space. */
+export function cameraAxes(cameraRotation) {
+    const r = rotation(cameraRotation);
+    return {
+        right: { x: r[0], y: r[3], z: r[6] },
+        up: { x: r[1], y: r[4], z: r[7] },
+        forward: { x: r[2], y: r[5], z: r[8] }
+    };
+}
+
+/* Camera-frame point (x right, y up, z forward) to world space. */
+export function cameraToWorld(point, cameraPosition, cameraRotation) {
+    const r = rotation(cameraRotation);
+    return {
+        x: cameraPosition.x + r[0] * point.x + r[1] * point.y + r[2] * point.z,
+        y: cameraPosition.y + r[3] * point.x + r[4] * point.y + r[5] * point.z,
+        z: cameraPosition.z + r[6] * point.x + r[7] * point.y + r[8] * point.z
+    };
+}

@@ -7371,3 +7371,18 @@ body.wall-mode .wall-alarm:not([hidden]) {
 .camera-marker.grade-stone { background: #b9b5ad; }
 .camera-marker.grade-metal { background: #c0612f; }
 .camera-marker.grade-armored { background: #5f6a75; }
+
+/* 3D camera view */
+.camera-world3d {
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    display: block;
+}
+.camera-world3d[hidden] {
+    display: none;
+}
+#camera-3d-btn.is-on {
+    border-color: #4fb3ff;
+    color: #4fb3ff;
+}
