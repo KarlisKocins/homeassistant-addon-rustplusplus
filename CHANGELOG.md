@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.21.0 (2026-12-11)
+
+### Added
+
+- **Rust+ Premium camera view.** A *Premium* switch in the Cameras window (saved per server) asks the server
+  for the objects in view as well as the rays. With Rust+ Premium on the paired Steam account, players get a
+  name tag with their pose and every building piece and deployable a marker coloured by grade. Without
+  Premium the server sends rays only and the window says so. `/camera` and snapshots follow the same switch.
+
+### Changed
+
+- The vendored rustplus.js proto (rpp4) has `AppCameraView` (broadcast field 12).
+- Test fixture: a live Premium camera stream from HandyS11/RustPlusApi (MIT).
+
 ## v3.20.3 (2026-12-11)
 
 ### Fixed

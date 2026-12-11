@@ -61,7 +61,11 @@ module.exports = {
 
         let shot;
         try {
-            shot = await rustplus.cameraFeed.snapshot(cameraId);
+            const CameraList = require('../util/cameraList.js');
+            const instance = client.getInstance(interaction.guildId);
+            shot = await rustplus.cameraFeed.snapshot(cameraId, {
+                premium: CameraList.premium(instance, rustplus.serverId)
+            });
         }
         catch (e) {
             await client.interactionEditReply(interaction,

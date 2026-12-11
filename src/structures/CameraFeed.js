@@ -8,6 +8,10 @@
     - stop(listener) drops a listener; the last one out unsubscribes.
     - input(buttons, dx, dy) steers PTZ cameras, turrets and drones.
     - snapshot(cameraId) collects one full sampling cycle and renders it to an HD PNG.
+    - With options.premium the subscription asks for view version 2: when the paired Steam account
+      has Rust+ Premium the server also streams the entities in view (AppCameraView), folded into
+      a scene (public/js/camera/camera-view.js) and passed on as 'view' events. Without Premium
+      the server quietly grants version 1 and only rays arrive.
 
     Frames are decoded and drawn by public/js/camera/camera-rays.js and camera-render.js, shared
     with the WebUI. The camera protocol is the one of Rust build 27096015 (December 2026).
@@ -19,6 +23,8 @@ const { pathToFileURL } = require('url');
 const RESUBSCRIBE_MS = 10000;
 const SNAPSHOT_TIMEOUT_MS = 20000;
 const MAX_TREE_CELLS = 4096;
+/* Views arrive with every render (about 20 a second); listeners get the scene at most this often. */
+const VIEW_EVENT_MS = 200;
 
 const CONTROL_FLAGS = {
     NONE: 0,
@@ -51,8 +57,9 @@ function loadModules() {
     const dir = Path.join(__dirname, '..', '..', 'public', 'js', 'camera');
     modules ??= Promise.all([
         import(pathToFileURL(Path.join(dir, 'camera-rays.js')).href),
-        import(pathToFileURL(Path.join(dir, 'camera-render.js')).href)
-    ]).then(([rays, render]) => ({ ...rays, ...render }));
+        import(pathToFileURL(Path.join(dir, 'camera-render.js')).href),
+        import(pathToFileURL(Path.join(dir, 'camera-view.js')).href)
+    ]).then(([rays, render, view]) => ({ ...rays, ...render, ...view }));
     return modules;
 }
 
@@ -103,6 +110,9 @@ class CameraFeed {
         this.knownTreeCells = new Map();
         this.lastFrameAt = 0;
         this.starting = null;
+        this.premium = false;
+        this.scene = null;
+        this.lastViewEventAt = 0;
     }
 
     get active() {
@@ -118,6 +128,7 @@ class CameraFeed {
             controlFlags: this.info.controlFlags | 0,
             kind: deviceKind(this.info.controlFlags),
             version: this.info.version || 1,
+            premium: { requested: this.premium, granted: (this.info.version || 1) >= 2 },
             viewers: this.listeners.size
         };
     }
@@ -132,7 +143,7 @@ class CameraFeed {
 
     async subscribe(cameraId) {
         const response = await this.rustplus.subscribeToCameraAsync(cameraId, 10000, {
-            version: 1,
+            version: this.premium ? 2 : 1,
             knownTreeCells: this.knownCells()
         });
         if (!response || response.error || response instanceof Error || !response.cameraSubscribeInfo) {
@@ -149,7 +160,8 @@ class CameraFeed {
 
         while (this.starting) await this.starting.catch(() => { });
 
-        if (this.active && this.cameraId === id) {
+        const premium = Boolean(options.premium);
+        if (this.active && this.cameraId === id && (premium === this.premium || this.listeners.size > 0)) {
             if (listener) this.listeners.add(listener);
             return this.describe();
         }
@@ -159,7 +171,12 @@ class CameraFeed {
 
         this.starting = (async () => {
             await this.close(true);
+            this.premium = premium;
             const info = await this.subscribe(id);
+            if ((info.version || 1) >= 2) {
+                const M = await loadModules();
+                this.scene = new M.CameraScene();
+            }
             this.cameraId = id;
             this.info = info;
             this.lastFrameAt = Date.now();
@@ -200,6 +217,7 @@ class CameraFeed {
         const wasActive = this.active;
         this.cameraId = null;
         this.info = null;
+        this.scene = null;
         if (!keepListeners) {
             if (wasActive) this.emit({ type: 'closed' });
             this.listeners.clear();
@@ -219,6 +237,7 @@ class CameraFeed {
         if (this.active) this.emit({ type: 'closed', message: 'Disconnected from the Rust server.' });
         this.cameraId = null;
         this.info = null;
+        this.scene = null;
         this.listeners.clear();
         this.knownTreeCells.clear();
     }
@@ -243,6 +262,17 @@ class CameraFeed {
                 `rotation ${v(rays.cameraRotation)}, fov ${Number(rays.verticalFov || 0).toFixed(1)}.`);
         }
         this.emit({ type: 'frame', frame: rays });
+    }
+
+    /* Premium entity view: fold it into the scene, pass the scene on a few times a second. */
+    onView(view) {
+        if (!this.active || !view) return;
+        if (!this.scene) return;
+        this.scene.apply(view);
+        const now = Date.now();
+        if (now - this.lastViewEventAt < VIEW_EVENT_MS && !view.allEntities) return;
+        this.lastViewEventAt = now;
+        this.emit({ type: 'view', view: { pose: this.scene.latest, entities: this.scene.list() } });
     }
 
     onTrees(trees) {
@@ -283,7 +313,7 @@ class CameraFeed {
             if (image.complete) resolveDone(null);
         };
 
-        const info = await this.start(cameraId, null, { force: false });
+        const info = await this.start(cameraId, null, { force: false, premium: options.premium });
         image = new M.CameraImage(info.width, info.height);
         this.listeners.add(listener);
         const timer = setTimeout(() => resolveDone(image.frames ? null : 'The camera sent no picture.'), SNAPSHOT_TIMEOUT_MS);

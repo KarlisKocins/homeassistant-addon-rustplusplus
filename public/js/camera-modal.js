@@ -13,6 +13,7 @@
 
 import { CameraImage } from './camera/camera-rays.js';
 import { renderHd, projectEntity } from './camera/camera-render.js';
+import { projectWorld, GRADES } from './camera/camera-view.js';
 
 const BUTTONS = {
     NONE: 0, FORWARD: 2, BACKWARD: 4, LEFT: 8, RIGHT: 16, JUMP: 32, DUCK: 64, SPRINT: 128,
@@ -59,6 +60,9 @@ export class CameraModalManager {
         this.controls = document.getElementById('camera-controls');
         this.modeBtn = document.getElementById('camera-mode-btn');
         this.fpsSelect = document.getElementById('camera-fps');
+        this.premiumBtn = document.getElementById('camera-premium-btn');
+        this.premium = false;
+        this.view = null;              /* Rust+ Premium entity view: { pose, entities } */
 
         this.image = null;
         this.info = null;
@@ -97,6 +101,7 @@ export class CameraModalManager {
             this.fps = parseInt(this.fpsSelect.value, 10) || 8;
             localStorage.setItem('rpp_camera_fps', String(this.fps));
         });
+        this.premiumBtn?.addEventListener('click', () => this.togglePremium());
         document.getElementById('camera-save-btn')?.addEventListener('click', () => this.savePicture());
         document.getElementById('camera-full-btn')?.addEventListener('click', () => {
             if (document.fullscreenElement) document.exitFullscreen();
@@ -121,6 +126,10 @@ export class CameraModalManager {
         this.socketBound = true;
         this.socket.on('cameraFrame', (frame) => this.onFrame(frame));
         this.socket.on('cameraInfo', (info) => this.setInfo(info));
+        this.socket.on('cameraView', (view) => {
+            this.view = view;
+            this.dirty = true;
+        });
         this.socket.on('cameraClosed', (data) => {
             this.setStatus(data && data.message ? data.message : 'The camera closed.', 'error');
             this.endSession();
@@ -182,6 +191,8 @@ export class CameraModalManager {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || response.statusText);
             this.renderList(data);
+            this.premium = Boolean(data.premium);
+            this.updatePremiumButton();
             if (!data.connected) this.setStatus('The bot is not connected to the Rust server.', 'error');
         } catch (e) {
             this.list.appendChild(el('div', 'camera-list-empty', `Could not load cameras: ${e.message}`));
@@ -246,6 +257,34 @@ export class CameraModalManager {
         }
     }
 
+    updatePremiumButton() {
+        if (!this.premiumBtn) return;
+        this.premiumBtn.classList.toggle('is-on', this.premium);
+        this.premiumBtn.title = this.premium
+            ? 'Asking for the Rust+ Premium view: objects and players in view (needs Premium on the paired account)'
+            : 'Off: rays only. Turn on if the paired Steam account has Rust+ Premium';
+    }
+
+    async togglePremium() {
+        const guildId = this.app.currentGuildId;
+        if (!guildId) return;
+        try {
+            const response = await fetch(`${base()}/api/cameras/${encodeURIComponent(guildId)}/premium`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: !this.premium })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            this.premium = Boolean(data.premium);
+            this.updatePremiumButton();
+            /* Resubscribe so the server sees the new view version. */
+            if (this.info) this.startCamera(this.info.cameraId, true);
+        } catch (e) {
+            this.setStatus(e.message, 'error');
+        }
+    }
+
     async removeCamera(cameraId) {
         const guildId = this.app.currentGuildId;
         await fetch(`${base()}/api/cameras/${encodeURIComponent(guildId)}/${encodeURIComponent(cameraId)}/delete`, { method: 'POST' });
@@ -289,7 +328,11 @@ export class CameraModalManager {
         }
         this.title.textContent = info.cameraId;
         this.badge.textContent = KIND_LABEL[info.kind] || 'Camera';
+        if (info.premium && info.premium.granted) this.badge.textContent += ' · Premium';
         this.badge.hidden = false;
+        if (info.premium && info.premium.requested && !info.premium.granted) {
+            this.setStatus('Premium view not granted: the paired Steam account has no Rust+ Premium. Showing rays only.');
+        }
         this.empty.hidden = true;
         this.canvas.hidden = false;
         this.configureControls(info);
@@ -310,6 +353,7 @@ export class CameraModalManager {
         this.progress.style.width = '0';
         this.stopTicking();
         this.held.clear();
+        this.view = null;
     }
 
     onFrame(frame) {
@@ -356,6 +400,10 @@ export class CameraModalManager {
             width: `${box.width}px`,
             height: `${box.height}px`
         });
+        if (this.view && this.view.pose) {
+            this.drawViewEntities();
+            return;
+        }
         for (const e of this.entities) {
             if (!e.name || !e.position) continue;
             const p = projectEntity(e.position, frame.verticalFov, this.image.width, this.image.height);
@@ -364,6 +412,28 @@ export class CameraModalManager {
             label.style.left = `${(p.x / this.image.width) * 100}%`;
             label.style.top = `${(p.y / this.image.height) * 100}%`;
             this.labels.appendChild(label);
+        }
+    }
+
+    /* Premium view: a name tag on each player, a small marker on everything else in view. */
+    drawViewEntities() {
+        const { width, height } = this.image;
+        let markers = 0;
+        for (const e of this.view.entities) {
+            if (!e.position) continue;
+            const isPlayer = Boolean(e.player);
+            const anchor = isPlayer ? { x: e.position.x, y: e.position.y + 1.9, z: e.position.z } : e.position;
+            const p = projectWorld(anchor, this.view.pose, width, height);
+            if (!p || p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) continue;
+            if (!isPlayer && ++markers > 300) continue;
+            const node = isPlayer
+                ? el('span', 'camera-label is-player',
+                    [e.name || 'Player', e.player.pose !== 'standing' ? e.player.pose : null].filter(Boolean).join(' · '))
+                : el('span', `camera-marker${e.grade !== undefined && e.grade !== null ? ` grade-${GRADES[e.grade] || 'x'}` : ''}`);
+            if (!isPlayer) node.title = `Prefab ${e.prefabId}${e.grade !== undefined && e.grade !== null ? `, ${GRADES[e.grade]}` : ''}`;
+            node.style.left = `${(p.x / width) * 100}%`;
+            node.style.top = `${(p.y / height) * 100}%`;
+            this.labels.appendChild(node);
         }
     }
 
