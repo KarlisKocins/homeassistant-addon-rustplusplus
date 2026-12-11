@@ -78,6 +78,18 @@ module.exports = {
             rustplus.log(client.intlGet(null, 'infoCap'), `Server map file: ${i.levelUrl ? `offered (${host(i.levelUrl)})` : 'not offered'}, ` +
                 `map image URL: ${i.mapImageUrl ? 'yes' : 'no'}, cameras enabled: ${i.camerasEnabled === undefined ? 'unknown' : i.camerasEnabled}, ` +
                 `map size ${i.mapSize}, seed ${i.seed || 'unknown'}.`);
+            /* Fetch and parse the map file in the background for the 3D camera view. */
+            if (i.levelUrl) {
+                const LevelWorld = require('../util/levelWorld.js');
+                LevelWorld.load(i.levelUrl).then((world) => {
+                    const s = world.summary;
+                    rustplus.log(client.intlGet(null, 'infoCap'), `Map file loaded: version ${s.version}, size ${s.size}, ` +
+                        `${s.prefabs} prefabs, ${s.paths} paths (${s.pathNames.join(', ')}), layers ${JSON.stringify(s.maps)}, ` +
+                        `prefab groups (${s.categoryCount}) ${JSON.stringify(s.topCategories)}, top prefab ids ${JSON.stringify(s.topIds)}.`);
+                }).catch((e) => {
+                    rustplus.log(client.intlGet(null, 'warningCap'), `Map file not loaded: ${e.message}`, 'warn');
+                });
+            }
         }
 
         if (client.rustplusMaps.hasOwnProperty(guildId)) {
