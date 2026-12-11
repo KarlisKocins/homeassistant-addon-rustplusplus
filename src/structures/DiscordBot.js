@@ -264,6 +264,7 @@ class DiscordBot extends Discord.Client {
         }
 
         await require('../discordTools/SetupSettingsMenu')(this, guild);
+        await require('../handlers/cameraAlertPanelHandler.js').ensure(this, guild.id);
 
         if (firstTime) await PermissionHandler.resetPermissionsAllChannels(this, guild);
 

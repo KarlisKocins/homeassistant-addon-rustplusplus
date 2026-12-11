@@ -35,6 +35,7 @@ const CHANNELS = [
     { idName: 'storageMonitors', group: 'control', emoji: '📦', nameKey: 'channelNameStorageMonitors' },
     { idName: 'teamchat', group: 'feeds', emoji: '💬', nameKey: 'channelNameTeamchat', write: true },
     { idName: 'activity', group: 'feeds', emoji: '📰', nameKey: 'channelNameActivity' },
+    { idName: 'cameraAlerts', group: 'feeds', emoji: '📷', nameKey: 'channelNameCameraAlerts' },
     { idName: 'trackers', group: 'feeds', emoji: '🎯', nameKey: 'channelNameTrackers' },
     { idName: 'servers', group: 'admin', emoji: '🖥️', nameKey: 'channelNameServers' },
     { idName: 'settings', group: 'admin', emoji: '⚙️', nameKey: 'channelNameSettings' },

@@ -82,7 +82,7 @@ export function renderCameraAlerts(container, guildId, data, reload) {
         container.append(el('div', `camera-alerts-state is-${alerts.state || 'off'}`,
             STATE_TEXT[alerts.state] || alerts.state || ''));
     }
-    container.append(checkbox('Post in #activity', alerts.channel !== false, (on, input) => update({ channel: on }, input)));
+    container.append(checkbox('Post in the #camera-alerts channel', alerts.channel !== false, (on, input) => update({ channel: on }, input)));
 
     /* Cameras: none ticked means all saved cameras. */
     const chosen = new Set(alerts.cameras || []);
