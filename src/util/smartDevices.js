@@ -33,6 +33,7 @@ const Constants = require('./constants.js');
 const Keywords = require('./keywords.js');
 const StorageView = require('./storageView.js');
 const UpkeepView = require('./upkeepView.js');
+const { switchOffsets } = require('./dayNight.js');
 /* map.js and the Discord helpers load index.js, so they are required where they are used. */
 
 /* Storage key in serverList[serverId] -> Rust+ AppEntityType (rustplus.proto). */
@@ -111,7 +112,8 @@ async function addSwitch(client, guildId, serverId, entityId, serverName, locati
         command: entityExist ? switches[entityId].command : entityId,
         image: entityExist ? switches[entityId].image : 'smart_switch.png',
         autoDayNightOnOff: entityExist ? switches[entityId].autoDayNightOnOff : 0,
-        dayNightOffset: entityExist ? (switches[entityId].dayNightOffset || 0) : 0,
+        dayNightOnOffset: entityExist ? switchOffsets(switches[entityId]).on : 0,
+        dayNightOffOffset: entityExist ? switchOffsets(switches[entityId]).off : 0,
         location: entityExist ? switches[entityId].location : null,
         x: entityExist ? switches[entityId].x : null,
         y: entityExist ? switches[entityId].y : null,

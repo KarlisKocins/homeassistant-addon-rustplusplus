@@ -11,7 +11,8 @@ export class SwitchesModalManager {
         this.editNameInput = document.getElementById('editSwitchName');
         this.editCommandInput = document.getElementById('editSwitchCommand');
         this.editOffsetGroup = document.getElementById('editSwitchOffsetGroup');
-        this.editOffsetInput = document.getElementById('editSwitchOffset');
+        this.editOnOffsetInput = document.getElementById('editSwitchOnOffset');
+        this.editOffOffsetInput = document.getElementById('editSwitchOffOffset');
         this.saveEditBtn = document.getElementById('saveEditBtn');
         this.cancelEditBtn = document.getElementById('cancelEditBtn');
         this.closeEditModalBtn = this.editModal ? this.editModal.querySelector('.close-edit-modal') : null;
@@ -265,9 +266,13 @@ export class SwitchesModalManager {
 
         /* The offset only applies to the auto day/night modes (day, night, night while a teammate is online). */
         this.editOffsetEnabled = !isGroup && [1, 2, 9].includes(entity.autoDayNightOnOff);
-        if (this.editOffsetGroup && this.editOffsetInput) {
+        if (this.editOffsetGroup && this.editOnOffsetInput && this.editOffOffsetInput) {
             this.editOffsetGroup.style.display = this.editOffsetEnabled ? '' : 'none';
-            this.editOffsetInput.value = entity.dayNightOffset || 0;
+            /* Switches saved before on/off were split only have dayNightOffset. */
+            const legacy = Number(entity.dayNightOffset) || 0;
+            const pick = (v) => (v === undefined || v === null) ? legacy : (Number(v) || 0);
+            this.editOnOffsetInput.value = pick(entity.dayNightOnOffset);
+            this.editOffOffsetInput.value = pick(entity.dayNightOffOffset);
         }
 
         this.editModal.classList.add('open');
@@ -298,7 +303,12 @@ export class SwitchesModalManager {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(this.editOffsetEnabled ?
-                    { name: newName, command: newCommand, dayNightOffset: Number(this.editOffsetInput.value) || 0 } :
+                    {
+                        name: newName,
+                        command: newCommand,
+                        dayNightOnOffset: Number(this.editOnOffsetInput.value) || 0,
+                        dayNightOffOffset: Number(this.editOffOffsetInput.value) || 0
+                    } :
                     { name: newName, command: newCommand })
             });
 

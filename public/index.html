@@ -615,8 +615,11 @@
                     </div>
                 </div>
                 <div class="form-group" id="editSwitchOffsetGroup" style="display: none;">
-                    <label for="editSwitchOffset" data-i18n="switches.edit.offsetLabel">Day/night offset (minutes)</label>
-                    <input type="number" id="editSwitchOffset" min="-120" max="120" step="1" value="0">
+                    <label for="editSwitchOnOffset" data-i18n="switches.edit.onOffsetLabel">Turn on: minutes earlier (-) or later (+)</label>
+                    <input type="number" id="editSwitchOnOffset" min="-120" max="120" step="1" value="0">
+                    <label for="editSwitchOffOffset" data-i18n="switches.edit.offOffsetLabel">Turn off: minutes earlier (-) or later (+)</label>
+                    <input type="number" id="editSwitchOffOffset" min="-120" max="120" step="1" value="0">
+                    <small data-i18n="switches.edit.offsetHint">Real minutes, -120 to 120. Example: on -15 and off +15 keeps the lights on 15 minutes longer at both ends.</small>
                 </div>
             </div>
             <div class="edit-modal-footer">

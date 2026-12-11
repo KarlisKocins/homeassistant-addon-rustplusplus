@@ -23,7 +23,7 @@ const Map = require('../util/map.js');
 const SmartSwitchGroupHandler = require('./smartSwitchGroupHandler.js');
 const Timer = require('../util/timer');
 const {
-    clampOffsetMinutes, offsetMinutesToGameHours, isDayAt, turnedDay, turnedNight
+    windowOffsets, isDayAt, turnedDay, turnedNight
 } = require('../util/dayNight.js');
 
 module.exports = {
@@ -101,8 +101,7 @@ module.exports = {
         for (const [entityId, content] of Object.entries(instance.serverList[serverId].switches)) {
             if (content.autoDayNightOnOff !== 1 && content.autoDayNightOnOff !== 2) continue;
 
-            const offsetHours = offsetMinutesToGameHours(
-                clampOffsetMinutes(content.dayNightOffset), time.dayLengthMinutes);
+            const offsetHours = windowOffsets(content.autoDayNightOnOff, content, time.dayLengthMinutes);
             const becameDay = turnedDay(previousClock, currentClock, offsetHours);
             const becameNight = turnedNight(previousClock, currentClock, offsetHours);
             if (!becameDay && !becameNight) continue;
@@ -287,8 +286,7 @@ module.exports = {
                 }
             }
             else if (content.autoDayNightOnOff === 9) { /* AUTO-NIGHT-ANY-ONLINE */
-                const offsetHours = offsetMinutesToGameHours(
-                    clampOffsetMinutes(content.dayNightOffset), time.dayLengthMinutes);
+                const offsetHours = windowOffsets(9, content, time.dayLengthMinutes);
                 const isNight = !isDayAt(time.time, time.sunrise, time.sunset, offsetHours);
                 let anyOnline = false;
                 for (const player of rustplus.team.players) {

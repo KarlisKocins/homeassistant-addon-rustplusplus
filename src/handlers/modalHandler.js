@@ -24,7 +24,7 @@ const Battlemetrics = require('../structures/Battlemetrics');
 const Constants = require('../util/constants.js');
 const CustomId = require('../util/customId.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
-const { clampOffsetMinutes } = require('../util/dayNight.js');
+const { setSwitchOffsets } = require('../util/dayNight.js');
 const Keywords = require('../util/keywords.js');
 const Scrape = require('../util/scrape.js');
 const Client = require('../../index.js');
@@ -136,13 +136,16 @@ module.exports = async (client, interaction) => {
         catch (e) {
             smartSwitchProximity = null;
         }
-        let smartSwitchOffset = null;
-        try {
-            smartSwitchOffset = interaction.fields.getTextInputValue('SmartSwitchDayNightOffset').trim();
-        }
-        catch (e) {
-            smartSwitchOffset = null;
-        }
+        const readOffset = (fieldId) => {
+            try {
+                return interaction.fields.getTextInputValue(fieldId).trim();
+            }
+            catch (e) {
+                return null;
+            }
+        };
+        const smartSwitchOnOffset = readOffset('SmartSwitchOnOffset');
+        const smartSwitchOffOffset = readOffset('SmartSwitchOffOffset');
 
         if (!server || (server && !server.switches.hasOwnProperty(ids.entityId))) {
             interaction.deferUpdate();
@@ -160,10 +163,8 @@ module.exports = async (client, interaction) => {
             server.switches[ids.entityId].proximity = smartSwitchProximity;
         }
 
-        /* An empty field resets the offset to 0, something that is not a number is ignored. */
-        if (smartSwitchOffset !== null && Number.isFinite(Number(smartSwitchOffset))) {
-            server.switches[ids.entityId].dayNightOffset = clampOffsetMinutes(smartSwitchOffset);
-        }
+        /* An empty field resets an offset to 0, something that is not a number is ignored. */
+        setSwitchOffsets(server.switches[ids.entityId], smartSwitchOnOffset, smartSwitchOffOffset);
         client.setInstance(guildId, instance);
         if (Client.ha) {
             Client.ha.publishSwitchDiscovery(ids.serverId, ids.entityId, server.switches[ids.entityId].name, guildId);
