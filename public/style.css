@@ -7347,3 +7347,27 @@ body.wall-mode .wall-alarm:not([hidden]) {
         max-height: 35vh;
     }
 }
+
+/* Rust+ Premium camera view */
+#camera-premium-btn.is-on {
+    border-color: #e5b53b;
+    color: #e5b53b;
+}
+.camera-label.is-player {
+    border: 1px solid rgba(127, 212, 255, 0.7);
+}
+.camera-marker {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+    pointer-events: auto;
+}
+.camera-marker.grade-twig { background: #c9b27a; }
+.camera-marker.grade-wood { background: #a0703f; }
+.camera-marker.grade-stone { background: #b9b5ad; }
+.camera-marker.grade-metal { background: #c0612f; }
+.camera-marker.grade-armored { background: #5f6a75; }
