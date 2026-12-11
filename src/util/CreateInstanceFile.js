@@ -44,6 +44,7 @@ module.exports = (client, guild) => {
                 alarms: null,
                 storageMonitors: null,
                 activity: null,
+                cameraAlerts: null,
                 trackers: null,
                 debugMapMarkers: null,
                 debugFcm: null,
@@ -126,6 +127,7 @@ module.exports = (client, guild) => {
                 alarms: null,
                 storageMonitors: null,
                 activity: null,
+                cameraAlerts: null,
                 trackers: null,
                 debugMapMarkers: null,
                 debugFcm: null,
@@ -147,6 +149,7 @@ module.exports = (client, guild) => {
             if (!instance.channelId.hasOwnProperty('storageMonitors')) instance.channelId.storageMonitors = null;
             if (!instance.channelId.hasOwnProperty('activity')) instance.channelId.activity = null;
             if (!instance.channelId.hasOwnProperty('trackers')) instance.channelId.trackers = null;
+            if (!instance.channelId.hasOwnProperty('cameraAlerts')) instance.channelId.cameraAlerts = null;
             if (!instance.channelId.hasOwnProperty('debugMapMarkers')) instance.channelId.debugMapMarkers = null;
             if (!instance.channelId.hasOwnProperty('debugFcm')) instance.channelId.debugFcm = null;
             if (!instance.channelId.hasOwnProperty('debugWebsocket')) instance.channelId.debugWebsocket = null;

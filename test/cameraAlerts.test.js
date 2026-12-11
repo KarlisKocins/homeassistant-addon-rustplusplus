@@ -173,7 +173,8 @@ test('the sender posts in #activity, sends DMs, falls back for closed DMs and fi
             return { send: async (content) => dms.push([id, content]) };
         },
         postFallback: async (id, text) => fallbacks.push([id, text]),
-        publishHa: (attrs, png) => ha.push([attrs, png])
+        publishHa: (attrs, png) => ha.push([attrs, png]),
+        noteAlert: () => { }
     });
     assert.deepStrictEqual(result, { channel: true, dms: 1 });
     const embed = posted[0].embeds[0].toJSON();
@@ -229,4 +230,47 @@ test('a snapshot reports every player entity it saw', async () => {
     for (const f of frames) feed.onRays(f);
     const shot = await pending;
     assert.deepStrictEqual(shot.seen, [{ steamId: STRANGER, name: 'Raider' }]);
+});
+
+test('the #camera-alerts panel shows the settings and its controls change them', () => {
+    const Panel = require('../src/discordTools/cameraAlertPanel.js');
+    const instance = instanceWith(['GATE', 'ROOF'], null);
+    const data = () => ({
+        serverTitle: 'Test server',
+        settings: CameraAlerts.get(instance, 's-1'),
+        cameras: [{ id: 'GATE', name: 'Front gate', kind: 'static' }, { id: 'ROOF', name: '', kind: 'ptz' }],
+        state: 'watching', lastAlert: null
+    });
+    const json = (p) => JSON.stringify(p.components.map(c => c.toJSON()));
+
+    let shown = json(Panel.build(data()));
+    assert.match(shown, /Alerts off/);
+    assert.match(shown, /CameraAlertCameras/);
+    assert.match(shown, /Same player again after 10 min/);
+
+    assert.deepStrictEqual(Panel.apply(instance, 's-1', { id: Panel.IDS.toggle }), { changed: true });
+    Panel.apply(instance, 's-1', { id: Panel.IDS.dm, userId: '123456789' });
+    Panel.apply(instance, 's-1', { id: Panel.IDS.cameras, values: ['ROOF'] });
+    Panel.apply(instance, 's-1', { id: Panel.IDS.cooldown, values: ['30'] });
+    Panel.apply(instance, 's-1', { id: Panel.IDS.channel });
+    assert.deepStrictEqual(CameraAlerts.get(instance, 's-1'), {
+        enabled: true, channel: false, dmUserIds: ['123456789'], cameras: ['ROOF'], cooldownMinutes: 30
+    });
+    shown = json(Panel.build(data()));
+    assert.match(shown, /Alerts on/);
+    assert.match(shown, /🟢 Watching/);
+    assert.match(shown, /<@123456789>/);
+
+    Panel.apply(instance, 's-1', { id: Panel.IDS.cameras, values: [Panel.ALL, 'ROOF'] });
+    assert.deepStrictEqual(CameraAlerts.get(instance, 's-1').cameras, []);
+    Panel.apply(instance, 's-1', { id: Panel.IDS.dm, userId: '123456789' });
+    assert.deepStrictEqual(CameraAlerts.get(instance, 's-1').dmUserIds, []);
+
+    assert.deepStrictEqual(Panel.apply(instance, 's-1', { id: Panel.IDS.addModal, fields: { id: 'SHED1', name: 'Shed' } }), { changed: true });
+    assert.ok(instance.serverList['s-1'].cameras.SHED1);
+    assert.ok(Panel.apply(instance, 's-1', { id: Panel.IDS.addModal, fields: { id: 'bad id!' } }).error);
+
+    assert.match(json(Panel.build(null)), /Connect to a Rust server first/);
+    assert.strictEqual(Panel.isPanelId('CameraAlertToggle'), true);
+    assert.strictEqual(Panel.isPanelId('ServerConnect'), false);
 });

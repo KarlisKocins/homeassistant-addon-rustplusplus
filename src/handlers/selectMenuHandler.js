@@ -44,6 +44,8 @@ module.exports = async (client, interaction) => {
         return;
     }
 
+    if (await require('./cameraAlertPanelHandler.js').handle(client, interaction)) return;
+
     /* On a #settings panel, answer with the whole re-rendered panel instead of the control's own row. */
     SettingsPanel.interceptPanelAnswer(client, guildId, interaction);
 

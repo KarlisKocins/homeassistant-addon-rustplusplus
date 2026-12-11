@@ -40,7 +40,7 @@ function statusText(client, guildId, rustplus, instance) {
     lines.push(`Cameras: ${cameras.length > 0 ? cameras.join(', ') : 'none'}` +
         `${settings.cameras.length === 0 ? ' (all saved cameras)' : ''}`);
     const where = [];
-    if (settings.channel) where.push('#activity');
+    if (settings.channel) where.push(instance.channelId && instance.channelId.cameraAlerts ? `<#${instance.channelId.cameraAlerts}>` : '#activity');
     if (settings.dmUserIds.length > 0) where.push(`DM to ${settings.dmUserIds.map(id => `<@${id}>`).join(', ')}`);
     lines.push(`Alerts go to: ${where.length > 0 ? where.join(' and ') : 'nowhere (turn on channel or dm)'}`);
     lines.push(`Same player on the same camera: at most every ${settings.cooldownMinutes} min`);
@@ -59,7 +59,7 @@ module.exports = {
                 .setName('on')
                 .setDescription('Turn camera alerts on (or change them)')
                 .addBooleanOption(o => o.setName('channel')
-                    .setDescription('Post alerts in #activity (default: yes)').setRequired(false))
+                    .setDescription('Post alerts in the camera alerts channel (default: yes)').setRequired(false))
                 .addBooleanOption(o => o.setName('dm')
                     .setDescription('Also send alerts to me as a direct message').setRequired(false))
                 .addStringOption(o => o.setName('cameras')
@@ -121,6 +121,7 @@ module.exports = {
         }
 
         if (rustplus.cameraWatcher) rustplus.cameraWatcher.poke();
+        if (sub !== 'status') require('../handlers/cameraAlertPanelHandler.js').refresh(client, guildId);
         client.log(client.intlGet(null, 'infoCap'), client.intlGet(null, 'slashCommandValueChange', {
             id: `${verifyId}`,
             value: `cameraalert ${sub}`
