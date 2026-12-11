@@ -557,6 +557,22 @@ real trees stand.
 **Online in game:** the server refuses cameras while the paired account is online in game
 ("The camera is unavailable while you are online in game"). That check is on the Rust server.
 
+**Player alerts (optional, off by default).** The bot can watch your saved cameras while you are offline
+and send the camera picture when a camera sees a player who is not in your team. Turn it on in the
+Cameras window (*Player alerts*) or with `/cameraalert on`. Options:
+
+- **Post in #activity** (on by default) and/or **direct messages** to chosen members (`/cameraalert on
+  dm:True` adds you; a member whose DMs are closed is mentioned in #activity instead).
+- **Cameras**: all saved cameras, or only the ones you tick (`cameras:BASECAM1,ROOF`).
+- **Cooldown**: the same player on the same camera alerts again only after this many minutes (default
+  10), and one camera alerts at most once a minute.
+
+Rust+ allows one camera at a time, so the bot looks through the cameras one after another, a few seconds
+each. Teammates are never reported (matched by Steam ID and name). Watching pauses while you are in game
+(Rust+ blocks cameras then) and while someone has a camera open; opening a camera always takes priority.
+With Home Assistant MQTT, each alert is also a *Camera player spotted* event (camera, players, Steam IDs)
+and the picture is shown by the *Camera alert picture* image entity, so you can build your own automations.
+
 ### Base HQ board
 
 The top of **#information** is one status board for the connected server (a Discord *Components V2*

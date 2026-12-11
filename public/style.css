@@ -7386,3 +7386,66 @@ body.wall-mode .wall-alarm:not([hidden]) {
     border-color: #4fb3ff;
     color: #4fb3ff;
 }
+
+/* Cameras window: player alerts box (js/camera-alerts.js) */
+.camera-alerts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.8rem;
+}
+
+.camera-alerts-help {
+    color: var(--text-secondary);
+    margin: 0;
+    font-size: 0.75rem;
+}
+
+.camera-alerts-check {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.camera-alerts fieldset {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px 6px;
+    margin: 0;
+}
+
+.camera-alerts legend {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    padding: 0 4px;
+}
+
+.camera-alerts-state {
+    font-size: 0.75rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: var(--bg-primary);
+}
+
+.camera-alerts-state.is-watching { color: #7bd88f; }
+.camera-alerts-state.is-paused_online,
+.camera-alerts-state.is-busy { color: #e8a33d; }
+.camera-alerts-state.is-cameras_failing,
+.camera-alerts-state.is-no_cameras { color: #ff6b6b; }
+
+.camera-alerts-cooldown input {
+    width: 4em;
+    background: var(--bg-primary);
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 4px;
+}
+
+.camera-alerts-message {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    min-height: 1em;
+}

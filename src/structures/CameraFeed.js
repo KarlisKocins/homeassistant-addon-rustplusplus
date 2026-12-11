@@ -106,6 +106,8 @@ class CameraFeed {
         this.cameraId = null;
         this.info = null;
         this.listeners = new Set();
+        /* Listeners of background snapshots (camera alerts): they give way to anyone who opens a camera. */
+        this.background = new WeakSet();
         this.timer = null;
         this.knownTreeCells = new Map();
         this.lastFrameAt = 0;
@@ -130,8 +132,26 @@ class CameraFeed {
             kind: deviceKind(this.info.controlFlags),
             version: this.info.version || 1,
             premium: { requested: this.premium, granted: (this.info.version || 1) >= 2 },
-            viewers: this.listeners.size
+            viewers: this.viewerCount()
         };
+    }
+
+    viewerCount() {
+        let n = 0;
+        for (const listener of this.listeners) if (!this.background.has(listener)) n++;
+        return n;
+    }
+
+    /* Ends background snapshots so a viewer can take the camera. */
+    dropBackground() {
+        for (const listener of [...this.listeners]) {
+            if (!this.background.has(listener)) continue;
+            this.listeners.delete(listener);
+            try {
+                listener({ type: 'closed', message: 'Camera taken over by a viewer.' });
+            }
+            catch (e) { }
+        }
     }
 
     knownCells() {
@@ -166,11 +186,12 @@ class CameraFeed {
             if (listener) this.listeners.add(listener);
             return this.describe();
         }
-        if (this.active && this.listeners.size > 0 && !options.force) {
+        if (this.active && this.viewerCount() > 0 && !options.force) {
             throw new Error(`Camera ${this.cameraId} is being watched. Close it first.`);
         }
 
         this.starting = (async () => {
+            this.dropBackground();
             await this.close(true);
             this.premium = premium;
             const info = await this.subscribe(id);
@@ -301,6 +322,8 @@ class CameraFeed {
         let image = null;
         let last = null;
         const players = new Map();
+        /* Every player entity of the cycle (named or not), by Steam ID: camera alerts use it. */
+        const seen = new Map();
         let resolveDone;
         const done = new Promise((resolve) => { resolveDone = resolve; });
         const listener = (event) => {
@@ -310,12 +333,20 @@ class CameraFeed {
             last = event.frame;
             for (const e of event.frame.entities || []) {
                 if (e.name && e.position) players.set(e.name, e.position);
+                if (e.type === 2 || e.type === 'Player') {
+                    const steamId = e.entityId !== undefined && e.entityId !== null ? `${e.entityId}` : '';
+                    const key = steamId && steamId !== '0' ? steamId : `name:${e.name || ''}`;
+                    if (!seen.has(key) || (e.name && !seen.get(key).name)) {
+                        seen.set(key, { steamId: steamId && steamId !== '0' ? steamId : null, name: e.name || '' });
+                    }
+                }
             }
             if (image.complete) resolveDone(null);
         };
 
         const info = await this.start(cameraId, null, { force: false, premium: options.premium });
         image = new M.CameraImage(info.width, info.height);
+        if (options.background) this.background.add(listener);
         this.listeners.add(listener);
         const timer = setTimeout(() => resolveDone(image.frames ? null : 'The camera sent no picture.'), SNAPSHOT_TIMEOUT_MS);
         let failure;
@@ -343,7 +374,7 @@ class CameraFeed {
             const p = M.projectEntity(position, last && last.verticalFov, info.width, info.height);
             if (p && p.x >= 0 && p.x < info.width && p.y >= 0 && p.y < info.height) labels.push(name);
         }
-        return { png, info, players: labels, timeOfDay: last ? last.timeOfDay : null };
+        return { png, info, players: labels, seen: [...seen.values()], timeOfDay: last ? last.timeOfDay : null };
     }
 }
 

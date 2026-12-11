@@ -683,6 +683,16 @@ class HomeAssistant {
                 state_topic: this.getLiveTopic(serverId, 'events/chat'),
                 event_types: HaLive.CHAT_EVENT_TYPES, ...availability, device: device
             }],
+            ['event', `${deviceId}_camera_player`, {
+                name: 'Camera player spotted', icon: 'mdi:cctv',
+                state_topic: this.getLiveTopic(serverId, 'events/camera'),
+                event_types: HaLive.CAMERA_EVENT_TYPES, ...availability, device: device
+            }],
+            ['image', `${deviceId}_camera_alert`, {
+                name: 'Camera alert picture', icon: 'mdi:cctv',
+                image_topic: this.getLiveTopic(serverId, 'camera/image'),
+                content_type: 'image/png', ...availability, device: device
+            }],
             ['notify', `${deviceId}_team_chat`, {
                 name: 'Team chat', icon: 'mdi:message-arrow-right',
                 command_topic: `${this.devicePrefix}/${serverId}/${HaLive.TEAM_CHAT_ID}/set`,
@@ -711,7 +721,7 @@ class HomeAssistant {
             this.lastPayloads.delete(topic);
             this.mqttClient.publish(topic, '', { retain: true });
         }
-        for (const name of ['live/state', 'map/image']) {
+        for (const name of ['live/state', 'map/image', 'camera/image']) {
             const topic = this.getLiveTopic(serverId, name);
             this.lastPayloads.delete(topic);
             this.mqttClient.publish(topic, '', { retain: true });
@@ -864,6 +874,13 @@ class HomeAssistant {
     publishRaidEvent(serverId, eventType, attrs) { this.publishLiveEvent(serverId, 'raid', eventType, attrs); }
     publishTeamEvent(serverId, eventType, attrs) { this.publishLiveEvent(serverId, 'team', eventType, attrs); }
     publishChatEvent(serverId, attrs) { this.publishLiveEvent(serverId, 'chat', 'message', attrs); }
+
+    /* Camera alerts: the picture first (image entity), then the event. */
+    publishCameraAlert(serverId, png, attrs) {
+        if (!this.connected || !serverId) return;
+        if (png) this.mqttClient.publish(this.getLiveTopic(serverId, 'camera/image'), png, { retain: true });
+        this.publishLiveEvent(serverId, 'camera', 'player_spotted', attrs);
+    }
 
     /* The server map (with monument icons, as on Discord) as a small JPEG for the image entity. */
     async publishMapImage(serverId, guildId) {

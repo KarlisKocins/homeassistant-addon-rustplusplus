@@ -52,6 +52,7 @@ module.exports = {
         }
 
         /* Stop current tasks */
+        if (rustplus.cameraWatcher) rustplus.cameraWatcher.stop();
         if (rustplus.cameraFeed) rustplus.cameraFeed.reset();
         clearInterval(rustplus.pollingTaskId);
         clearTimeout(rustplus.inGameChatTimeout);
