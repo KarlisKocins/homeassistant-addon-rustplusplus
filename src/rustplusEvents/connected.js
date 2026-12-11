@@ -68,7 +68,17 @@ module.exports = {
         rustplus.log(client.intlGet(null, 'connectedCap'), client.intlGet(null, 'rustplusOperational'));
 
         const info = await rustplus.getInfoAsync();
-        if (await rustplus.isResponseValid(info)) rustplus.info = new Info(info.info)
+        if (await rustplus.isResponseValid(info)) {
+            rustplus.info = new Info(info.info);
+            /* What the server offers for the 3D camera world: its map file, by host only (the URL may be signed). */
+            const host = (url) => {
+                try { return new URL(url).host; } catch (e) { return 'invalid URL'; }
+            };
+            const i = rustplus.info;
+            rustplus.log(client.intlGet(null, 'infoCap'), `Server map file: ${i.levelUrl ? `offered (${host(i.levelUrl)})` : 'not offered'}, ` +
+                `map image URL: ${i.mapImageUrl ? 'yes' : 'no'}, cameras enabled: ${i.camerasEnabled === undefined ? 'unknown' : i.camerasEnabled}, ` +
+                `map size ${i.mapSize}, seed ${i.seed || 'unknown'}.`);
+        }
 
         if (client.rustplusMaps.hasOwnProperty(guildId)) {
             if (client.isJpgImageChanged(guildId, map.map)) {
