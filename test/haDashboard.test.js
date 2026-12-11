@@ -26,9 +26,9 @@ const ENTRIES = [
     entry('event.eu_main_team', 'rustplus_relay_1234_team_event'),
     entry('notify.eu_main_team_chat', 'rustplus_relay_1234_team_chat'),
     entry('image.eu_main_map', 'rustplus_relay_1234_map'),
-    entry('sensor.eu_main_ruuds', 'rustplus_relay_1234_team_76561198000000001'),
+    entry('sensor.eu_main_ruuds', 'rustplus_relay_1234_team_76561198000000001', 'dev1', { original_name: 'Ruuds' }),
     entry('sensor.eu_main_main_base_protected_until', 'rustplus_relay-1234_99_protected_until'),
-    entry('switch.eu_main_lights', 'rustplus_relay-1234_11'),
+    entry('switch.eu_main_lights', 'rustplus_relay-1234_11', 'dev1', { original_name: 'Lights', name: 'Base lights' }),
     entry('binary_sensor.eu_main_core_alarm', 'rustplus_relay-1234_12'),
     entry('sensor.eu_main_loot_box', 'rustplus_relay-1234_13'),
     entry('sensor.token_status', 'rustplus_account_1_token_status', 'dev2'),
@@ -152,4 +152,12 @@ test('install only saves when the dashboard exists', async () => {
 
 test('without a Supervisor token the API is reported as unavailable', async () => {
     await assert.rejects(HaDashboard.wsCall([{ type: 'x' }], { token: '' }), err => err.code === 'noApi');
+});
+
+test('tiles are named without the server name in front (user names win)', () => {
+    const view = HaDashboard.buildDashboard(HaDashboard.groupEntities(ENTRIES, [DEVICE, ACCOUNT])).views[0];
+    const cards = view.sections.flatMap(sec => sec.cards);
+    assert.strictEqual(cards.find(c => c.entity === 'sensor.eu_main_ruuds').name, 'Ruuds');
+    assert.strictEqual(cards.find(c => c.entity === 'switch.eu_main_lights').name, 'Base lights');
+    assert.ok(!('name' in cards.find(c => c.entity === 'binary_sensor.eu_main_night')));
 });
