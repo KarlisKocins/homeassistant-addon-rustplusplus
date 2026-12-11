@@ -14,6 +14,7 @@
 import { CameraImage } from './camera/camera-rays.js';
 import { renderHd, projectEntity } from './camera/camera-render.js';
 import { projectWorld, cameraToWorld, GRADES } from './camera/camera-view.js';
+import { renderCameraAlerts } from './camera-alerts.js';
 
 const BUTTONS = {
     NONE: 0, FORWARD: 2, BACKWARD: 4, LEFT: 8, RIGHT: 16, JUMP: 32, DUCK: 64, SPRINT: 128,
@@ -44,6 +45,7 @@ export class CameraModalManager {
         this.button = document.getElementById('camerasNavBtn');
         this.list = document.getElementById('camera-list');
         this.monuments = document.getElementById('camera-monuments');
+        this.alertsBox = document.getElementById('camera-alerts');
         this.form = document.getElementById('camera-add-form');
         this.idInput = document.getElementById('camera-add-id');
         this.nameInput = document.getElementById('camera-add-name');
@@ -199,6 +201,7 @@ export class CameraModalManager {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || response.statusText);
             this.renderList(data);
+            if (this.alertsBox) renderCameraAlerts(this.alertsBox, guildId, data, () => this.loadList());
             this.premium = Boolean(data.premium);
             this.updatePremiumButton();
             if (!data.connected) this.setStatus('The bot is not connected to the Rust server.', 'error');

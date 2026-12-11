@@ -17,6 +17,7 @@ const TEAM_STATES = ['online', 'afk', 'dead', 'offline'];
 const RAID_EVENT_TYPES = ['started', 'ended'];
 const TEAM_EVENT_TYPES = ['died', 'came_online', 'went_offline', 'went_afk', 'joined', 'left'];
 const CHAT_EVENT_TYPES = ['message'];
+const CAMERA_EVENT_TYPES = ['player_spotted'];
 const AFK_SECONDS = 5 * 60;
 /* Pseudo entity id in the rustplus/<serverId>/<id>/set command topic for the team chat notify entity. */
 const TEAM_CHAT_ID = 'team_chat';
@@ -123,6 +124,6 @@ function isToolCupboard(entity, state) {
 }
 
 module.exports = {
-    TEAM_STATES, RAID_EVENT_TYPES, TEAM_EVENT_TYPES, CHAT_EVENT_TYPES, AFK_SECONDS, TEAM_CHAT_ID,
+    TEAM_STATES, RAID_EVENT_TYPES, TEAM_EVENT_TYPES, CHAT_EVENT_TYPES, CAMERA_EVENT_TYPES, AFK_SECONDS, TEAM_CHAT_ID,
     clock, teamMemberState, serverState, toolCupboardState, storageState, eventPayload, isToolCupboard
 };

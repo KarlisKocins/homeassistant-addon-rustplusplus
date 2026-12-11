@@ -24,6 +24,7 @@ const Translate = require('translate').default;
 
 const Client = require('../../index.js');
 const CameraFeed = require('./CameraFeed.js');
+const CameraWatcher = require('./CameraWatcher.js');
 const Constants = require('../util/constants.js');
 const Decay = require('../util/decay.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds');
@@ -72,6 +73,11 @@ class RustPlus extends RelayRustPlus {
         /* Other variable initializations */
         this.tokenBucket = new TokenBucket();       /* Rust+ request budget, refilled from the clock. */
         this.cameraFeed = new CameraFeed(this);     /* The live camera of this connection (WebUI, /camera). */
+        this.cameraWatcher = new CameraWatcher(this, {  /* Camera player alerts (off by default). */
+            getInstance: () => Client.client.getInstance(this.guildId),
+            onAlert: (alert) => require('../discordTools/cameraAlertSender.js')
+                .send(Client.client, this.guildId, this.serverId, alert)
+        });
         this.pollInFlight = false;                  /* A poll is running: the next one is skipped. */
         this.timers = new Object();                 /* Stores all custom timers that are created. */
         this.markers = new Object();                /* Stores all custom markers that are created. */

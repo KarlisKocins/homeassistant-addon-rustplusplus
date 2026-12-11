@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.23.0 (2026-12-11)
+
+### Added
+
+- **Camera player alerts (optional, off by default).** While you are offline, the bot looks through your
+  saved cameras one after another and sends the camera picture when a camera sees a player outside your
+  team: in #activity and/or as a direct message to chosen members, with a cooldown per player and camera.
+  Set it up in the Cameras window (*Player alerts*) or with `/cameraalert on|off|status`. Home Assistant
+  gets a *Camera player spotted* event and a *Camera alert picture* image entity. Opening a camera always
+  takes priority over the background watching.
+
 ## v3.22.1 (2026-12-11)
 
 ### Changed

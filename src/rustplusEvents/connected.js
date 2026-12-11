@@ -143,6 +143,7 @@ module.exports = {
         clearInterval(rustplus.pollingTaskId);
         rustplus.pollingTaskId = setInterval(PollingHandler.pollingHandler, client.pollingIntervalMs, rustplus, client);
         rustplus.isOperational = true;
+        if (rustplus.cameraWatcher) rustplus.cameraWatcher.start();
 
         rustplus.updateLeaderRustPlusLiteInstance();
 
