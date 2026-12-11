@@ -1,15 +1,26 @@
 name: Release
 
-# Push a tag like v3.1.0 to publish a GitHub release whose notes are the matching
-# CHANGELOG.md section. The tag must match the version in config.yaml.
+# Publishes a GitHub release whose notes are the matching CHANGELOG.md section.
+# Runs on its own when a version bump in config.yaml lands on main: it creates the
+# vX.Y.Z tag and release if they do not exist yet. Pushing a vX.Y.Z tag by hand or
+# running the workflow from the Actions tab still works; the tag must match config.yaml.
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - config.yaml
     tags:
       - "v*.*.*"
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -20,33 +31,56 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
 
-      - name: Verify tag matches add-on version
+      - name: Work out the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           addon=$(sed -n 's/^version: "\(.*\)"$/\1/p' config.yaml)
-          if [ "$version" != "$addon" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match config.yaml version ${addon}"
+          if [ -z "$addon" ]; then
+            echo "::error::No version found in config.yaml"
             exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$addon" ]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} does not match config.yaml version ${addon}"
+              exit 1
+            fi
+          else
+            version="$addon"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if gh release view "v${version}" >/dev/null 2>&1; then
+            echo "Release v${version} already exists, nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Extract release notes
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
+          awk -v v="$VERSION" '
             $0 ~ "^## v" v " " { found = 1; next }
             found && /^## / { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then
-            echo "::error::No CHANGELOG.md section found for v${version}"
+            echo "::error::No CHANGELOG.md section found for v${VERSION}"
             exit 1
           fi
 
       - name: Create release
+        if: steps.version.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
+          # Creates the tag on this commit when it does not exist yet.
+          gh release create "v${VERSION}" \
+            --title "v${VERSION}" \
             --notes-file release-notes.md \
-            --verify-tag
+            --target "$GITHUB_SHA"

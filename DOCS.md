@@ -236,7 +236,7 @@ This add-on can automatically publish your Rust smart devices to Home Assistant 
 
 ### Prerequisites
 
-1. Install the **Mosquitto broker** add-on from the Home Assistant Add-on Store
+1. Install the **Mosquitto broker** app from the Home Assistant App store (**Settings** → **Apps** → **Install app**)
 2. Create an MQTT user in **Settings** → **People** → **Users** (or use an existing one)
 3. Configure the MQTT options in this add-on's configuration
 

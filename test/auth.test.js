@@ -65,6 +65,18 @@ test('ingress addresses recognized', () => {
     assert.strictEqual(auth.isIngressRequest({ socket: { remoteAddress: '203.0.113.7' } }), false);
 });
 
+test('standalone Docker trusts no ingress address', () => {
+    const before = process.env.RPP_STANDALONE;
+    process.env.RPP_STANDALONE = 'true';
+    try {
+        assert.strictEqual(auth.isIngressRequest({ socket: { remoteAddress: '172.30.32.2' } }), false);
+        assert.strictEqual(auth.isAuthenticated({ socket: { remoteAddress: '172.30.32.2' }, headers: {} }), false);
+    } finally {
+        if (before === undefined) delete process.env.RPP_STANDALONE;
+        else process.env.RPP_STANDALONE = before;
+    }
+});
+
 test('changing webui_password ends sessions signed with the old one', () => {
     const Config = require('../config');
     const before = Config.webui.password;
