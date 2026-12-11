@@ -20,6 +20,13 @@ const SESSION_COOKIE = 'rpp_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;      /* 7 days */
 const STATS_TTL_MS = 12 * 60 * 60 * 1000;            /* 12 hours */
 const HA_INGRESS_ADDRESSES = ['172.30.32.2', '::ffff:172.30.32.2'];
+
+/* Outside Home Assistant (standalone Docker, see docs/docker.md) there is no ingress proxy,
+   so no source address is trusted: a Docker network could reuse 172.30.32.2. */
+function isTrustedIngressAddress(address) {
+    if (process.env.RPP_STANDALONE === 'true') return false;
+    return HA_INGRESS_ADDRESSES.includes(address);
+}
 /* Failed password logins allowed from all addresses together per window. The per-address limit
    does not help behind a reverse proxy (every client has the proxy's address) or against many
    addresses. Reaching it blocks direct logins for the window; ingress is not affected. */
@@ -172,7 +179,7 @@ class Auth {
     /* HA ingress requests are pre-authenticated by Home Assistant */
     isIngressRequest(req) {
         const address = req.socket?.remoteAddress;
-        return HA_INGRESS_ADDRESSES.includes(address);
+        return isTrustedIngressAddress(address);
     }
 
     isAuthenticated(req) {
@@ -257,7 +264,7 @@ class Auth {
     socketAuth() {
         return (socket, next) => {
             const address = socket.request?.socket?.remoteAddress;
-            if (HA_INGRESS_ADDRESSES.includes(address)) return next();
+            if (isTrustedIngressAddress(address)) return next();
 
             const cookies = this.parseCookies(socket.handshake?.headers?.cookie);
             if (this.verifyToken('session', cookies[SESSION_COOKIE])) return next();

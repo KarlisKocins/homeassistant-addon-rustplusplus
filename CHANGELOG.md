@@ -30,6 +30,21 @@
 
 - Storage monitor sensors showed `<built-in method items ...>` instead of a value: the template read the
   Jinja dict's `items` method. The state is now the total number of items, the contents stay attributes.
+## v3.18.1 (2026-12-11)
+
+### Added
+
+- **Run it without Home Assistant.** The same image now starts with plain Docker: settings come from
+  environment variables (`DISCORD_TOKEN`, `WEBUI_PASSWORD`, ...) or `/data/options.json`. Compose
+  example and all variables in [docs/docker.md](docs/docker.md). Outside Home Assistant the WebUI
+  never treats a request as coming through ingress, so it always asks for the password or token.
+
+### Changed
+
+- **Install steps use the new Home Assistant names.** Since Home Assistant 2026.2 add-ons are called
+  apps: **Settings** → **Apps** → **Install app**.
+- **Releases publish themselves.** When a version bump lands on `main`, the Release workflow creates
+  the `vX.Y.Z` tag and the GitHub release from this changelog, so the release badge stays current.
 
 ## v3.18.0 (2026-12-11)
 

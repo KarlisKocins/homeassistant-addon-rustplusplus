@@ -35,14 +35,15 @@ Before starting, ensure you have:
 ## Step 2: Set Up the Add-on Repository
 
 1. **Add Custom Repository**
-   - In Home Assistant, go to **Settings** → **Add-ons** → **Add-on Store**
+   - In Home Assistant, go to **Settings** → **Apps** → **Install app** to open the **App store**
+     (before Home Assistant 2026.2 this was **Settings** → **Add-ons** → **Add-on Store**)
    - Click the **⋮** menu (three dots) in the top right
    - Select **Repositories**
    - Add this URL: `https://github.com/KarlisKocins/homeassistant-addon-rustplusplus`
    - Click **Add**
 
 2. **Refresh the Store**
-   - The add-on store should refresh automatically
+   - The App store should refresh automatically
    - Look for "RustPlusPlus Discord Bot" in the store
 
 ## Step 3: Install the Add-on
@@ -106,9 +107,9 @@ Before starting, ensure you have:
 If you want Home Assistant integration with your Rust devices:
 
 1. **Install Mosquitto Broker**
-   - Go to **Settings** → **Add-ons** → **Add-on Store**
+   - Go to **Settings** → **Apps** → **Install app**
    - Search for "Mosquitto broker" and install it
-   - Start the Mosquitto broker add-on
+   - Start the Mosquitto broker app
 
 2. **Create an MQTT User**
    - Go to **Settings** → **People** → **Users**
