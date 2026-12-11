@@ -37,11 +37,18 @@ module.exports = {
 
         rustplus.uptimeServer = new Date();
 
-        /* Start the token replenish task */
-        rustplus.tokensReplenishTaskId = setInterval(rustplus.replenishTokens.bind(rustplus), 1000);
+        /* Every await below can outlive this connection (it can drop or be replaced meanwhile).
+           A stale connection must stop here, or it would start polling a dead socket. */
+        const stale = () => {
+            if (rustplus.isCurrentInstance()) return false;
+            rustplus.log(client.intlGet(null, 'warningCap'),
+                'Connection closed while starting up, not starting polling for it.', 'warn');
+            return true;
+        };
 
         /* Request the map. Act as a check to see if connection is truly operational. */
         const map = await rustplus.getMapAsync(3 * 60 * 1000); /* 3 min timeout */
+        if (stale()) return;
         if (!(await rustplus.isResponseValid(map))) {
             rustplus.log(client.intlGet(null, 'errorCap'),
                 client.intlGet(null, 'somethingWrongWithConnection'), 'error');
@@ -85,6 +92,7 @@ module.exports = {
             await DiscordMessages.sendInformationMapMessage(guildId);
         }
 
+        if (stale()) return;
         if (client.rustplusReconnecting[guildId]) {
             client.rustplusReconnecting[guildId] = false;
 
@@ -106,7 +114,11 @@ module.exports = {
         rustplus.isNewConnection = false;
         rustplus.loadMarkers();
 
+        if (stale()) return;
         await PollingHandler.pollingHandler(rustplus, client);
+        if (stale()) return;
+
+        clearInterval(rustplus.pollingTaskId);
         rustplus.pollingTaskId = setInterval(PollingHandler.pollingHandler, client.pollingIntervalMs, rustplus, client);
         rustplus.isOperational = true;
 
