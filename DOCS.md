@@ -262,6 +262,7 @@ server name; check the device page):
 | Next sunrise or sunset | `sensor` (timestamp) | When it turns day or night next (`next_phase`). Empty until the bot has seen one full day |
 | Wipe started | `sensor` (timestamp) | When the server last wiped |
 | Rust+ connected | `binary_sensor` (connectivity) | Whether the bot is connected to the server. Stays readable while the other entities are unavailable |
+| Base power | `binary_sensor` (power) | Only when turned on in the WebUI, see [Base power](#base-power). `on` while the base has power, `off` during an outage, unknown when no counted device answers. Attributes: `since`, `powered`, `unpowered`, `unknown`, `devices` |
 | *TC name* protected until | `sensor` (timestamp) | One per Storage Monitor on a Tool Cupboard. Empty while decaying. Attributes: `hours_left`, `first_out`, `decaying`, `materials` |
 | Raid | `event` | `started` (alarm, location) when a [raid incident](#raid-incident) opens, `ended` with `triggers`, `duration_minutes`, `responders`, `deaths`, `storage_lost` |
 | Team | `event` | `died` (with `location`), `came_online`, `went_offline`, `went_afk`, `joined`, `left`, each with `name` and `steam_id` |
@@ -654,6 +655,34 @@ gets power and OFF when it does not (device class *power*), instead of a short p
 
 Discord gets one message when it turns on and one when it loses power. The state is also checked every
 5 minutes, in case a change was missed.
+
+### Base power
+
+Rust+ has no "is my base powered" reading, so the bot works it out from the devices that need power to
+answer. Turn it on in the WebUI: **Devices**, then **Base power**, **Set up**.
+
+| Device | Without power | Counts? |
+|--------|---------------|---------|
+| Storage Monitor | Answers, but as an empty box of size 0 (also what a monitor that lost its box says) | Yes |
+| Smart Alarm in [power sensor mode](#power-sensor) | Answers "no power at the input" | Yes |
+| Smart Alarm in the other modes | Usually "no power" anyway (it waits for a sensor or a door) | No |
+| Smart Switch | Needs no power and only says on or off | No |
+
+The rules:
+
+- Every 30 seconds the bot asks each counted device (up to 12). The base power is **out** when every
+  device that answered has no power two times in a row, and **back on** after two answers in a row where
+  one has power. So an outage shows up within about a minute, and one odd answer does not flip it.
+- A device that does not answer (destroyed, unpaired, a timeout, out of Rust+ request tokens) does not
+  count either way. If none answers for two minutes the sensor is unknown, never "off".
+- Nothing is checked while the server itself is not answering, and in Home Assistant the sensor is
+  unavailable then, like every server entity. A lost connection never looks like an outage.
+- By default all Storage Monitors and all power sensor alarms count. Pick only devices on the same power
+  line, otherwise one with power keeps the base "on". A monitor that is not on a box always reads
+  "no power", so leave it out.
+- #activity gets one message when the power goes out (with the devices that have none, @everyone if you
+  ticked it) and one when it is back, with how long it was out. The first reading after turning it on is
+  not announced, and an outage that was announced before a restart is not announced again.
 
 #### Oil Rig crate
 

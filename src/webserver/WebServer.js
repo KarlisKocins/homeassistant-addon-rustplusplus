@@ -35,6 +35,8 @@ const UpkeepReport = require('../util/upkeepReport');
 const ItemIcons = require('../util/itemIcons.js');
 const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
+const BasePower = require('../util/basePower.js');
+const BasePowerHandler = require('../handlers/basePowerHandler.js');
 const HaDashboard = require('../util/haDashboard');
 
 // Cache node-fetch import to avoid dynamic import on every request
@@ -1345,8 +1347,32 @@ class WebServer {
                 serverId: serverId,
                 serverName: instance.serverList[serverId]?.title || serverId,
                 connected: Boolean(rustplus && rustplus.isOperational && rustplus.serverId === serverId),
-                ...SmartDevices.listDevices(this.client, guildId, serverId)
+                ...SmartDevices.listDevices(this.client, guildId, serverId),
+                basePower: BasePower.view(instance.serverList[serverId],
+                    rustplus && rustplus.serverId === serverId ? rustplus.basePowerSignals || {} : {})
             });
+        });
+
+        /* Base power sensor settings: { enabled, everyone, devices: ['storageMonitors:123', ...] }. */
+        this.app.post('/api/base-power/:guildId', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            const server = instance.serverList[serverId];
+            const next = BasePower.sanitizeSettings(server, req.body || {});
+            const previous = BasePower.settings(server);
+            /* Turning it off forgets the status, so turning it on again starts fresh. */
+            server.basePower = { ...next, status: next.enabled && previous.enabled ? previous.status : null };
+            this.client.setInstance(guildId, instance);
+            const rustplus = this.client.rustplusInstances[guildId];
+            if (rustplus && rustplus.serverId === serverId) BasePowerHandler.reset(rustplus);
+            if (!next.enabled) {
+                const Client = require('../../index.js');
+                if (Client.ha) Client.ha.publishBasePower(serverId, server.title, null);
+            }
+            this.broadcastServerUpdate(guildId);
+            res.json({ success: true, basePower: BasePower.view(server, {}) });
         });
 
         this.app.post('/api/devices/:guildId/:kind', deviceAddRateLimit, async (req, res) => {

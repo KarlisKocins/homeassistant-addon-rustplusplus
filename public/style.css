@@ -7026,3 +7026,83 @@ body.wall-mode .wall-alarm:not([hidden]) {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Base power sensor (devices window) */
+.devices-power {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-tertiary);
+}
+
+.devices-power:empty {
+    display: none;
+}
+
+.power-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.power-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.power-title {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.power-pill {
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid currentColor;
+}
+
+.power-pill.is-on { color: var(--success); }
+.power-pill.is-off { color: var(--danger, #ff5050); }
+.power-pill.is-idle { color: var(--text-secondary); }
+
+.power-since {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.power-devices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+}
+
+.power-device {
+    padding: 0.1rem 0.5rem;
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+}
+
+.power-device.is-powered { color: var(--success); }
+.power-device.is-unpowered { color: var(--danger, #ff5050); }
+
+.devices-power .power-btn {
+    padding: 0.45rem 0.8rem;
+    cursor: pointer;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.devices-power .power-btn:hover {
+    border-color: var(--accent);
+}
