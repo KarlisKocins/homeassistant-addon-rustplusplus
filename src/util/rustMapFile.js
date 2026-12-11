@@ -171,7 +171,11 @@ function readMapFile(buf) {
     if (!Buffer.isBuffer(buf) || buf.length < 8) throw new MapFileError('Not a Rust map file.');
     const version = buf.readUInt32LE(0);
     if (version < 1 || version > 100) throw new MapFileError(`Not a Rust map file (version ${version}).`);
-    const raw = decompressLz4Stream(buf, 4);
+    /* Version 10 and later put an 8-byte timestamp after the version (Facepunch wiki, Map Data). */
+    const start = version >= 10 ? 12 : 4;
+    if (buf.length <= start) throw new MapFileError('Map file is cut short.');
+    const timestamp = version >= 10 ? Number(buf.readBigInt64LE(4)) : null;
+    const raw = decompressLz4Stream(buf, start);
     let world;
     try {
         world = WorldData.decode(raw);
@@ -185,6 +189,7 @@ function readMapFile(buf) {
     }
     return {
         version: version,
+        timestamp: timestamp,
         size: world.size || 4000,
         maps: maps,
         prefabs: world.prefabs || [],
@@ -193,7 +198,7 @@ function readMapFile(buf) {
 }
 
 /* Builds a .map file (stored chunks, no compression): used by the tests. */
-function writeMapFile(world, version = 9) {
+function writeMapFile(world, version = 9, timestamp = 0) {
     const payload = Buffer.from(WorldData.encode(WorldData.fromObject(world)).finish());
     const varint = (n) => {
         const out = [];
@@ -205,8 +210,9 @@ function writeMapFile(world, version = 9) {
         } while (n > 0);
         return out;
     };
-    const header = Buffer.alloc(4);
+    const header = Buffer.alloc(version >= 10 ? 12 : 4);
     header.writeUInt32LE(version, 0);
+    if (version >= 10) header.writeBigInt64LE(BigInt(timestamp), 4);
     return Buffer.concat([header, Buffer.from([...varint(0), ...varint(payload.length)]), payload]);
 }
 
