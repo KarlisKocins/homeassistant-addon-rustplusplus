@@ -163,3 +163,47 @@ test('monument codes skip the dynamic ones', () => {
     });
     assert.deepStrictEqual(codes, [{ monument: 'Dome', codes: ['DOME1', 'DOMETOP'] }]);
 });
+
+test('premium asks for view version 2 and passes the entity scene on', async () => {
+    const rp = fakeRustplus();
+    rp.subscribeToCameraAsync = async (id, timeout, options) => {
+        rp.calls.push(['subscribe', id, options.version]);
+        return { cameraSubscribeInfo: { width: 160, height: 90, controlFlags: 0, version: options.version } };
+    };
+    const feed = new CameraFeed(rp);
+    const views = [];
+    const info = await feed.start('CAM01', (e) => { if (e.type === 'view') views.push(e.view); }, { premium: true });
+    assert.deepStrictEqual(rp.calls[0], ['subscribe', 'CAM01', 2]);
+    assert.deepStrictEqual(info.premium, { requested: true, granted: true });
+
+    feed.onView({
+        allEntities: true, verticalFov: 65, hour: 13,
+        cameraPosition: { x: 1, y: 2, z: 3 }, cameraRotation: { x: 0, y: 0, z: 0 },
+        visibleEntities: [{ entityId: 5, prefabId: 99, position: { x: 1, y: 2, z: 10 }, name: 'Bob', player: { pose: 1 } }]
+    });
+    assert.strictEqual(views.length, 1);
+    assert.strictEqual(views[0].entities[0].name, 'Bob');
+    assert.strictEqual(views[0].entities[0].player.pose, 'ducked');
+    assert.strictEqual(views[0].pose.hour, 13);
+    await feed.close(false);
+});
+
+test('without Premium the server grants version 1 and views are ignored', async () => {
+    const rp = fakeRustplus(0);
+    const feed = new CameraFeed(rp);
+    const events = [];
+    const info = await feed.start('CAM02', (e) => events.push(e.type), { premium: true });
+    assert.deepStrictEqual(rp.calls[0], ['subscribe', 'CAM02', 2]);
+    assert.deepStrictEqual(info.premium, { requested: true, granted: false });
+    feed.onView({ allEntities: true, visibleEntities: [{ entityId: 1, prefabId: 2 }] });
+    assert.ok(!events.includes('view'));
+    await feed.close(false);
+});
+
+test('the premium setting is stored per server', () => {
+    const instance = { serverList: { s1: {} } };
+    assert.strictEqual(CameraList.premium(instance, 's1'), false);
+    assert.ok(CameraList.setPremium(instance, 's1', true));
+    assert.strictEqual(CameraList.premium(instance, 's1'), true);
+    assert.strictEqual(CameraList.setPremium(instance, 'nope', true), false);
+});

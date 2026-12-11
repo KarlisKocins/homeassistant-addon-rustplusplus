@@ -543,9 +543,14 @@ optional name; the list is kept per server.
 - `/camera id:` in Discord takes one HD picture (about 3 to 5 seconds) and replies only to you, or to the
   channel with `share:`.
 
-The Rust+ app's "HD camera" for Rust+ Premium is a different feed: the server sends the models in view
-(only to Premium accounts) and the app draws them in 3D with the game's own models. The add-on does not
-use it.
+**Rust+ Premium view.** With Rust+ Premium on the Steam account paired with the bot, the server can also
+send the objects in view: building pieces with their grade, deployables, and players with their pose (names
+within about 10 m). Turn on **Premium** in the Cameras window (saved per server). Players then get a name tag
+and every other object a small marker coloured by building grade. Without Premium the server quietly sends
+rays only, and the window says so. The full 3D drawing of these objects comes with the 3D camera view.
+
+**Online in game:** the server refuses cameras while the paired account is online in game
+("The camera is unavailable while you are online in game"). That check is on the Rust server.
 
 ### Base HQ board
 

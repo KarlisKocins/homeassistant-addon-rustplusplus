@@ -64,6 +64,9 @@ async function messageBroadcast(rustplus, client, message) {
     else if (message.broadcast.hasOwnProperty('cameraRays')) {
         messageBroadcastCameraRays(rustplus, client, message);
     }
+    else if (message.broadcast.hasOwnProperty('cameraView')) {
+        if (rustplus.cameraFeed) rustplus.cameraFeed.onView(message.broadcast.cameraView);
+    }
     else if (message.broadcast.hasOwnProperty('cameraTrees')) {
         if (rustplus.cameraFeed) rustplus.cameraFeed.onTrees(message.broadcast.cameraTrees);
     }

@@ -1440,6 +1440,7 @@ class WebServer {
                 connected: connected,
                 live: connected && rustplus.cameraFeed ? rustplus.cameraFeed.describe() : null,
                 cameras: CameraList.list(instance, serverId),
+                premium: CameraList.premium(instance, serverId),
                 monuments: CameraList.monumentCodes(this.client.cctv ? this.client.cctv.cctvs : null)
             });
         });
@@ -1454,6 +1455,17 @@ class WebServer {
             }
             this.client.setInstance(guildId, instance);
             res.json({ success: true });
+        });
+
+        /* Ask for the Rust+ Premium entity view (only works when the paired account has Premium). */
+        this.app.post('/api/cameras/:guildId/premium', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const instance = this.client.getInstance(guildId);
+            CameraList.setPremium(instance, serverId, req.body?.enabled === true);
+            this.client.setInstance(guildId, instance);
+            res.json({ success: true, premium: CameraList.premium(instance, serverId) });
         });
 
         this.app.post('/api/cameras/:guildId/:cameraId/delete', (req, res) => {
@@ -1473,7 +1485,9 @@ class WebServer {
                 return res.status(404).json({ error: 'Not connected to the Rust server.' });
             }
             try {
-                const shot = await rustplus.cameraFeed.snapshot(cameraId);
+                const shot = await rustplus.cameraFeed.snapshot(cameraId, {
+                    premium: CameraList.premium(this.client.getInstance(guildId), rustplus.serverId)
+                });
                 res.set('Content-Type', 'image/png');
                 res.set('Cache-Control', 'no-store');
                 res.send(shot.png);
@@ -1571,6 +1585,20 @@ class WebServer {
                         }))
                     });
                 }
+                else if (event.type === 'view') {
+                    const v = event.view;
+                    socket.volatile.emit('cameraView', {
+                        pose: v.pose,
+                        entities: v.entities.slice(0, 600).map(e => ({
+                            prefabId: e.prefabId,
+                            position: e.position,
+                            rotation: e.rotation,
+                            grade: e.grade,
+                            name: e.name || '',
+                            player: e.player || null
+                        }))
+                    });
+                }
                 else if (event.type === 'info') socket.emit('cameraInfo', event.info);
                 else if (event.type === 'closed' || event.type === 'error') {
                     if (session && session.listener === listener) session = null;
@@ -1578,7 +1606,10 @@ class WebServer {
                 }
             };
             try {
-                const info = await feed.start(payload.cameraId, listener, { force: Boolean(payload.force) });
+                const info = await feed.start(payload.cameraId, listener, {
+                    force: Boolean(payload.force),
+                    premium: CameraList.premium(this.client.getInstance(rustplus.guildId), rustplus.serverId)
+                });
                 session = { feed, listener };
                 const instance = this.client.getInstance(rustplus.guildId);
                 if (CameraList.save(instance, rustplus.serverId, info.cameraId, { kind: info.kind, used: true })) {

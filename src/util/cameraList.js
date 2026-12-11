@@ -69,4 +69,17 @@ function monumentCodes(cctv) {
     return out.filter(m => m.codes.length > 0);
 }
 
-module.exports = { list, save, remove, monumentCodes, cleanName, MAX_CAMERAS };
+/* Whether cameras on this server ask for the Rust+ Premium entity view (view version 2). */
+function premium(instance, serverId) {
+    const server = instance && instance.serverList ? instance.serverList[serverId] : null;
+    return Boolean(server && server.cameraPremium === true);
+}
+
+function setPremium(instance, serverId, enabled) {
+    const server = instance && instance.serverList ? instance.serverList[serverId] : null;
+    if (!server) return false;
+    server.cameraPremium = Boolean(enabled);
+    return true;
+}
+
+module.exports = { list, save, remove, monumentCodes, cleanName, premium, setPremium, MAX_CAMERAS };
