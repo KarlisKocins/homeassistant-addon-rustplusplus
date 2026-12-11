@@ -38,6 +38,7 @@ const SmartDevices = require('../util/smartDevices');
 const BasePower = require('../util/basePower.js');
 const BasePowerHandler = require('../handlers/basePowerHandler.js');
 const HaDashboard = require('../util/haDashboard');
+const CameraAlerts = require('../util/cameraAlerts.js');
 const CameraList = require('../util/cameraList');
 const LevelWorld = require('../util/levelWorld');
 
@@ -1441,6 +1442,10 @@ class WebServer {
                 live: connected && rustplus.cameraFeed ? rustplus.cameraFeed.describe() : null,
                 cameras: CameraList.list(instance, serverId),
                 premium: CameraList.premium(instance, serverId),
+                alerts: {
+                    ...CameraAlerts.get(instance, serverId),
+                    ...(connected && rustplus.cameraWatcher ? rustplus.cameraWatcher.describe() : { state: 'not_connected' })
+                },
                 monuments: CameraList.monumentCodes(this.client.cctv ? this.client.cctv.cctvs : null)
             });
         });
@@ -1466,6 +1471,29 @@ class WebServer {
             CameraList.setPremium(instance, serverId, req.body?.enabled === true);
             this.client.setInstance(guildId, instance);
             res.json({ success: true, premium: CameraList.premium(instance, serverId) });
+        });
+
+        /* Camera player alerts (util/cameraAlerts.js): on/off, where they go, which cameras, cooldown. */
+        this.app.post('/api/cameras/:guildId/alerts', (req, res) => {
+            const { guildId } = req.params;
+            const serverId = this.deviceServerId(guildId);
+            if (!serverId) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            const body = req.body && typeof req.body === 'object' ? req.body : {};
+            const changes = {};
+            for (const key of ['enabled', 'channel']) {
+                if (typeof body[key] === 'boolean') changes[key] = body[key];
+            }
+            for (const key of ['cameras', 'dmUserIds']) {
+                if (Array.isArray(body[key])) changes[key] = body[key].map(v => `${v}`);
+            }
+            if (body.cooldownMinutes !== undefined) changes.cooldownMinutes = Number(body.cooldownMinutes);
+            const instance = this.client.getInstance(guildId);
+            const settings = CameraAlerts.set(instance, serverId, changes);
+            if (!settings) return res.status(404).json({ error: 'No active server', code: 'noServer' });
+            this.client.setInstance(guildId, instance);
+            const rustplus = this.client.rustplusInstances[guildId];
+            if (rustplus && rustplus.cameraWatcher) rustplus.cameraWatcher.poke();
+            res.json({ success: true, alerts: settings });
         });
 
         this.app.post('/api/cameras/:guildId/:cameraId/delete', (req, res) => {

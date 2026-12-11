@@ -1,0 +1,232 @@
+/*
+    Camera player alerts: settings and rules (src/util/cameraAlerts.js), the watcher
+    (src/structures/CameraWatcher.js), the sender (src/discordTools/cameraAlertSender.js) and the
+    background snapshot a viewer takes over (src/structures/CameraFeed.js).
+*/
+
+const { test } = require('node:test');
+const assert = require('node:assert');
+const Fs = require('node:fs');
+const Path = require('node:path');
+
+const CameraAlerts = require('../src/util/cameraAlerts.js');
+const CameraFeed = require('../src/structures/CameraFeed.js');
+const CameraWatcher = require('../src/structures/CameraWatcher.js');
+const CameraAlertSender = require('../src/discordTools/cameraAlertSender.js');
+
+const STRANGER = '76561198000000001';
+const MATE = '76561198000000002';
+const ME = '76561198000000003';
+
+function instanceWith(cameras = ['GATE', 'ROOF'], alerts = { enabled: true }) {
+    const list = {};
+    for (const id of cameras) list[id] = { name: id === 'GATE' ? 'Front gate' : '', kind: 'static' };
+    return { serverList: { 's-1': { title: 'Test server', cameras: list, cameraAlerts: alerts } } };
+}
+
+test('settings are off by default and cleaned when saved', () => {
+    const instance = instanceWith([], null);
+    assert.deepStrictEqual(CameraAlerts.get(instance, 's-1'), {
+        enabled: false, channel: true, dmUserIds: [], cameras: [], cooldownMinutes: 10
+    });
+    const saved = CameraAlerts.set(instance, 's-1', {
+        enabled: true, cooldownMinutes: 9999, cameras: ['GATE', 'GATE', 'bad id!'], dmUserIds: ['123456789', 'x']
+    });
+    assert.deepStrictEqual(saved, {
+        enabled: true, channel: true, dmUserIds: ['123456789'], cameras: ['GATE'], cooldownMinutes: 240
+    });
+    CameraAlerts.setDm(instance, 's-1', '987654321', true);
+    CameraAlerts.setDm(instance, 's-1', '123456789', false);
+    assert.deepStrictEqual(CameraAlerts.get(instance, 's-1').dmUserIds, ['987654321']);
+    assert.strictEqual(CameraAlerts.set(instance, 'missing', { enabled: true }), null);
+});
+
+test('watch list: chosen cameras that are still saved, else all saved cameras', () => {
+    const saved = [{ id: 'GATE' }, { id: 'ROOF' }];
+    assert.deepStrictEqual(CameraAlerts.watchList(CameraAlerts.normalise({}), saved), ['GATE', 'ROOF']);
+    assert.deepStrictEqual(CameraAlerts.watchList(CameraAlerts.normalise({ cameras: ['ROOF', 'GONE'] }), saved), ['ROOF']);
+});
+
+test('teammates are never strangers, by Steam ID or by name', () => {
+    const team = [{ steamId: MATE, name: 'Mate' }];
+    const seen = [
+        { steamId: MATE, name: '' },
+        { steamId: null, name: 'mate' },
+        { steamId: STRANGER, name: 'Raider' },
+        { steamId: STRANGER, name: 'Raider' },
+        { steamId: null, name: '' }
+    ];
+    assert.deepStrictEqual(CameraAlerts.strangers(seen, team), [{ key: STRANGER, steamId: STRANGER, name: 'Raider' }]);
+});
+
+test('cooldown per player and camera, and at most one alert a minute per camera', () => {
+    const settings = CameraAlerts.normalise({ cooldownMinutes: 10 });
+    const sent = new Map();
+    const a = { key: 'a' };
+    const b = { key: 'b' };
+    assert.deepStrictEqual(CameraAlerts.due('GATE', [a], settings, sent, 0), [a]);
+    CameraAlerts.markSent('GATE', [a], sent, 0);
+    assert.deepStrictEqual(CameraAlerts.due('GATE', [a, b], settings, sent, 30 * 1000), [], 'camera gap');
+    assert.deepStrictEqual(CameraAlerts.due('GATE', [a, b], settings, sent, 2 * 60 * 1000), [b], 'a still cooling down');
+    assert.deepStrictEqual(CameraAlerts.due('ROOF', [a], settings, sent, 2 * 60 * 1000), [a], 'other camera');
+    assert.deepStrictEqual(CameraAlerts.due('GATE', [a], settings, sent, 10 * 60 * 1000), [a]);
+});
+
+test('player names read naturally', () => {
+    assert.strictEqual(CameraAlerts.describePlayers([{ name: 'Bob' }]), 'Bob');
+    assert.strictEqual(CameraAlerts.describePlayers([{ name: '' }]), '1 unnamed player');
+    assert.strictEqual(CameraAlerts.describePlayers([{ name: 'Bob' }, { name: 'Ann' }, { name: '' }]),
+        'Bob, Ann and 1 unnamed player');
+});
+
+function fakeConnection({ online = false, seen = [], fail = null, active = false } = {}) {
+    const snapshots = [];
+    return {
+        snapshots,
+        isOperational: true,
+        serverId: 's-1',
+        playerId: ME,
+        team: { players: [{ steamId: ME, name: 'Me', isOnline: online }, { steamId: MATE, name: 'Mate', isOnline: false }] },
+        log() { },
+        cameraFeed: {
+            active,
+            starting: null,
+            async snapshot(id, options) {
+                snapshots.push([id, options.background]);
+                if (fail) throw new Error(fail);
+                return { png: Buffer.from('png'), seen };
+            }
+        }
+    };
+}
+
+test('the watcher looks through the cameras in turn and alerts on strangers only', async () => {
+    const instance = instanceWith();
+    const alerts = [];
+    const rp = fakeConnection({ seen: [{ steamId: STRANGER, name: 'Raider' }, { steamId: MATE, name: 'Mate' }] });
+    let now = 0;
+    const watcher = new CameraWatcher(rp, { getInstance: () => instance, onAlert: async (a) => alerts.push(a), now: () => now });
+
+    await watcher.tick();
+    await watcher.tick();
+    assert.deepStrictEqual(rp.snapshots, [['GATE', true], ['ROOF', true]]);
+    assert.strictEqual(alerts.length, 2);
+    assert.strictEqual(alerts[0].cameraName, 'Front gate');
+    assert.deepStrictEqual(alerts[0].players.map(p => p.name), ['Raider']);
+
+    now = 60 * 1000;
+    await watcher.tick();
+    assert.strictEqual(alerts.length, 2, 'cooldown: no second alert for the same player');
+    assert.strictEqual(watcher.describe().state, 'watching');
+});
+
+test('the watcher waits while off, while the player is online and while a camera is open', async () => {
+    const off = new CameraWatcher(fakeConnection(), { getInstance: () => instanceWith(['GATE'], { enabled: false }), onAlert() { } });
+    assert.strictEqual(await off.tick(), CameraWatcher.MS.off);
+    assert.strictEqual(off.describe().state, 'off');
+
+    const online = fakeConnection({ online: true });
+    const w1 = new CameraWatcher(online, { getInstance: () => instanceWith(), onAlert() { } });
+    assert.strictEqual(await w1.tick(), CameraWatcher.MS.online);
+    assert.strictEqual(online.snapshots.length, 0);
+
+    const busy = fakeConnection({ active: true });
+    const w2 = new CameraWatcher(busy, { getInstance: () => instanceWith(), onAlert() { } });
+    assert.strictEqual(await w2.tick(), CameraWatcher.MS.busy);
+    assert.strictEqual(busy.snapshots.length, 0);
+
+    const none = new CameraWatcher(fakeConnection(), { getInstance: () => instanceWith([]), onAlert() { } });
+    await none.tick();
+    assert.strictEqual(none.describe().state, 'no_cameras');
+});
+
+test('a camera that fails is skipped for a while; player_online pauses', async () => {
+    const rp = fakeConnection({ fail: 'Camera not found.' });
+    const watcher = new CameraWatcher(rp, { getInstance: () => instanceWith(['GATE']), onAlert() { } });
+    await watcher.tick();
+    await watcher.tick();
+    assert.strictEqual(rp.snapshots.length, 1);
+    assert.strictEqual(watcher.describe().state, 'cameras_failing');
+
+    const blocked = fakeConnection({ fail: 'The camera is unavailable while you are online in game.' });
+    const w = new CameraWatcher(blocked, { getInstance: () => instanceWith(['GATE']), onAlert() { } });
+    assert.strictEqual(await w.tick(), CameraWatcher.MS.online);
+    assert.strictEqual(w.describe().state, 'paused_online');
+});
+
+test('the sender posts in #activity, sends DMs, falls back for closed DMs and fires the HA event', async () => {
+    const posted = [];
+    const fallbacks = [];
+    const ha = [];
+    const client = { getInstance: () => instanceWith(), log() { } };
+    const alert = {
+        cameraId: 'GATE', cameraName: 'Front gate', png: Buffer.from('png'),
+        players: [{ key: STRANGER, steamId: STRANGER, name: 'Raider' }],
+        settings: CameraAlerts.normalise({ enabled: true, dmUserIds: ['111111111', '222222222'] })
+    };
+    const dms = [];
+    const result = await CameraAlertSender.send(client, 'g', 's-1', alert, {
+        now: 1700000000000,
+        sendToChannel: async (content) => posted.push(content),
+        fetchUser: async (id) => {
+            if (id === '222222222') throw new Error('Cannot send messages to this user');
+            return { send: async (content) => dms.push([id, content]) };
+        },
+        postFallback: async (id, text) => fallbacks.push([id, text]),
+        publishHa: (attrs, png) => ha.push([attrs, png])
+    });
+    assert.deepStrictEqual(result, { channel: true, dms: 1 });
+    const embed = posted[0].embeds[0].toJSON();
+    assert.match(embed.description, /\*\*Raider\*\* is on camera \*\*Front gate \(GATE\)\*\*/);
+    assert.strictEqual(embed.image.url, 'attachment://camera-alert.png');
+    assert.strictEqual(posted[0].files.length, 1);
+    assert.strictEqual(dms[0][0], '111111111');
+    assert.match(fallbacks[0][1], /Raider spotted on camera Front gate/);
+    assert.deepStrictEqual(ha[0][0], { camera_id: 'GATE', camera_name: 'Front gate', players: 'Raider', steam_ids: STRANGER, count: 1 });
+});
+
+test('a background snapshot gives way when someone opens a camera', async () => {
+    const calls = [];
+    const rp = {
+        isOperational: true,
+        async subscribeToCameraAsync(id) {
+            calls.push(id);
+            return { cameraSubscribeInfo: { width: 320, height: 180, controlFlags: 0, version: 1 } };
+        },
+        async unsubscribeFromCameraAsync() { return {}; }
+    };
+    const feed = new CameraFeed(rp);
+    const pending = feed.snapshot('ROOF', { background: true });
+    while (!feed.active || feed.listeners.size === 0) await new Promise(r => setImmediate(r));
+    assert.strictEqual(feed.describe().viewers, 0, 'background snapshots are not viewers');
+
+    const info = await feed.start('GATE', () => { });
+    assert.strictEqual(info.cameraId, 'GATE');
+    await assert.rejects(pending, /taken over/);
+    assert.deepStrictEqual(calls, ['ROOF', 'GATE']);
+    await feed.close(false);
+});
+
+test('a snapshot reports every player entity it saw', async () => {
+    const data = JSON.parse(Fs.readFileSync(Path.join(__dirname, 'fixtures', 'camera', 'cam01-frames.json'), 'utf8'));
+    const frames = data.Frames.map(f => ({
+        sampleOffset: f.SampleOffset, sampleCount: f.SampleCount, rayData: Buffer.from(f.RayDataBase64, 'base64'),
+        verticalFov: 65, timeOfDay: 12, entities: []
+    }));
+    frames[0].entities = [
+        { entityId: { toString: () => STRANGER }, type: 2, name: '', position: { x: 0, y: 0, z: 5 } },
+        { entityId: 5, type: 1, name: '' }
+    ];
+    frames[1].entities = [{ entityId: { toString: () => STRANGER }, type: 2, name: 'Raider', position: { x: 0, y: 0, z: 5 } }];
+    const rp = {
+        isOperational: true,
+        async subscribeToCameraAsync() { return { cameraSubscribeInfo: { width: 320, height: 180, controlFlags: 0, version: 1 } }; },
+        async unsubscribeFromCameraAsync() { return {}; }
+    };
+    const feed = new CameraFeed(rp);
+    const pending = feed.snapshot('CAM01', { scale: 1, background: true });
+    while (!feed.active || feed.listeners.size === 0) await new Promise(r => setImmediate(r));
+    for (const f of frames) feed.onRays(f);
+    const shot = await pending;
+    assert.deepStrictEqual(shot.seen, [{ steamId: STRANGER, name: 'Raider' }]);
+});

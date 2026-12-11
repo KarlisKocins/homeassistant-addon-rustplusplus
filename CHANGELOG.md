@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.23.0 (2026-12-11)
+## v3.24.0 (2026-12-11)
 
 ### Added
 
@@ -11,6 +11,17 @@
   power) in Home Assistant and on the Rust++ dashboard, and announced in #activity when the power goes
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
+
+## v3.23.0 (2026-12-11)
+
+### Added
+
+- **Camera player alerts (optional, off by default).** While you are offline, the bot looks through your
+  saved cameras one after another and sends the camera picture when a camera sees a player outside your
+  team: in #activity and/or as a direct message to chosen members, with a cooldown per player and camera.
+  Set it up in the Cameras window (*Player alerts*) or with `/cameraalert on|off|status`. Home Assistant
+  gets a *Camera player spotted* event and a *Camera alert picture* image entity. Opening a camera always
+  takes priority over the background watching.
 
 ## v3.22.1 (2026-12-11)
 
