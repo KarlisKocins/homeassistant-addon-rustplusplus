@@ -153,7 +153,7 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `log_level` | list | `info` | Logging level (debug, info, warning, error) |
 | `mqtt_host` | string | `core-mosquitto` | MQTT broker hostname |
 | `mqtt_port` | integer | `1883` | MQTT broker port |
-| `mqtt_username` | string | _(empty)_ | MQTT broker username |
+| `mqtt_username` | string | _(empty)_ | MQTT broker username. Empty: the Mosquitto app's login from the Supervisor |
 | `mqtt_password` | password | _(empty)_ | MQTT broker password |
 | `mqtt_discovery` | boolean | `true` | Enable/disable MQTT auto-discovery of Rust devices in Home Assistant |
 | `battlemetrics_api_key` | password | _(empty)_ | BattleMetrics API token, required for player tracking. See [Player Tracking](#player-tracking) |
@@ -237,8 +237,11 @@ This add-on can automatically publish your Rust smart devices to Home Assistant 
 ### Prerequisites
 
 1. Install the **Mosquitto broker** app from the Home Assistant App store (**Settings** → **Apps** → **Install app**)
-2. Create an MQTT user in **Settings** → **People** → **Users** (or use an existing one)
-3. Configure the MQTT options in this add-on's configuration
+2. Turn on **MQTT discovery** in this add-on's configuration
+
+With the Mosquitto broker app, leave `mqtt_username` and `mqtt_password` empty: since 3.19.1 the add-on
+gets a broker login from the Supervisor. Set them only for another broker, or to use a login of your own
+(a Home Assistant user, or one from Mosquitto's *Logins* option).
 
 ### Supported Device Types
 
@@ -350,11 +353,12 @@ The entity id depends on your Steam id and Home Assistant's naming; check the de
 ### Example Configuration
 
 ```yaml
-mqtt_host: core-mosquitto
-mqtt_port: 1883
-mqtt_username: mqtt_user
-mqtt_password: your_mqtt_password
 mqtt_discovery: true
+# Only for a broker other than the Mosquitto app, or your own login:
+# mqtt_host: 192.168.1.20
+# mqtt_port: 1883
+# mqtt_username: mqtt_user
+# mqtt_password: your_mqtt_password
 ```
 
 ### Blueprints
@@ -758,7 +762,7 @@ Discord), the add-on never finished logging in to Discord:
 ### MQTT / Home Assistant Issues
 
 1. Verify the Mosquitto broker add-on is running
-2. Check MQTT credentials are correct (`mqtt_username` / `mqtt_password`)
+2. Check MQTT credentials are correct (`mqtt_username` / `mqtt_password`). `Connection refused: Not authorized` with them empty means the Supervisor gave no broker login: check that the Mosquitto broker app is installed and running, then restart this add-on
 3. Look for `[HA] Connected to MQTT broker.` in the add-on logs
 4. If devices don't appear in HA, check **Settings** → **Devices & Services** → **MQTT**
 5. Ensure `mqtt_discovery` is set to `true`

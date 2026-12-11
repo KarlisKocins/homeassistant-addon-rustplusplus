@@ -22,7 +22,7 @@ configuration:
   mqtt_username:
     name: MQTT username
     description: >-
-      Username for the MQTT broker.
+      Username for the MQTT broker. Leave empty to use the Mosquitto broker app's own login for add-ons.
   mqtt_password:
     name: MQTT password
     description: >-

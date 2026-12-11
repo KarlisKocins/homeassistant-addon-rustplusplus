@@ -89,6 +89,18 @@ export RPP_MQTT_USERNAME=$(opt 'mqtt_username')
 export RPP_MQTT_PASSWORD=$(opt 'mqtt_password')
 export RPP_MQTT_DISCOVERY=$(opt 'mqtt_discovery')
 
+# No MQTT username set: use the broker login the Supervisor hands out to add-ons
+# (`services: mqtt:want` in config.yaml). Mosquitto refuses anonymous clients, so
+# without this the connection fails with "Not authorized".
+if [ "${STANDALONE}" != "true" ] && bashio::var.is_empty "${RPP_MQTT_USERNAME}" \
+    && bashio::services.available "mqtt"; then
+    export RPP_MQTT_HOST=$(bashio::services "mqtt" "host")
+    export RPP_MQTT_PORT=$(bashio::services "mqtt" "port")
+    export RPP_MQTT_USERNAME=$(bashio::services "mqtt" "username")
+    export RPP_MQTT_PASSWORD=$(bashio::services "mqtt" "password")
+    bashio::log.info "MQTT: using the broker login from the Supervisor (${RPP_MQTT_HOST}:${RPP_MQTT_PORT})."
+fi
+
 # Player Tracking Configuration
 if has_opt 'steam_api_key'; then
     export RPP_STEAM_API_KEY=$(opt 'steam_api_key')

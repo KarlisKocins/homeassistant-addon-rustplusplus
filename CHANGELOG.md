@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.19.1 (2026-12-11)
+
+### Fixed
+
+- **MQTT "Connection refused: Not authorized" with the Mosquitto broker app.** With no MQTT username set,
+  the add-on connected without a login, which Mosquitto refuses. It now asks the Supervisor for the
+  broker's login (`services: mqtt:want`), so turning on MQTT discovery is all that's needed. A username
+  you set still wins.
+
 ## v3.19.0 (2026-12-11)
 
 ### Added
