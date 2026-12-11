@@ -53,6 +53,8 @@
                     <button id="raidPlannerNavBtn" class="header-nav-btn">Raid Planner</button>
                     <button id="geneticsNavBtn" class="header-nav-btn"
                         title="Plan plant breeding from your clones and see the planter in 3D">Genetics Lab</button>
+                    <button id="camerasNavBtn" class="header-nav-btn"
+                        title="Live view of your CCTV cameras, PTZ cameras, auto turrets and drones">Cameras</button>
                     <button id="haNavBtn" class="header-nav-btn"
                         title="Home Assistant: MQTT entities and a ready-made Rust++ dashboard">Home Assistant</button>
                     <button id="wallModeNavBtn" class="header-nav-btn" data-i18n="header.wall"
@@ -524,6 +526,65 @@
             </div>
             <div class="vending-body">
                 <div id="devices-list" class="devices-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cameras Modal: live CCTV / PTZ / turret / drone view (js/camera-modal.js) -->
+    <div id="cameraModal" class="vending-modal">
+        <div class="vending-modal-content camera-modal-content">
+            <div class="vending-header">
+                <h2>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;">
+                        <path d="M23 7l-7 5 7 5V7z"></path>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                    Cameras
+                </h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="camera-body">
+                <aside class="camera-side">
+                    <form id="camera-add-form" class="camera-add" autocomplete="off">
+                        <input id="camera-add-id" type="text" maxlength="32" placeholder="Camera ID, e.g. BASECAM1" required>
+                        <input id="camera-add-name" type="text" maxlength="40" placeholder="Name (optional)">
+                        <button type="submit" class="action-btn btn-red">Add and open</button>
+                    </form>
+                    <div id="camera-list" class="camera-list"></div>
+                    <details class="camera-monuments-box">
+                        <summary>Monument cameras</summary>
+                        <div id="camera-monuments" class="camera-monuments"></div>
+                    </details>
+                </aside>
+                <section class="camera-main">
+                    <div class="camera-topbar">
+                        <span id="camera-title" class="camera-title">No camera open</span>
+                        <span id="camera-kind" class="camera-kind" hidden></span>
+                        <span id="camera-status" class="camera-status"></span>
+                        <span class="camera-topbar-spacer"></span>
+                        <button id="camera-mode-btn" class="camera-tool" type="button">HD</button>
+                        <select id="camera-fps" class="camera-tool" title="Pictures per second">
+                            <option value="4">4 fps</option>
+                            <option value="8">8 fps</option>
+                            <option value="15">15 fps</option>
+                        </select>
+                        <button id="camera-save-btn" class="camera-tool" type="button" title="Save the picture as PNG">Save</button>
+                        <button id="camera-full-btn" class="camera-tool" type="button" title="Full screen">⛶</button>
+                        <button id="camera-stop-btn" class="camera-tool" type="button" title="Close the camera">Stop</button>
+                    </div>
+                    <div id="camera-stage" class="camera-stage">
+                        <canvas id="camera-canvas" class="camera-canvas" width="960" height="540" hidden></canvas>
+                        <div id="camera-labels" class="camera-labels"></div>
+                        <div id="camera-crosshair" class="camera-crosshair" hidden></div>
+                        <div id="camera-empty" class="camera-empty">
+                            Pick a camera on the left. Rust+ sends a depth picture of what the camera sees; the add-on
+                            lights and sharpens it into the HD view. Switch to Classic for the Rust+ app look.
+                        </div>
+                        <div class="camera-progress-track"><div id="camera-progress" class="camera-progress"></div></div>
+                    </div>
+                    <div id="camera-controls" class="camera-controls"></div>
+                </section>
             </div>
         </div>
     </div>

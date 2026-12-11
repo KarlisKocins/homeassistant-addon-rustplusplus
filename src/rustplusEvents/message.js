@@ -64,6 +64,9 @@ async function messageBroadcast(rustplus, client, message) {
     else if (message.broadcast.hasOwnProperty('cameraRays')) {
         messageBroadcastCameraRays(rustplus, client, message);
     }
+    else if (message.broadcast.hasOwnProperty('cameraTrees')) {
+        if (rustplus.cameraFeed) rustplus.cameraFeed.onTrees(message.broadcast.cameraTrees);
+    }
 }
 
 async function messageBroadcastTeamChanged(rustplus, client, message) {
@@ -145,7 +148,7 @@ async function messageBroadcastEntityChanged(rustplus, client, message) {
 }
 
 async function messageBroadcastCameraRays(rustplus, client, message) {
-    /* Not implemented */
+    if (rustplus.cameraFeed) rustplus.cameraFeed.onRays(message.broadcast.cameraRays);
 }
 
 async function messageBroadcastEntityChangedSmartSwitch(rustplus, client, message) {
