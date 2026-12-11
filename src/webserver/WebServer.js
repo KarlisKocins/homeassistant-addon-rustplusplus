@@ -1365,7 +1365,9 @@ class WebServer {
             /* Turning it off forgets the status, so turning it on again starts fresh. */
             server.basePower = { ...next, status: next.enabled && previous.enabled ? previous.status : null };
             this.client.setInstance(guildId, instance);
-            const rustplus = this.client.rustplusInstances[guildId];
+            /* deviceServerId already rejects __proto__ and friends; checked again here where it is used. */
+            const rustplus = isSafeObjectKey(guildId) && hasOwn(this.client.rustplusInstances, guildId) ?
+                this.client.rustplusInstances[guildId] : null;
             if (rustplus && rustplus.serverId === serverId) BasePowerHandler.reset(rustplus);
             if (!next.enabled) {
                 const Client = require('../../index.js');
