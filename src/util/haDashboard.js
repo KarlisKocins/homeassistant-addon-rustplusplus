@@ -72,8 +72,11 @@ function groupEntities(entries, devices = []) {
         const role = roleOf(entry);
         if (!role) continue;
         const key = entry.device_id || 'rust';
-        if (!servers[key]) servers[key] = { name: deviceNames[key] || 'Rust server', entities: {} };
+        if (!servers[key]) servers[key] = { name: deviceNames[key] || 'Rust server', entities: {}, names: {} };
         (servers[key].entities[role] = servers[key].entities[role] || []).push(entry.entity_id);
+        /* The entity's own name without the device (server) name in front, for the tile. */
+        const name = entry.name || entry.original_name;
+        if (name) servers[key].names[entry.entity_id] = name;
     }
     for (const server of Object.values(servers)) {
         for (const list of Object.values(server.entities)) list.sort();
@@ -85,8 +88,9 @@ function slugify(text) {
     return `${text}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'server';
 }
 
-function tiles(list = [], extra = {}) {
-    return list.map(entity => ({ type: 'tile', entity: entity, ...extra }));
+function tiles(list = [], names = {}) {
+    return list.map(entity => names[entity] ?
+        { type: 'tile', entity: entity, name: names[entity] } : { type: 'tile', entity: entity });
 }
 
 function section(heading, icon, cards) {
@@ -97,11 +101,12 @@ function section(heading, icon, cards) {
 /* One "sections" view per Rust server. */
 function serverView(server, usedPaths) {
     const e = server.entities;
+    const n = server.names || {};
     const first = role => (e[role] || [])[0];
 
     const status = [
-        ...tiles([first('connected'), first('basePower'), first('ingameTime'), first('night'), first('nextDayNight')].filter(Boolean)),
-        ...tiles([first('players'), first('queued'), first('teamOnline'), first('wipeStarted')].filter(Boolean))
+        ...tiles([first('connected'), first('basePower'), first('ingameTime'), first('night'), first('nextDayNight')].filter(Boolean), n),
+        ...tiles([first('players'), first('queued'), first('teamOnline'), first('wipeStarted')].filter(Boolean), n)
     ];
 
     const events = [first('raid'), first('teamEvent'), first('teamMessage')].filter(Boolean);
@@ -121,13 +126,13 @@ function serverView(server, usedPaths) {
         max_columns: 3,
         sections: [
             section('Server', 'mdi:server', status),
-            section('Team', 'mdi:account-group', tiles(e.teammate)),
-            section('Tool Cupboards', 'mdi:shield-home', tiles(e.toolCupboard)),
+            section('Team', 'mdi:account-group', tiles(e.teammate, n)),
+            section('Tool Cupboards', 'mdi:shield-home', tiles(e.toolCupboard, n)),
             section('Raids and team activity', 'mdi:alarm-light', activity),
             section('Map', 'mdi:map', mapCard),
-            section('Smart Switches', 'mdi:toggle-switch', tiles(e.switch)),
-            section('Smart Alarms', 'mdi:alarm-bell', tiles(e.alarm)),
-            section('Storage Monitors', 'mdi:package-variant-closed', tiles(e.storage))
+            section('Smart Switches', 'mdi:toggle-switch', tiles(e.switch, n)),
+            section('Smart Alarms', 'mdi:alarm-bell', tiles(e.alarm, n)),
+            section('Storage Monitors', 'mdi:package-variant-closed', tiles(e.storage, n))
         ].filter(Boolean)
     };
 }
