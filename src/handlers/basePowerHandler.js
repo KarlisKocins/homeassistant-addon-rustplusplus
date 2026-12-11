@@ -9,6 +9,7 @@
 
 const BasePower = require('../util/basePower.js');
 const Constants = require('../util/constants.js');
+const { USER_RESERVE } = require('../util/tokenBucket.js');
 
 function deps() {
     return {
@@ -85,6 +86,17 @@ module.exports = {
             }
 
             const devices = BasePower.chosen(server);
+
+            /* Like the poll: leave the request budget to user actions (switch presses). When it is
+               low, skip this round and try again at the next poll; a skipped round is no answer,
+               not an "unknown" one. */
+            if (rustplus.tokenBucket && typeof rustplus.tokenBucket.available === 'function' &&
+                rustplus.tokenBucket.available() < devices.length + USER_RESERVE) {
+                rustplus.basePowerCounter = BasePower.PROBE_EVERY_POLLS - 1;
+                publishHa(rustplus, server);
+                return;
+            }
+
             const answers = await Promise.all(devices.map(d =>
                 rustplus.getEntityInfoAsync(d.entityId).catch(e => e)));
             const signals = {};

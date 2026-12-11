@@ -84,6 +84,7 @@ module.exports = {
         client.steamTrackerIntervalId = setInterval(SteamTrackerHandler.handler, 60000, client, false);
 
         client.createRustplusInstancesFromConfig();
+        require('../util/reconnectWatchdog.js').start(client);
 
         require('../util/authTokens.js').startTokenWatcher(client);
     },

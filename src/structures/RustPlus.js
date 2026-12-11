@@ -45,8 +45,9 @@ const TimeCommand = require('../textCommands/time.js');
 const PopCommand = require('../textCommands/pop.js');
 const WipeCommand = require('../textCommands/wipe.js');
 
-const TOKENS_LIMIT = 24;        /* Per player */
-const TOKENS_REPLENISH = 3;     /* Per second */
+const { TokenBucket } = require('../util/tokenBucket.js');
+
+const TOKENS_WAIT_MS = 30000;   /* Longest a request waits for the request budget */
 
 class RustPlus extends RelayRustPlus {
     constructor(guildId, serverIp, appPort, steamId, playerToken) {
@@ -66,10 +67,10 @@ class RustPlus extends RelayRustPlus {
 
         /* Interval ids */
         this.pollingTaskId = 0;             /* The id of the main polling mechanism of the rustplus instance. */
-        this.tokensReplenishTaskId = 0;     /* The id of the replenish task for rustplus tokens. */
 
         /* Other variable initializations */
-        this.tokens = 24;                           /* The amount of tokens that is available at start. */
+        this.tokenBucket = new TokenBucket();       /* Rust+ request budget, refilled from the clock. */
+        this.pollInFlight = false;                  /* A poll is running: the next one is skipped. */
         this.timers = new Object();                 /* Stores all custom timers that are created. */
         this.markers = new Object();                /* Stores all custom markers that are created. */
         this.storageMonitors = new Object();        /* Contain content information of paired storage monitors. */
@@ -147,6 +148,9 @@ class RustPlus extends RelayRustPlus {
             this.leaderRustPlusInstance.disconnect();
             this.leaderRustPlusInstance = null;
         }
+
+        /* No team info yet (the first poll failed): try again on the next connection. */
+        if (!this.team) return;
 
         const instance = Client.client.getInstance(this.guildId);
         const leader = this.team.leaderSteamId;
@@ -247,20 +251,22 @@ class RustPlus extends RelayRustPlus {
         InGameChatHandler.inGameChatHandler(this, Client.client, message);
     }
 
-    replenishTokens() {
-        this.tokens += TOKENS_REPLENISH;
-        if (this.tokens > TOKENS_LIMIT) this.tokens = TOKENS_LIMIT;
+    /* True while this object is the guild's live connection. A connection that was closed or
+       replaced must not keep polling or sending requests. */
+    isCurrentInstance() {
+        if (this.isDeleted) return false;
+        const current = Client.client.rustplusInstances[this.guildId];
+        return current === this;
     }
 
     async waitForAvailableTokens(cost) {
-        let timeoutCounter = 0;
-        while (this.tokens < cost) {
-            if (timeoutCounter === 90) return false;
-
-            await Timer.sleep(1000 / 3);
-            timeoutCounter += 1;
+        const deadline = Date.now() + TOKENS_WAIT_MS;
+        while (!this.tokenBucket.tryTake(cost)) {
+            if (!this.isCurrentInstance()) return false;
+            const wait = this.tokenBucket.waitMs(cost);
+            if (Date.now() + wait > deadline) return false;
+            await Timer.sleep(Math.max(50, wait));
         }
-        this.tokens -= cost;
         return true;
     }
 

@@ -30,9 +30,35 @@ const Team = require('../structures/Team');
 const TeamHandler = require('../handlers/teamHandler.js');
 const Time = require('../structures/Time');
 const TimeHandler = require('../handlers/timeHandler.js');
+const { USER_RESERVE } = require('../util/tokenBucket.js');
+
+const POLL_COST = 4;    /* info, map markers, team info and time */
 
 module.exports = {
     pollingHandler: async function (rustplus, client) {
+        /* A connection that was closed or replaced stops its own timer instead of polling forever. */
+        if (!rustplus.isCurrentInstance()) {
+            clearInterval(rustplus.pollingTaskId);
+            return;
+        }
+
+        /* One poll at a time: a slow poll is not joined by the next one. */
+        if (rustplus.pollInFlight) return;
+
+        /* Leave the request budget to user actions (switch presses) when it runs low: skip this
+           round and try again on the next interval rather than queueing. */
+        if (rustplus.tokenBucket.available() < POLL_COST + USER_RESERVE) return;
+
+        rustplus.pollInFlight = true;
+        try {
+            await module.exports.poll(rustplus, client);
+        }
+        finally {
+            rustplus.pollInFlight = false;
+        }
+    },
+
+    poll: async function (rustplus, client) {
         /* Poll information such as info, mapMarkers, teamInfo and time */
         let info = await rustplus.getInfoAsync();
         if (!(await rustplus.isResponseValid(info))) return;

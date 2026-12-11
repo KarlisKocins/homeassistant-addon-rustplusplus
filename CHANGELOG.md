@@ -12,6 +12,22 @@
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
 
+## v3.19.2 (2026-12-11)
+
+### Fixed
+
+- **The bot could go offline for hours and fill the log with "Tokens did not replenish in time".** When the
+  Rust+ connection dropped while it was still starting up, the bot never reconnected, and the dead connection
+  later started polling with an empty request budget. Switches and refreshes from Discord, the WebUI and Home
+  Assistant stopped working until the add-on was restarted.
+  - A connection that closed or was replaced stops and never starts polling.
+  - The Rust+ request budget refills from the clock instead of a separate timer, so it cannot get stuck at zero.
+  - Polls no longer overlap, and polling skips a round when the budget runs low, so switch presses go first.
+  - A watchdog checks every minute: if the bot should be connected but has no connection and no reconnect
+    pending for 2 minutes, it reconnects.
+  - The team leader's extra connection no longer cancels the main reconnect, and a missing team info no longer
+    crashes the startup.
+
 ## v3.19.1 (2026-12-11)
 
 ### Fixed

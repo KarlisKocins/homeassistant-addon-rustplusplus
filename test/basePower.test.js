@@ -310,3 +310,17 @@ test('handler: duration text', () => {
     assert.strictEqual(BasePowerHandler.duration(120 * 60000), '2 h');
     assert.strictEqual(BasePowerHandler.duration(135 * 60000), '2 h 15 min');
 });
+
+test('handler: skips a round when the request budget is low, and tries again at the next poll', async () => {
+    const answers = { 11: monitorInfo(24), 12: monitorInfo(24), 21: alarmInfo(true) };
+    const s = server({ basePower: { enabled: true, devices: [] } });
+    const world = fakeWorld(s, answers);
+    let tokens = 5;
+    world.rustplus.tokenBucket = { available: () => tokens };
+    await polls(world, 3);
+    assert.deepStrictEqual(world.rustplus.asked, [], 'nothing asked while the budget is low');
+    assert.strictEqual(s.basePower.status, undefined, 'a skipped round is not an answer');
+    tokens = 24;
+    await polls(world, 1, T0 + 30000);
+    assert.strictEqual(world.rustplus.asked.length, 3, 'asked at the very next poll');
+});
