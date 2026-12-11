@@ -40,8 +40,10 @@ test('map file round trip and height map', () => {
         prefabs: [{ category: 'Decor', id: 7, position: { x: 1, y: 2, z: 3 } }],
         paths: [{ name: 'Road 3', width: 8, nodes: [{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 4 }] }]
     };
-    const parsed = M.readMapFile(M.writeMapFile(world, 10));
+    const parsed = M.readMapFile(M.writeMapFile(world, 10, 1765480000000));
     assert.strictEqual(parsed.version, 10);
+    assert.strictEqual(parsed.timestamp, 1765480000000);
+    assert.strictEqual(M.readMapFile(M.writeMapFile(world, 9)).size, 3000, 'version 9 has no timestamp');
     assert.strictEqual(parsed.size, 3000);
     assert.strictEqual(parsed.prefabs[0].id, 7);
     assert.strictEqual(parsed.paths[0].nodes.length, 2);
