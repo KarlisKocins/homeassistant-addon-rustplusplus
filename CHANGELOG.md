@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.20.3 (2026-12-11)
+
+### Fixed
+
+- Current Rust map files (version 10) failed to load with "Map file chunk uses several passes": they have an
+  8-byte timestamp after the version, which is now skipped.
+
 ## v3.20.2 (2026-12-11)
 
 ### Added
