@@ -66,7 +66,8 @@ async function send(client, guildId, serverId, alert, deps = {}) {
 
     const sendToChannel = deps.sendToChannel || (async (content) => {
         const DiscordMessages = require('./discordMessages.js');
-        return DiscordMessages.sendMessage(guildId, content, null, client.getInstance(guildId).channelId.activity);
+        const channels = client.getInstance(guildId).channelId;
+        return DiscordMessages.sendMessage(guildId, content, null, channels.cameraAlerts || channels.activity);
     });
     const fetchUser = deps.fetchUser || ((id) => client.users.fetch(id));
     const postFallback = deps.postFallback || (async (userId, text) => {
@@ -80,7 +81,7 @@ async function send(client, guildId, serverId, alert, deps = {}) {
             result.channel = true;
         }
         catch (e) {
-            client.log('CAMERA ALERTS', `Could not post in #activity: ${e.message}`, 'error');
+            client.log('CAMERA ALERTS', `Could not post the alert: ${e.message}`, 'error');
         }
     }
     for (const userId of alert.settings.dmUserIds) {
@@ -116,7 +117,12 @@ async function send(client, guildId, serverId, alert, deps = {}) {
     catch (e) { /* Home Assistant is optional */ }
 
     client.log('CAMERA ALERTS', `${attrs.players} on camera ${attrs.camera_name}: ` +
-        `${result.channel ? 'posted in #activity' : 'not posted'}, ${result.dms} DM(s).`);
+        `${result.channel ? 'posted in the channel' : 'not posted'}, ${result.dms} DM(s).`);
+    const noteAlert = deps.noteAlert || ((a) => require('../handlers/cameraAlertPanelHandler.js').noteAlert(client, guildId, a));
+    try {
+        noteAlert(alert);
+    }
+    catch (e) { /* the panel is optional */ }
     return result;
 }
 

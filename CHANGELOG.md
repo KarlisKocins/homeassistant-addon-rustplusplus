@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.24.0 (2026-12-11)
+## v3.25.0 (2026-12-12)
 
 ### Added
 
@@ -11,6 +11,15 @@
   power) in Home Assistant and on the Rust++ dashboard, and announced in #activity when the power goes
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
+
+## v3.24.0 (2026-12-12)
+
+### Added
+
+- **#camera-alerts channel** (in Rust+ Feeds) with a control panel at the top: turn alerts on or off,
+  post in the channel, *DM me* (for whoever presses it), add a camera, pick the cameras and the cooldown
+  from menus, and see the status and the last alert. Camera alerts are posted in this channel now
+  (#activity only if the channel is missing). WebUI and `/cameraalert` changes update the panel.
 
 ## v3.23.0 (2026-12-11)
 

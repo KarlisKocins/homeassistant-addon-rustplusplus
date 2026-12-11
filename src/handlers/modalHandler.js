@@ -88,6 +88,8 @@ module.exports = async (client, interaction) => {
         return;
     }
 
+    if (await require('./cameraAlertPanelHandler.js').handle(client, interaction)) return;
+
     if (interaction.customId.startsWith('ServerEdit')) {
         const ids = CustomId.decode(interaction.customId.replace('ServerEdit', ''), instance);
         const server = instance.serverList[ids.serverId];

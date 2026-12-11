@@ -76,6 +76,8 @@ module.exports = async (client, interaction) => {
         return;
     }
 
+    if (await require('./cameraAlertPanelHandler.js').handle(client, interaction)) return;
+
     if (!Battlemetrics.isApiKeyConfigured && needsBattlemetricsApiKey(interaction.customId)) {
         const str = client.intlGet(guildId, 'battlemetricsApiKeyRequired');
         await client.interactionReply(interaction, DiscordEmbeds.getActionInfoEmbed(1, str));

@@ -1493,6 +1493,7 @@ class WebServer {
             this.client.setInstance(guildId, instance);
             const rustplus = this.client.rustplusInstances[guildId];
             if (rustplus && rustplus.cameraWatcher) rustplus.cameraWatcher.poke();
+            require('../handlers/cameraAlertPanelHandler.js').refresh(this.client, guildId);
             res.json({ success: true, alerts: settings });
         });
 

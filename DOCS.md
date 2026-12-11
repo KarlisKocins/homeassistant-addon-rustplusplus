@@ -552,11 +552,12 @@ real trees stand.
 ("The camera is unavailable while you are online in game"). That check is on the Rust server.
 
 **Player alerts (optional, off by default).** The bot can watch your saved cameras while you are offline
-and send the camera picture when a camera sees a player who is not in your team. Turn it on in the
-Cameras window (*Player alerts*) or with `/cameraalert on`. Options:
+and send the camera picture when a camera sees a player who is not in your team. The easiest place is the
+**📷・camera-alerts** channel: its panel has buttons and menus for everything below, and the alerts are
+posted there. The same settings are in the Cameras window (*Player alerts*) and `/cameraalert`. Options:
 
-- **Post in #activity** (on by default) and/or **direct messages** to chosen members (`/cameraalert on
-  dm:True` adds you; a member whose DMs are closed is mentioned in #activity instead).
+- **Post in #camera-alerts** (on by default) and/or **direct messages** to chosen members (`/cameraalert on
+  dm:True` adds you; a member whose DMs are closed is mentioned in the channel instead).
 - **Cameras**: all saved cameras, or only the ones you tick (`cameras:BASECAM1,ROOF`).
 - **Cooldown**: the same player on the same camera alerts again only after this many minutes (default
   10), and one camera alerts at most once a minute.
