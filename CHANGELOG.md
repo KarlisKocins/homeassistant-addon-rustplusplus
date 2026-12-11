@@ -12,6 +12,15 @@
   The models are our own; no game assets. *Save* saves the 3D picture.
 - The terrain API also returns the map's grass and forest layers.
 
+### Fixed
+
+- **Bot stopped answering after a player walked in front of a camera.** Rust+ sends a player's Steam ID as
+  the camera entity id, which is larger than the 32-bit field our protocol file had, so the camera frame
+  failed to decode. The error was thrown inside the websocket handler, which stops that socket from reading
+  anything else: switches, polls and commands then timed out until the add-on was restarted. Entity ids are
+  now 64-bit, and a Rust+ message that still fails to decode is logged and skipped (a camera frame keeps its
+  picture without the entities) instead of stalling the connection.
+
 ## v3.21.0 (2026-12-11)
 
 ### Added

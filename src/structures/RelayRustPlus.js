@@ -14,6 +14,7 @@ const Path = require('path');
 
 const RustPlusLib = require('@liamcottle/rustplus.js');
 const RustRelay = require('../util/rustRelay.js');
+const SafeAppMessage = require('../util/safeAppMessage.js');
 
 /* Resolve ws/protobufjs from the library's own location so the versions always match it. */
 const LIB_DIR = Path.dirname(require.resolve('@liamcottle/rustplus.js'));
@@ -27,6 +28,21 @@ class RelayRustPlus extends RustPlusLib {
 
         this.relayBaseUrl = RustRelay.RELAY_BASE_URL;
         this.connectionMode = null;     /* 'relay' | 'direct' | 'blocked' | 'unavailable' */
+
+        /* A frame that does not decode must not throw out of the websocket handler: that stalls
+           the socket and every later request times out. */
+        this.decodeFailures = 0;
+        SafeAppMessage.install(this, (error, data, recovered) => this.onDecodeFailure(error, data, recovered));
+    }
+
+    onDecodeFailure(error, data, recovered) {
+        this.decodeFailures += 1;
+        /* Log the first few in full, then every 100th, so a bad stream cannot flood the log. */
+        if (this.decodeFailures > 5 && this.decodeFailures % 100 !== 0) return;
+        const size = data && data.length !== undefined ? data.length : 0;
+        const what = recovered ? 'kept it without camera entities' : 'skipped it';
+        this.relayLog('warn', `Could not decode a Rust+ message (${size} bytes, ${error.message}); ` +
+            `${what}. Failures so far: ${this.decodeFailures}.`);
     }
 
     /* Override: { guildId, instance, credentials } for the server this client connects to, or
@@ -181,7 +197,7 @@ class RelayRustPlus extends RustPlusLib {
                     if (result) return;
                 }
 
-                this.emit('message', this.AppMessage.decode(data));
+                this.emit('message', message);
             });
 
             websocket.on('close', () => {
