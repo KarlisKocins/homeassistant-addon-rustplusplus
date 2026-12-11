@@ -6,7 +6,11 @@ const {
     offsetMinutesToGameHours,
     isDayAt,
     turnedDay,
-    turnedNight
+    turnedNight,
+    switchOffsets,
+    windowOffsets,
+    formatOffsets,
+    setSwitchOffsets
 } = require('../src/util/dayNight.js');
 
 /* Typical Rust values: sunrise 7.5, sunset 19.5, 45 real minute day. */
@@ -104,4 +108,50 @@ test('no transition when the time does not change', () => {
 test('a changed sunset between polls is honoured, as before the offset existed', () => {
     /* Old window 7.5 .. 19.5, new window 7.5 .. 12: at 13 it just became night. */
     assert.strictEqual(turnedNight(at(13, 7.5, 19.5), at(13, 7.5, 12), 0), true);
+});
+
+test('switchOffsets falls back to the old single offset', () => {
+    assert.deepStrictEqual(switchOffsets({}), { on: 0, off: 0 });
+    assert.deepStrictEqual(switchOffsets({ dayNightOffset: 15 }), { on: 15, off: 15 });
+    assert.deepStrictEqual(switchOffsets({ dayNightOffset: 15, dayNightOnOffset: -15 }), { on: -15, off: 15 });
+    assert.deepStrictEqual(switchOffsets({ dayNightOnOffset: -15, dayNightOffOffset: 15 }), { on: -15, off: 15 });
+});
+
+test('setSwitchOffsets stores both, keeps the other one and drops the legacy field', () => {
+    const sw = { dayNightOffset: 10 };
+    setSwitchOffsets(sw, '-15', null);
+    assert.deepStrictEqual(sw, { dayNightOnOffset: -15, dayNightOffOffset: 10 });
+    setSwitchOffsets(sw, 'abc', 999);
+    assert.deepStrictEqual(sw, { dayNightOnOffset: -15, dayNightOffOffset: 120 });
+});
+
+test('a night light that comes on early and goes off late', () => {
+    /* 60 minute day: 5 real minutes = 2 in-game hours. */
+    const sw = { dayNightOnOffset: -5, dayNightOffOffset: 5 }; /* 5 min = 2 hours */
+    const offsets = windowOffsets(2, sw, 60);
+    assert.deepStrictEqual(offsets, { rise: 2, set: -2 });
+    /* Day is now 9.5 .. 17.5 */
+    assert.strictEqual(turnedNight(at(17.4), at(17.6), offsets), true);  /* on 2 hours early */
+    assert.strictEqual(turnedNight(at(19.4), at(19.6), offsets), false);
+    assert.strictEqual(turnedDay(at(9.4), at(9.6), offsets), true);      /* off 2 hours late */
+    assert.strictEqual(turnedDay(at(7.4), at(7.6), offsets), false);
+});
+
+test('a day light uses the on offset at sunrise and the off offset at sunset', () => {
+    const offsets = windowOffsets(1, { dayNightOnOffset: -5, dayNightOffOffset: 5 }, 60);
+    assert.deepStrictEqual(offsets, { rise: -2, set: 2 });
+    assert.strictEqual(isDayAt(5.6, SUNRISE, SUNSET, offsets), true);
+    assert.strictEqual(isDayAt(21.4, SUNRISE, SUNSET, offsets), true);
+    assert.strictEqual(isDayAt(21.6, SUNRISE, SUNSET, offsets), false);
+});
+
+test('offsets that close the window entirely or cover the whole day', () => {
+    assert.strictEqual(isDayAt(12, SUNRISE, SUNSET, { rise: 7, set: -7 }), false);
+    assert.strictEqual(isDayAt(3, SUNRISE, SUNSET, { rise: -7, set: 7 }), true);
+});
+
+test('formatOffsets', () => {
+    assert.strictEqual(formatOffsets({}), '');
+    assert.strictEqual(formatOffsets({ dayNightOffset: 15 }), '+15m');
+    assert.strictEqual(formatOffsets({ dayNightOnOffset: -15, dayNightOffOffset: 15 }), 'on -15m, off +15m');
 });

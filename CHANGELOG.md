@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.18.0 (2026-12-11)
+
+### Changed
+
+- **Auto lights: separate "turn on" and "turn off" timing.** Smart switches in AUTO-DAY, AUTO-NIGHT and
+  AUTO-NIGHT-ANY-ONLINE now have two offsets instead of one: when the switch turns on and when it turns
+  off, each in real minutes from -120 (earlier) to +120 (later). For example on -15 and off +15 keeps a
+  night light on 15 minutes longer at both ends. Edit them in the switch's Edit dialog in Discord or the
+  WebUI. Switches that had the old single offset keep it for both until edited.
+
 ## v3.17.1 (2026-12-10)
 
 ### Changed

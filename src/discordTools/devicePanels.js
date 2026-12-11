@@ -14,6 +14,7 @@
 
 const Discord = require('discord.js');
 const CustomId = require('../util/customId.js');
+const { formatOffsets } = require('../util/dayNight.js');
 
 const SWITCHES_PER_PAGE = 11;
 const GROUPS_PER_PAGE = 8;
@@ -60,8 +61,8 @@ function switchLine(client, guildId, prefix, entity) {
     if (entity.location) parts.push(escape(entity.location));
     if (AUTO_MODE_KEYS[entity.autoDayNightOnOff]) {
         let auto = intl(AUTO_MODE_KEYS[entity.autoDayNightOnOff]);
-        const offset = Number(entity.dayNightOffset) || 0;
-        if (offset !== 0 && [1, 2, 9].includes(entity.autoDayNightOnOff)) auto += ` (${offset > 0 ? '+' : ''}${offset}m)`;
+        const offsets = formatOffsets(entity);
+        if (offsets && [1, 2, 9].includes(entity.autoDayNightOnOff)) auto += ` (${offsets})`;
         parts.push(auto);
     }
     if (entity.command) parts.push(`\`${prefix}${`${entity.command}`.replace(/`/g, '')}\``);

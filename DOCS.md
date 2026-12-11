@@ -507,7 +507,7 @@ large message per device:
   with a single **Turn on** / **Turn off** button. The header counts how many are on.
 - **#switchgroups:** one line per group with how many of its switches are on, and **Turn on** and
   **Turn off** buttons.
-- **⚙ Manage…** under each panel opens a device's full card (auto mode, day/night offset, edit, delete,
+- **⚙ Manage…** under each panel opens a device's full card (auto mode, day/night offsets, edit, delete,
   add or remove switches, image) as a message only you can see.
 
 A panel page holds 11 switches or 8 groups (a Discord limit); larger bases get more pages. Changes from
@@ -535,14 +535,15 @@ because the bot is muted in game (`!unmute` or the setting), 💤 not sent becau
 Smart Switch automation includes `AUTO-NIGHT-ANY-ONLINE`.
 This mode turns switches on only at night when at least one teammate is online, and turns them off during daytime or when all teammates are offline.
 
-#### Day/night offset
+#### Day/night offsets
 
-Switches in `AUTO-DAY`, `AUTO-NIGHT` or `AUTO-NIGHT-ANY-ONLINE` mode have a **day/night offset**, set in minutes
-from -120 to 120 (0 by default). It moves both the sunrise and the sunset boundary: a negative value switches
-earlier, so `-10` turns a night light on about ten minutes before sunset, and a positive value switches later. Set it
-from the **Edit** button on the switch in Discord, or in the Switches editor in the WebUI.
+Switches in `AUTO-DAY`, `AUTO-NIGHT` or `AUTO-NIGHT-ANY-ONLINE` mode have two offsets, **turn on** and **turn off**,
+each set in minutes from -120 to 120 (0 by default). A negative value switches earlier and a positive value later.
+For example, a night light with turn on `-15` and turn off `+15` comes on about 15 minutes before sunset and goes off
+about 15 minutes after sunrise. Set them from the **Edit** button on the switch in Discord, or in the Switches editor
+in the WebUI. Switches set up before 3.18.0 with a single offset keep it for both until you edit them.
 
-The offset is in real minutes, converted to in-game time using the server's day length. Rust runs the night at a
+The offsets are in real minutes, converted to in-game time using the server's day length. Rust runs the night at a
 different speed from the day, so treat it as approximate rather than exact.
 
 ### Smart Alarm modes

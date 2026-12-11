@@ -558,10 +558,16 @@ class WebServer {
                 // Dynamic import to avoid circular dependencies
                 const DiscordMessages = require('../discordTools/discordMessages.js');
                 const Keywords = require('../util/keywords.js');
-                const { clampOffsetMinutes } = require('../util/dayNight.js');
+                const { setSwitchOffsets } = require('../util/dayNight.js');
 
                 const { guildId, entityId } = req.params;
                 const { name, command, proximity, autoDayNightOnOff, dayNightOffset } = req.body;
+                let { dayNightOnOffset, dayNightOffOffset } = req.body;
+                /* Older WebUI pages send one offset for both. */
+                if (dayNightOnOffset === undefined && dayNightOffOffset === undefined && dayNightOffset !== undefined) {
+                    dayNightOnOffset = dayNightOffset;
+                    dayNightOffOffset = dayNightOffset;
+                }
 
                 const instance = this.client.getInstance(guildId);
                 const rustplus = this.client.rustplusInstances[guildId];
@@ -591,8 +597,8 @@ class WebServer {
                     server.switches[entityId].autoDayNightOnOff = parseInt(autoDayNightOnOff);
                 }
 
-                if (dayNightOffset !== undefined && dayNightOffset !== null && Number.isFinite(Number(dayNightOffset))) {
-                    server.switches[entityId].dayNightOffset = clampOffsetMinutes(dayNightOffset);
+                if (dayNightOnOffset !== undefined || dayNightOffOffset !== undefined) {
+                    setSwitchOffsets(server.switches[entityId], dayNightOnOffset, dayNightOffOffset);
                 }
 
                 this.client.setInstance(guildId, instance);

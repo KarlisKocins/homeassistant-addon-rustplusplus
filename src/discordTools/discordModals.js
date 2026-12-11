@@ -23,6 +23,7 @@ const Discord = require('discord.js');
 const Client = require('../../index.js');
 const CustomId = require('../util/customId.js');
 const TextInput = require('./discordTextInputs.js');
+const { switchOffsets } = require('../util/dayNight.js');
 
 module.exports = {
     getModal: function (options = {}) {
@@ -97,11 +98,18 @@ module.exports = {
         }
 
         if ([1, 2, 9].includes(entity.autoDayNightOnOff)) {
+            const offsets = switchOffsets(entity);
             modal.addComponents(
                 new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
-                    customId: 'SmartSwitchDayNightOffset',
-                    label: Client.client.intlGet(guildId, 'smartSwitchEditOffsetLabel'),
-                    value: `${entity.dayNightOffset || 0}`,
+                    customId: 'SmartSwitchOnOffset',
+                    label: Client.client.intlGet(guildId, 'smartSwitchEditOnOffsetLabel'),
+                    value: `${offsets.on}`,
+                    style: Discord.TextInputStyle.Short
+                })),
+                new Discord.ActionRowBuilder().addComponents(TextInput.getTextInput({
+                    customId: 'SmartSwitchOffOffset',
+                    label: Client.client.intlGet(guildId, 'smartSwitchEditOffOffsetLabel'),
+                    value: `${offsets.off}`,
                     style: Discord.TextInputStyle.Short
                 }))
             );
