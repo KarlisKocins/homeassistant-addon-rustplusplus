@@ -53,7 +53,6 @@ module.exports = {
 
         /* Stop current tasks */
         clearInterval(rustplus.pollingTaskId);
-        clearInterval(rustplus.tokensReplenishTaskId);
         clearTimeout(rustplus.inGameChatTimeout);
 
         /* Reset map markers, timers & arrays */
