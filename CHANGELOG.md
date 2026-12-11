@@ -30,6 +30,7 @@
 
 - Storage monitor sensors showed `<built-in method items ...>` instead of a value: the template read the
   Jinja dict's `items` method. The state is now the total number of items, the contents stay attributes.
+
 ## v3.18.1 (2026-12-11)
 
 ### Added
