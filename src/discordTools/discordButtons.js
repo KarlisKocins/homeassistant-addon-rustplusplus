@@ -497,8 +497,8 @@ module.exports = {
                 }),
                 module.exports.getButton({
                     style: Discord.ButtonStyle.Link,
-                    label: 'CREDENTIALS',
-                    url: 'https://github.com/alexemanuelol/rustplusplus-Credential-Application/releases/v1.4.0'
+                    label: 'LINK RUST+ ACCOUNT',
+                    url: 'https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/blob/main/docs/installation.md#step-7-link-your-rust-account-steam'
                 })
             )];
     },

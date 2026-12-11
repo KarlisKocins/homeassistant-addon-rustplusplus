@@ -11,6 +11,17 @@
   gets a *Camera player spotted* event and a *Camera alert picture* image entity. Opening a camera always
   takes priority over the background watching.
 
+## v3.22.1 (2026-12-11)
+
+### Changed
+
+- **Guides no longer mention the old credential application or FCM values.** One Steam login
+  (`/credentials login`, or the WebUI Steam login) sets up the notification link and the Rust+ token
+  together, so the PC application steps are gone from DOCS.md and the installation guide. The
+  information channel's *Credentials* button and `/help` now open the Steam login guide of this add-on.
+  `/credentials` command texts talk about Rust+ accounts instead of FCM credentials; `/credentials add`
+  stays as an advanced fallback.
+
 ## v3.22.0 (2026-12-11)
 
 ### Added

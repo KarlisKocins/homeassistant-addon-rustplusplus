@@ -21,9 +21,9 @@ Before using this add-on, you need to create a Discord bot:
 
 ### Rust+ Credentials
 
-The bot needs each Steam account's Rust+ login: notification ("FCM") credentials, so pairing and alarm
-notifications reach the bot, and a Rust+ auth token for the relay. The add-on can set up both from a
-Steam login; the Windows credential application is no longer needed. For a beginner walkthrough see
+The bot needs each Steam account's Rust+ login. One Steam login in the Steam mobile app sets up
+everything: the notification link (so pairing and alarm notifications reach the bot) and the Rust+ auth
+token for the relay. No PC application and no files are needed. For a beginner walkthrough see
 [Step 7 of the installation guide](docs/installation.md#step-7-link-your-rust-account-steam).
 
 **Discord: `/credentials login`**
@@ -45,14 +45,8 @@ cannot hide a password, so the password login is only in the WebUI.
   **Copy link** and open it in the phone's browser, or use the password login.
 
 What happens: the add-on logs in to Rust+ with that approval, registers its own notification device
-with Google, Expo and Facepunch (what the credential application does on your PC), and stores the
-account. The first account becomes the hoster. Then pair your server in game (Esc, Rust+, Pair with
+with Google, Expo and Facepunch, and stores the account. The first account becomes the hoster. Then pair your server in game (Esc, Rust+, Pair with
 Server) and click **Connect** in the #servers channel.
-
-**With the credential application (old way)**
-
-1. Download the [RustPlusPlus Credential Application](https://github.com/alexemanuelol/rustplusplus-credential-application/releases/download/v1.4.0/rustplusplus-1.4.0-win-x64.exe)
-2. Run the application and follow the instructions, then use `/credentials add` with its values.
 
 ### Rust+ Auth Token (relay connection)
 
@@ -61,7 +55,7 @@ connects through the Facepunch Rust+ relay instead, which needs two things:
 
 - the **relay server id**, which the bot stores when you pair a server in game, and
 - the **Rust+ auth token** of the Steam account that paired it. This is the Steam login token from the
-  Rust+ companion login. It is **not** the same thing as the FCM credentials, and it is valid for about
+  Rust+ companion login. It is **not** the same thing as the notification link, and it is valid for about
   **14 days**.
 
 **Getting a token (easiest)**
@@ -91,8 +85,7 @@ token expires (about every 14 days), or turn on automatic renewal (below).
    - **WebUI:** open **Settings** in the sidebar and use the **Rust+ relay token** panel. This also
      works through Home Assistant ingress. The token is write-only: the page shows its state and expiry
      but never the token itself.
-   - **Discord:** `/credentials set_token rustplus_auth_token:<token>` (or pass `rustplus_auth_token`
-     to `/credentials add` when you register the account). You can paste the whole
+   - **Discord:** `/credentials set_token rustplus_auth_token:<token>`. You can paste the whole
      `.../callback?token=...` address or just the token.
 3. **Re-pair each server once in game** (Rust+ menu, pair). Servers paired before the update do not
    have a relay server id yet. Pairing adds it to the existing server entry, so your Smart Devices and
