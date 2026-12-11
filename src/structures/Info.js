@@ -34,11 +34,18 @@ class Info {
         this._queuedPlayers = info.queuedPlayers;
         this._seed = info.seed;
         this._salt = info.salt;
+        /* Since the December 2026 Rust update: the server's map file (.map) and map image URLs. */
+        this._levelUrl = info.levelUrl || null;
+        this._mapImageUrl = info.mapImageUrl || null;
+        this._camerasEnabled = info.camerasEnabled;
 
         this._correctedMapSize = Map.getCorrectedMapSize(info.mapSize);
     }
 
     /* Getters and Setters */
+    get levelUrl() { return this._levelUrl; }
+    get mapImageUrl() { return this._mapImageUrl; }
+    get camerasEnabled() { return this._camerasEnabled; }
     get name() { return this._name; }
     set name(name) { this._name = name; }
     get headerImage() { return this._headerImage; }

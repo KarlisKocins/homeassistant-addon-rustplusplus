@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.20.1 (2026-12-11)
+
+### Changed
+
+- The log now says once per connection whether the Rust server offers its map file (needed for the planned
+  3D camera world), whether cameras are enabled, and the map size and seed.
+
 ## v3.20.0 (2026-12-11)
 
 ### Added
