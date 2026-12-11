@@ -37,6 +37,7 @@ const UpkeepView = require('../util/upkeepView');
 const SmartDevices = require('../util/smartDevices');
 const HaDashboard = require('../util/haDashboard');
 const CameraList = require('../util/cameraList');
+const LevelWorld = require('../util/levelWorld');
 
 // Cache node-fetch import to avoid dynamic import on every request
 let _fetch = null;
@@ -646,6 +647,7 @@ class WebServer {
         this.setupDeviceRoutes();
         this.setupHomeAssistantRoutes();
         this.setupCameraRoutes();
+        this.setupWorld3dRoutes();
 
         /* BattleMetrics Proxy to get full player list */
         this.app.get('/api/battlemetrics/players', async (req, res) => {
@@ -1453,6 +1455,55 @@ class WebServer {
         });
     }
 
+    /*
+        The server's map file as a 3D world (util/levelWorld.js): status, terrain around a point
+        and the prefabs and paths near it. Coordinates are Rust world metres (map centre origin).
+    */
+    setupWorld3dRoutes() {
+        const worldRateLimit = createRateLimitMiddleware(
+            120, 5 * 60 * 1000, 'Too many 3D world requests. Please try again later.');
+        const levelUrl = (guildId) => {
+            const rustplus = isSafeObjectKey(guildId) ? this.client.rustplusInstances[guildId] : null;
+            return rustplus && rustplus.info ? rustplus.info.levelUrl : null;
+        };
+        const number = (v, fallback) => {
+            const n = Number(v);
+            return Number.isFinite(n) ? n : fallback;
+        };
+        const withWorld = async (req, res, fn) => {
+            const url = levelUrl(req.params.guildId);
+            if (!url) return res.status(404).json({ error: 'The Rust server does not offer its map file.' });
+            try {
+                fn(await LevelWorld.load(url));
+            } catch (error) {
+                res.status(503).json({ error: error.message });
+            }
+        };
+
+        this.app.get('/api/world3d/:guildId/status', (req, res) => {
+            const url = levelUrl(req.params.guildId);
+            const status = LevelWorld.status(url);
+            if (url && status.state === 'idle') LevelWorld.load(url).catch(() => { });
+            res.json(status);
+        });
+
+        this.app.get('/api/world3d/:guildId/terrain', worldRateLimit, (req, res) => withWorld(req, res, (world) => {
+            const t = LevelWorld.terrainWindow(world, number(req.query.x, 0), number(req.query.z, 0),
+                number(req.query.r, 300), number(req.query.step, 4));
+            const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+            res.set('Cache-Control', 'no-store');
+            res.json({
+                size: world.size, originX: t.originX, originZ: t.originZ, step: t.step, n: t.n,
+                heights: b64(t.heights), water: b64(t.water), colours: t.colours.toString('base64')
+            });
+        }));
+
+        this.app.get('/api/world3d/:guildId/objects', worldRateLimit, (req, res) => withWorld(req, res, (world) => {
+            res.set('Cache-Control', 'no-store');
+            res.json(LevelWorld.objectsNear(world, number(req.query.x, 0), number(req.query.z, 0), number(req.query.r, 300)));
+        }));
+    }
+
     /* Live camera for one socket: frames go only to the socket that opened it. */
     setupCameraSocket(socket) {
         let session = null;
@@ -1484,6 +1535,8 @@ class WebServer {
                         sampleCount: f.sampleCount,
                         verticalFov: f.verticalFov,
                         timeOfDay: f.timeOfDay,
+                        cameraPosition: f.cameraPosition ? { x: f.cameraPosition.x, y: f.cameraPosition.y, z: f.cameraPosition.z } : null,
+                        cameraRotation: f.cameraRotation ? { x: f.cameraRotation.x, y: f.cameraRotation.y, z: f.cameraRotation.z } : null,
                         entities: (f.entities || []).filter(e => e.type === 2 || e.name).slice(0, 64).map(e => ({
                             name: e.name || '',
                             position: e.position ? { x: e.position.x, y: e.position.y, z: e.position.z } : null

@@ -260,9 +260,11 @@ function splatColours(data) {
 /* What is in a map, for the log and to decide how to draw it. */
 function summarize(world) {
     const categories = {};
+    const ids = new Map();
     for (const p of world.prefabs) {
         const c = p.category || '';
         categories[c] = (categories[c] || 0) + 1;
+        ids.set(p.id, (ids.get(p.id) || 0) + 1);
     }
     return {
         version: world.version,
@@ -270,6 +272,8 @@ function summarize(world) {
         maps: Object.fromEntries(Object.entries(world.maps).map(([k, v]) => [k, v.length])),
         prefabs: world.prefabs.length,
         topCategories: Object.entries(categories).sort((a, b) => b[1] - a[1]).slice(0, 15),
+        categoryCount: Object.keys(categories).length,
+        topIds: [...ids.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25),
         paths: world.paths.length,
         pathNames: [...new Set(world.paths.map(p => (p.name || '').replace(/\s*\d+$/, '')))].slice(0, 20)
     };

@@ -235,6 +235,13 @@ class CameraFeed {
     onRays(rays) {
         if (!this.active || !rays) return;
         this.lastFrameAt = Date.now();
+        /* Once per camera: where the server says it is, to line the 3D world up with it. */
+        if (this.posedCamera !== this.cameraId && rays.cameraPosition && this.rustplus && this.rustplus.log) {
+            this.posedCamera = this.cameraId;
+            const v = (p) => p ? `(${[p.x, p.y, p.z].map(n => Number(n || 0).toFixed(1)).join(', ')})` : 'none';
+            this.rustplus.log('CAMERA', `Camera ${this.cameraId} pose: position ${v(rays.cameraPosition)}, ` +
+                `rotation ${v(rays.cameraRotation)}, fov ${Number(rays.verticalFov || 0).toFixed(1)}.`);
+        }
         this.emit({ type: 'frame', frame: rays });
     }
 
