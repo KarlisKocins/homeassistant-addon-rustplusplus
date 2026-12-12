@@ -20,7 +20,11 @@
 
 const Constants = require('../util/constants.js');
 const DiscordMessages = require('../discordTools/discordMessages.js');
+const StepTimeout = require('../util/stepTimeout.js');
 const Upkeep = require('../util/upkeep.js');
+
+/* Longest the poll waits for one storage monitor's Discord work before it moves on. */
+const SIDE_WORK_MS = 30 * 1000;
 
 module.exports = {
     /*
@@ -71,6 +75,34 @@ module.exports = {
         }
     },
 
+    SIDE_WORK_MS,
+
+    /*
+        Discord messages and pictures for one storage monitor, waited for at most SIDE_WORK_MS so a
+        Discord request that never answers can't freeze the update loop. Until that work finishes,
+        later rounds skip it for this monitor.
+    */
+    sideWork: async function (rustplus, client, entityId, what, task) {
+        const key = `${rustplus.guildId}:${rustplus.serverId}:${entityId}:${what}`;
+        rustplus.pollStep = `storageMonitors: ${what}`;
+        let result;
+        try {
+            result = await StepTimeout.run(key, module.exports.SIDE_WORK_MS, task);
+        }
+        catch (e) {
+            client.log(client.intlGet(null, 'warningCap'),
+                `Storage monitor ${entityId}: ${what} failed: ${e.message}`, 'warn');
+            return;
+        }
+        if (result.done) return;
+        const ranFor = Math.round((Date.now() - result.since) / 1000);
+        rustplus.log('POLL', result.skipped ?
+            `Storage monitor ${entityId}: skipped ${what}, earlier work still running for ${ranFor} s ` +
+            `in "${result.step}".` :
+            `Storage monitor ${entityId}: ${what} still running after ${ranFor} s in "${result.step}"; ` +
+            `moving on.`, 'warn');
+    },
+
     handler: async function (rustplus, client) {
         let instance = client.getInstance(rustplus.guildId);
         const guildId = rustplus.guildId;
@@ -90,11 +122,14 @@ module.exports = {
             for (const entityId in instance.serverList[serverId].storageMonitors) {
                 instance = client.getInstance(guildId);
 
+                rustplus.pollStep = 'storageMonitors: entity info';
                 const info = await rustplus.getEntityInfoAsync(entityId);
                 if (!(await rustplus.isResponseValid(info))) {
                     if (instance.serverList[serverId].storageMonitors[entityId].reachable) {
-                        await DiscordMessages.sendStorageMonitorNotFoundMessage(guildId, serverId, entityId);
-                        await require('./alarmTriggerHandler.js').onStorageLost(rustplus, client, entityId);
+                        await module.exports.sideWork(rustplus, client, entityId, 'not found message', async () => {
+                            await DiscordMessages.sendStorageMonitorNotFoundMessage(guildId, serverId, entityId);
+                            await require('./alarmTriggerHandler.js').onStorageLost(rustplus, client, entityId);
+                        });
                     }
                     instance.serverList[serverId].storageMonitors[entityId].reachable = false;
                 }
@@ -107,8 +142,9 @@ module.exports = {
                     if (rustplus.storageMonitors.hasOwnProperty(entityId) &&
                         (rustplus.storageMonitors[entityId].capacity !== 0 &&
                             info.entityInfo.payload.capacity === 0)) {
-                        await DiscordMessages.sendStorageMonitorDisconnectNotificationMessage(
-                            guildId, serverId, entityId);
+                        await module.exports.sideWork(rustplus, client, entityId, 'disconnect message',
+                            () => DiscordMessages.sendStorageMonitorDisconnectNotificationMessage(
+                                guildId, serverId, entityId));
                     }
 
                     rustplus.storageMonitors[entityId] = {
@@ -125,8 +161,9 @@ module.exports = {
                                 instance.serverList[serverId].storageMonitors[entityId].decaying === false) {
                                 instance.serverList[serverId].storageMonitors[entityId].decaying = true;
 
-                                await DiscordMessages.sendDecayingNotificationMessage(
-                                    guildId, serverId, entityId);
+                                await module.exports.sideWork(rustplus, client, entityId, 'decaying message',
+                                    () => DiscordMessages.sendDecayingNotificationMessage(
+                                        guildId, serverId, entityId));
 
                                 if (instance.serverList[serverId].storageMonitors[entityId].inGame) {
                                     rustplus.sendInGameMessage(client.intlGet(rustplus.guildId, 'isDecaying', {
@@ -138,7 +175,8 @@ module.exports = {
                                 instance.serverList[serverId].storageMonitors[entityId].decaying = false;
                             }
                             client.setInstance(guildId, instance);
-                            await module.exports.updateUpkeep(rustplus, client, entityId);
+                            await module.exports.sideWork(rustplus, client, entityId, 'upkeep alerts',
+                                () => module.exports.updateUpkeep(rustplus, client, entityId));
                             instance = client.getInstance(guildId);
                         }
                         else if (info.entityInfo.payload.capacity ===
@@ -153,7 +191,8 @@ module.exports = {
                     }
                 }
 
-                await DiscordMessages.sendStorageMonitorMessage(guildId, serverId, entityId);
+                await module.exports.sideWork(rustplus, client, entityId, 'storage message',
+                    (trace) => DiscordMessages.sendStorageMonitorMessage(guildId, serverId, entityId, null, trace));
             }
         }
     },

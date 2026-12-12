@@ -41,17 +41,19 @@ const devicePanelTimers = new Map();
 const devicePanelSignatures = new Map();
 
 module.exports = {
-    sendMessage: async function (guildId, content, messageId, channelId, interaction = null) {
+    sendMessage: async function (guildId, content, messageId, channelId, interaction = null, trace = {}) {
         if (interaction) {
             /* A Message comes back only when an old embed card was re-sent as Components V2. */
             const result = await Client.client.interactionUpdate(interaction, content);
             return result instanceof Discord.Message ? result : undefined;
         }
 
+        trace.step = 'Discord fetch message';
         let message = messageId !== null ?
             await DiscordTools.getMessageById(guildId, channelId, messageId) : undefined;
 
         if (message !== undefined) {
+            trace.step = 'Discord edit message';
             return await Client.client.messageEdit(message, content);
         }
         else {
@@ -63,6 +65,7 @@ module.exports = {
                 return;
             }
 
+            trace.step = 'Discord send message';
             return await Client.client.messageSend(channel, content);
         }
     },
@@ -213,10 +216,11 @@ module.exports = {
         }
     },
 
-    sendStorageMonitorMessage: async function (guildId, serverId, entityId, interaction = null) {
+    sendStorageMonitorMessage: async function (guildId, serverId, entityId, interaction = null, trace = {}) {
         let instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
 
+        trace.step = 'card picture';
         const upkeepCard = entity.reachable && entity.type === 'toolCupboard' ?
             await module.exports.getUpkeepCardFile(guildId, serverId, entityId) : null;
         const storageCard = entity.reachable && entity.type !== 'toolCupboard' ?
@@ -240,8 +244,10 @@ module.exports = {
 
         instance = Client.client.getInstance(guildId);
 
+        trace.step = 'Discord message';
         const message = await module.exports.sendMessage(guildId, content, entity.messageId,
-            instance.channelId.storageMonitors, interaction);
+            instance.channelId.storageMonitors, interaction, trace);
+        trace.step = 'done';
 
         if (message) {
             instance.serverList[serverId].storageMonitors[entityId].messageId = message.id;

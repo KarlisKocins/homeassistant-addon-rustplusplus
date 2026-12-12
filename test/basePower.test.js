@@ -324,3 +324,27 @@ test('handler: skips a round when the request budget is low, and tries again at 
     await polls(world, 1, T0 + 30000);
     assert.strictEqual(world.rustplus.asked.length, 3, 'asked at the very next poll');
 });
+
+test('handler: a Discord message that never answers does not hold up the poll', async () => {
+    const messages = require.cache[messagesPath].exports;
+    const original = messages.sendActivityNotificationMessage;
+    messages.sendActivityNotificationMessage = () => new Promise(() => { });
+    const previousMs = BasePowerHandler.ANNOUNCE_MS;
+    BasePowerHandler.ANNOUNCE_MS = 20;
+    try {
+        const answers = { 11: monitorInfo(24), 12: monitorInfo(24), 21: alarmInfo(true) };
+        const s = server({ title: 'Hang test', basePower: { enabled: true, devices: [] } });
+        const world = fakeWorld(s, answers);
+        world.rustplus.guildId = 'g-hang';
+        await polls(world, 6);
+        answers[11] = monitorInfo(0); answers[12] = monitorInfo(0); answers[21] = alarmInfo(false);
+        const started = Date.now();
+        await polls(world, 6, T0 + 60000);
+        assert.strictEqual(s.basePower.status.state, 'off');
+        assert.ok(Date.now() - started < 1000, 'poll moved on');
+    }
+    finally {
+        messages.sendActivityNotificationMessage = original;
+        BasePowerHandler.ANNOUNCE_MS = previousMs;
+    }
+});

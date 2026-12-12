@@ -10,6 +10,10 @@
 const BasePower = require('../util/basePower.js');
 const Constants = require('../util/constants.js');
 const { USER_RESERVE } = require('../util/tokenBucket.js');
+const StepTimeout = require('../util/stepTimeout.js');
+
+/* Longest the poll waits for the Discord outage message before it moves on. */
+const ANNOUNCE_MS = 30 * 1000;
 
 function deps() {
     return {
@@ -56,6 +60,7 @@ async function announce(rustplus, client, result, view) {
 
 module.exports = {
     duration,
+    ANNOUNCE_MS,
 
     /* Forget the streaks and probe at the next poll (after the settings changed). */
     reset: function (rustplus) {
@@ -120,7 +125,17 @@ module.exports = {
                     client.webServer.broadcastServerUpdate(guildId);
                 }
             }
-            if (result.event) await announce(rustplus, client, result, BasePower.view(server, signals));
+            if (result.event) {
+                /* Discord is waited for at most ANNOUNCE_MS, so a request that never answers can't
+                   hold up the poll; the message still goes out when Discord answers. */
+                const view = BasePower.view(server, signals);
+                const outcome = await StepTimeout.run(`${guildId}:${serverId}:basePower:${result.event}`, module.exports.ANNOUNCE_MS,
+                    () => announce(rustplus, client, result, view));
+                if (!outcome.done) {
+                    rustplus.log('POLL', `Base power: ${outcome.skipped ? 'skipped' : 'still waiting for'} the Discord ` +
+                        `"${result.event}" message.`, 'warn');
+                }
+            }
             publishHa(rustplus, server);
         }
         catch (e) {
