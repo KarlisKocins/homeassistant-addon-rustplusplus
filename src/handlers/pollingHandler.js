@@ -71,6 +71,9 @@ module.exports = {
         rustplus.pollStep = 'start';
         try {
             await module.exports.poll(rustplus, client);
+            /* Seen by the stall check in util/reconnectWatchdog.js. */
+            if (!client.lastPollOkAt) client.lastPollOkAt = {};
+            client.lastPollOkAt[rustplus.guildId] = Date.now();
         }
         finally {
             /* A poll that was given up must not clear the flag of the one running now. */

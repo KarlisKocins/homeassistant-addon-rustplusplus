@@ -63,11 +63,62 @@ function check(client, now = Date.now()) {
     }
 }
 
+/*
+    Last resort: a guild that should be connected but has not finished a single poll for
+    STALL_MS. On 2026-12-12 a reconnect left the bot with no polling and no reconnect for 40
+    minutes (the connect sequence waited on Discord). Nothing in the process can be trusted to
+    recover that, so the process exits and the Home Assistant Supervisor starts it again.
+*/
+const STALL_MS = 10 * 60 * 1000;
+
+/* Pure decision. Returns the guild ids that stalled. */
+function stalled({ activeGuilds, lastPollOkAt, startedAt, now, stallMs = STALL_MS }) {
+    const out = [];
+    for (const guildId of activeGuilds) {
+        const last = Math.max(lastPollOkAt[guildId] || 0, startedAt);
+        if (now - last >= stallMs) out.push(guildId);
+    }
+    return out;
+}
+
+function stallCheck(client, now = Date.now(), exit = (code) => process.exit(code)) {
+    if (!client.watchdogStartedAt) client.watchdogStartedAt = now;
+    /* A rejected or expired Rust+ token can't be fixed by a restart. */
+    const blocked = (guildId) => {
+        try {
+            const instance = client.getInstance(guildId);
+            const server = instance && instance.activeServer && instance.serverList ?
+                instance.serverList[instance.activeServer] : null;
+            if (!server) return true;
+            const key = RustRelay.stateKey(guildId, `${server.serverIp}-${server.appPort}`, server.steamId);
+            return RustRelay.getState(key).authBlocked === true;
+        }
+        catch (e) {
+            return true;
+        }
+    };
+    const activeGuilds = Object.keys(client.activeRustplusInstances || {})
+        .filter(guildId => client.activeRustplusInstances[guildId] === true && !blocked(guildId));
+    const guilds = stalled({
+        activeGuilds: activeGuilds,
+        lastPollOkAt: client.lastPollOkAt || {},
+        startedAt: client.watchdogStartedAt,
+        now: now
+    });
+    if (guilds.length === 0) return false;
+    client.log(client.intlGet(null, 'errorCap'),
+        `No Rust+ update finished for ${Math.round(STALL_MS / 60000)} minutes (guild ${guilds.join(', ')}). ` +
+        'Restarting the add-on to recover.', 'error');
+    setTimeout(() => exit(1), 2000);
+    return true;
+}
+
 function start(client) {
     if (client.reconnectWatchdog) return;
     client.reconnectWatchdog = setInterval(() => {
         try {
             check(client);
+            stallCheck(client);
         }
         catch (e) {
             client.log(client.intlGet(null, 'errorCap'), `Reconnect watchdog: ${e.message}`, 'error');
@@ -76,4 +127,4 @@ function start(client) {
     if (typeof client.reconnectWatchdog.unref === 'function') client.reconnectWatchdog.unref();
 }
 
-module.exports = { decide, check, start, CHECK_INTERVAL_MS, GRACE_MS };
+module.exports = { decide, check, start, stalled, stallCheck, CHECK_INTERVAL_MS, GRACE_MS, STALL_MS };
