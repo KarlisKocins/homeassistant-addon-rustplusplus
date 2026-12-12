@@ -116,6 +116,7 @@ module.exports = {
         await InformationHandler.handler(rustplus);
         await StorageMonitorHandler.handler(rustplus, client);
         await SmartAlarmHandler.handler(rustplus, client);
+        await require('./basePowerHandler.js').handler(rustplus, client);
         await require('./alarmTriggerHandler.js').tick(rustplus, client);
 
         /* Home Assistant: in-game time, teammates, Tool Cupboards (only what changed). */

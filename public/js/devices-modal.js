@@ -49,6 +49,8 @@ export class DevicesModalManager {
         this.addId = document.getElementById('devices-add-id');
         this.addBtn = document.getElementById('devices-add-btn');
         this.addResult = document.getElementById('devices-add-result');
+        this.power = document.getElementById('devices-power');
+        this.powerEditing = false;
 
         this.activeKind = 'switches';
         this.data = null;
@@ -97,6 +99,7 @@ export class DevicesModalManager {
     close() {
         this.modal.classList.remove('open');
         this.editing = null;
+        this.powerEditing = false;
         clearInterval(this.ticker);
         this.ticker = null;
     }
@@ -108,7 +111,7 @@ export class DevicesModalManager {
     /* Called on every serverUpdate; refetches at most every 10 s, only while the modal is open and
        nothing is being edited. */
     onServerUpdate() {
-        if (!this.isOpen() || this.editing || this.loading) return;
+        if (!this.isOpen() || this.editing || this.powerEditing || this.loading) return;
         if (Date.now() - (this.lastRefresh || 0) < 10000) return;
         this.refresh();
     }
@@ -148,6 +151,7 @@ export class DevicesModalManager {
         this.list.replaceChildren(el('div', 'devices-empty', text));
         if (this.tabs) this.tabs.replaceChildren();
         if (this.status) this.status.textContent = '';
+        if (this.power) this.power.replaceChildren();
     }
 
     selectKind(kind) {
@@ -168,6 +172,7 @@ export class DevicesModalManager {
             );
         }
         if (this.addBtn) this.addBtn.disabled = !data.connected;
+        this.renderPower();
 
         if (this.tabs) {
             this.tabs.replaceChildren(...KINDS.map(kind => {
@@ -191,6 +196,117 @@ export class DevicesModalManager {
             return;
         }
         this.list.replaceChildren(...devices.map(device => this.renderDevice(kind, device)));
+    }
+
+    /* Base power: a sensor worked out from Storage Monitors and power-state alarms (src/util/basePower.js). */
+    renderPower() {
+        if (!this.power) return;
+        const power = this.data && this.data.basePower;
+        if (!power) {
+            this.power.replaceChildren();
+            return;
+        }
+        const head = el('div', 'power-head');
+        const label = el('div', 'power-label');
+        label.append(el('span', 'power-title', '⚡ Base power'));
+        let pill;
+        if (!power.enabled) pill = el('span', 'power-pill is-idle', 'Off');
+        else if (!this.data.connected) pill = el('span', 'power-pill is-idle', 'Server not connected');
+        else if (power.state === 'on') pill = el('span', 'power-pill is-on', 'Powered');
+        else if (power.state === 'off') pill = el('span', 'power-pill is-off', 'Power out');
+        else pill = el('span', 'power-pill is-idle', 'Unknown');
+        label.append(pill);
+        if (power.enabled && power.since && (power.state === 'on' || power.state === 'off')) {
+            label.append(el('span', 'power-since', `since ${new Date(power.since).toLocaleString()}`));
+        }
+        const button = el('button', 'action-btn power-btn', this.powerEditing ? 'Close' : (power.enabled ? 'Edit' : 'Set up'));
+        button.type = 'button';
+        button.addEventListener('click', () => {
+            this.powerEditing = !this.powerEditing;
+            this.renderPower();
+        });
+        head.append(label, button);
+
+        const children = [head];
+        if (power.enabled && !this.powerEditing) {
+            const list = el('div', 'power-devices');
+            if (power.devices.length === 0) {
+                list.append(el('span', 'device-warn', 'No device counts yet. Use Edit to pick some.'));
+            }
+            const words = { powered: 'has power', unpowered: 'no power', unknown: 'not answering' };
+            for (const d of power.devices) {
+                list.append(el('span', `power-device is-${d.signal}`, `${d.name}: ${words[d.signal] || d.signal}`));
+            }
+            children.push(list);
+        }
+        if (this.powerEditing) children.push(this.renderPowerForm(power));
+        this.power.replaceChildren(...children);
+    }
+
+    renderPowerForm(power) {
+        const form = el('form', 'device-edit-form power-form');
+        form.append(el('div', 'devices-hint',
+            'Rust+ has no power reading, so this watches devices that need power to answer: a Storage Monitor ' +
+            'reports an empty, size 0 box without power, and a Smart Alarm in "Power sensor" mode reports its ' +
+            'input. Base power is out when every chosen device that answers has no power for about a minute. ' +
+            'A destroyed or unpaired device, or a server that is not answering, never counts as an outage. ' +
+            'Smart Switches need no power, so they cannot tell. Pick devices on the same power line.'));
+
+        const check = (text, checked) => {
+            const box = el('input');
+            box.type = 'checkbox';
+            box.checked = Boolean(checked);
+            const wrap = el('label', 'device-check');
+            wrap.append(box, el('span', null, text));
+            form.append(wrap);
+            return box;
+        };
+        const enabled = check('Turn on the base power sensor (Home Assistant, Discord #activity, here)', power.enabled);
+        const everyone = check('Mention @everyone when the power goes out', power.everyone);
+
+        const counted = new Set(power.devices.map(d => d.key));
+        const boxes = [];
+        if (power.candidates.length === 0) {
+            form.append(el('div', 'device-warn',
+                'No Storage Monitor or "Power sensor" alarm yet. Add one, then pick it here.'));
+        }
+        else {
+            form.append(el('div', 'upkeep-contents-label', 'Devices that count'));
+            for (const c of power.candidates) {
+                const kind = c.kind === 'alarms' ? 'Smart Alarm' : 'Storage Monitor';
+                boxes.push({ key: c.key, byDefault: c.byDefault,
+                    box: check(`${c.name} (${kind}, ID ${c.entityId})`, power.custom ? counted.has(c.key) : c.byDefault) });
+            }
+        }
+
+        const buttons = el('div', 'device-edit-buttons');
+        const save = el('button', 'btn-save', 'Save');
+        save.type = 'submit';
+        buttons.append(save);
+        form.append(buttons);
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const picked = boxes.filter(b => b.box.checked).map(b => b.key);
+            const isDefault = boxes.every(b => b.box.checked === b.byDefault);
+            if (enabled.checked && boxes.length > 0 && picked.length === 0) {
+                this.app.showToast('Pick at least one device.', 'error', 3000);
+                return;
+            }
+            save.disabled = true;
+            const ok = await this.postTo(`${window.RPP_BASE || ''}/api/base-power/${encodeURIComponent(this.guildId)}`, {
+                enabled: enabled.checked, everyone: everyone.checked,
+                /* Empty means "all of them", so a device added later counts too. */
+                devices: isDefault ? [] : picked
+            });
+            save.disabled = false;
+            if (ok) {
+                this.app.showToast('Base power saved', 'success', 2000);
+                this.powerEditing = false;
+                this.refresh();
+            }
+        });
+        return form;
     }
 
     renderDevice(kind, device) {
@@ -352,9 +468,13 @@ export class DevicesModalManager {
 
     /* POST to /api/devices/<guild>/<path>; errors go to onError (default: a toast). */
     async post(path, body, onError) {
+        return this.postTo(`${window.RPP_BASE || ''}/api/devices/${encodeURIComponent(this.guildId)}/${path}`, body, onError);
+    }
+
+    async postTo(url, body, onError) {
         const report = onError || ((text) => this.app.showToast(text, 'error', 4000));
         try {
-            const response = await fetch(`${window.RPP_BASE || ''}/api/devices/${encodeURIComponent(this.guildId)}/${path}`, {
+            const response = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)

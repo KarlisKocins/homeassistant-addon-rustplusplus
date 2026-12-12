@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.25.0 (2026-12-12)
+
+### Added
+
+- **Base power sensor.** Rust+ has no power reading, so the bot works out whether the base has power from
+  the Storage Monitors (they answer as an empty, size 0 box without power) and Smart Alarms in power
+  sensor mode. Turned on and set up in the WebUI (*Devices*, *Base power*), where you also pick which
+  devices count and see what each one says. Shown as a **Base power** `binary_sensor` (device class
+  power) in Home Assistant and on the Rust++ dashboard, and announced in #activity when the power goes
+  out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
+  count as an outage. See *Base power* in the docs.
+
 ## v3.24.2 (2026-12-12)
 
 ### Fixed
