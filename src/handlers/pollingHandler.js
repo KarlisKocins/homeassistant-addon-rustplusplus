@@ -33,8 +33,10 @@ const TimeHandler = require('../handlers/timeHandler.js');
 const { USER_RESERVE } = require('../util/tokenBucket.js');
 
 const POLL_COST = 4;    /* info, map markers, team info and time */
+const POLL_STALL_MS = 90 * 1000;  /* a poll normally takes a few seconds */
 
 module.exports = {
+    POLL_STALL_MS,
     pollingHandler: async function (rustplus, client) {
         /* A connection that was closed or replaced stops its own timer instead of polling forever. */
         if (!rustplus.isCurrentInstance()) {
@@ -42,29 +44,46 @@ module.exports = {
             return;
         }
 
-        /* One poll at a time: a slow poll is not joined by the next one. */
-        if (rustplus.pollInFlight) return;
+        /* Before the guards below, so the line also shows up while polls are blocked. */
+        require('../util/memoryLog.js').maybeLog((text, level) => rustplus.log('MEMORY', text, level),
+            Date.now(), process.memoryUsage(), rustplus);
+
+        /* One poll at a time: a slow poll is not joined by the next one. A poll that hangs (an await
+           that never settles) used to block every later poll for good: teammates stayed offline and
+           nothing updated. After POLL_STALL_MS it is given up and the next poll runs. */
+        if (rustplus.pollInFlight) {
+            const ranFor = Date.now() - (rustplus.pollStartedAt || 0);
+            if (ranFor < POLL_STALL_MS) return;
+            rustplus.pollStalls = (rustplus.pollStalls || 0) + 1;
+            rustplus.log('POLL', `Poll stuck for ${Math.round(ranFor / 1000)} s in "${rustplus.pollStep || '?'}"; ` +
+                `giving up on it (${rustplus.pollStalls} so far).`, 'warn');
+            rustplus.pollInFlight = false;
+        }
 
         /* Leave the request budget to user actions (switch presses) when it runs low: skip this
            round and try again on the next interval rather than queueing. */
         if (rustplus.tokenBucket.available() < POLL_COST + USER_RESERVE) return;
 
-        require('../util/memoryLog.js').maybeLog((text, level) => rustplus.log('MEMORY', text, level),
-            Date.now(), process.memoryUsage(), rustplus);
-
+        const generation = (rustplus.pollGeneration || 0) + 1;
+        rustplus.pollGeneration = generation;
         rustplus.pollInFlight = true;
+        rustplus.pollStartedAt = Date.now();
+        rustplus.pollStep = 'start';
         try {
             await module.exports.poll(rustplus, client);
         }
         finally {
-            rustplus.pollInFlight = false;
+            /* A poll that was given up must not clear the flag of the one running now. */
+            if (rustplus.pollGeneration === generation) rustplus.pollInFlight = false;
         }
     },
 
     poll: async function (rustplus, client) {
         /* Poll information such as info, mapMarkers, teamInfo and time */
+        rustplus.pollStep = 'getInfo';
         let info = await rustplus.getInfoAsync();
         if (!(await rustplus.isResponseValid(info))) return;
+        rustplus.pollStep = 'getMapMarkers';
         let mapMarkers = await rustplus.getMapMarkersAsync();
         if (!(await rustplus.isResponseValid(mapMarkers))) return;
 
@@ -82,8 +101,10 @@ module.exports = {
                 }
             }
         }
+        rustplus.pollStep = 'getTeamInfo';
         let teamInfo = await rustplus.getTeamInfoAsync();
         if (!(await rustplus.isResponseValid(teamInfo))) return;
+        rustplus.pollStep = 'getTime';
         let time = await rustplus.getTimeAsync();
         if (!(await rustplus.isResponseValid(time))) return;
 
@@ -99,9 +120,11 @@ module.exports = {
     },
 
     handlers: async function (rustplus, client, info, mapMarkers, teamInfo, time) {
+        rustplus.pollStep = 'team';
         await TeamHandler.handler(rustplus, client, teamInfo.teamInfo);
         rustplus.team.updateTeam(teamInfo.teamInfo);
 
+        rustplus.pollStep = 'switches';
         await SmartSwitchHandler.handler(rustplus, client, time.time);
         TimeHandler.handler(rustplus, client, time.time);
 
@@ -114,10 +137,15 @@ module.exports = {
             Client.ha.publishServerInfo(rustplus.serverId, info.info);
         }
 
+        rustplus.pollStep = 'information';
         await InformationHandler.handler(rustplus);
+        rustplus.pollStep = 'storageMonitors';
         await StorageMonitorHandler.handler(rustplus, client);
+        rustplus.pollStep = 'alarms';
         await SmartAlarmHandler.handler(rustplus, client);
+        rustplus.pollStep = 'alarmTriggers';
         await require('./alarmTriggerHandler.js').tick(rustplus, client);
+        rustplus.pollStep = 'homeAssistant';
 
         /* Home Assistant: in-game time, teammates, Tool Cupboards (only what changed). */
         if (Client.ha && typeof Client.ha.publishLive === 'function') {
