@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.24.6 (2026-12-12)
+
+### Changed
+
+- **Memory log runs a full garbage collection.** The add-on now starts Node with `--expose-gc`, and
+  the 10-minute memory line adds what is left after a full GC. Memory has been growing about 80 MB
+  every 10 minutes until Home Assistant kills the add-on; this shows whether that is a real leak or
+  garbage that was not collected yet.
+- **Long Discord waits are logged.** Any Discord rate limit wait of 10 seconds or more is logged
+  (route, sublimit, global), including Discord's hidden sublimits, which discord.js waits out
+  silently. On 3.24.5, editing the Tool Cupboard message sometimes took over 30 seconds.
+
 ## v3.24.5 (2026-12-12)
 
 ### Fixed

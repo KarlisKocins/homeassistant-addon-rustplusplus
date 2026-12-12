@@ -41,7 +41,19 @@ const client = new DiscordBot({
     restRequestTimeout: 60000,
     disableEveryone: false,
     rest: {
-        version: '10'
+        version: '10',
+        /* Never rejects; logs long waits, including Discord's hidden sublimits (unexpected 429s),
+           which discord.js waits out without emitting a rateLimited event. */
+        rejectOnRateLimit: (data) => {
+            const waitMs = Math.max(data.retryAfter || 0, data.sublimitTimeout || 0, data.timeToReset || 0);
+            if (waitMs >= 10000 && client && typeof client.log === 'function') {
+                client.log('RATELIMIT', `Discord makes us wait ${Math.round(waitMs / 1000)} s: ` +
+                    `${String(data.method).toUpperCase()} ${data.route}` +
+                    `${data.sublimitTimeout ? ` (sublimit ${Math.round(data.sublimitTimeout / 1000)} s)` : ''}` +
+                    `${data.global ? ' (global)' : ''}, scope ${data.scope}.`, 'warn');
+            }
+            return false;
+        }
     }
 });
 

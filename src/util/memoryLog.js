@@ -93,8 +93,26 @@ function probes(rustplus) {
     return out;
 }
 
+/*
+    With node --expose-gc (run.sh): a full garbage collection right after the line is measured, and
+    what is left. If memory drops back, it was garbage V8 had not collected yet, not a leak.
+*/
+function afterGc(gc) {
+    if (typeof gc !== 'function') return '';
+    try {
+        const started = Date.now();
+        gc();
+        const m = snapshot(process.memoryUsage());
+        return ` After full GC (${Date.now() - started} ms): rss ${m.rss} MB, heap ${m.heapUsed}/${m.heapTotal} MB, ` +
+            `external ${m.external} MB (buffers ${m.arrayBuffers} MB).`;
+    }
+    catch (e) {
+        return '';
+    }
+}
+
 /* log(text, level). Returns the line logged, or null. */
-function maybeLog(log, now = Date.now(), usage = process.memoryUsage(), rustplus = null) {
+function maybeLog(log, now = Date.now(), usage = process.memoryUsage(), rustplus = null, gc = global.gc) {
     const m = snapshot(usage);
     const high = m.rss >= WARN_RSS_MB;
     if (high ? now - lastWarnAt < WARN_EVERY_MS : now - lastAt < EVERY_MS) return null;
@@ -103,7 +121,7 @@ function maybeLog(log, now = Date.now(), usage = process.memoryUsage(), rustplus
     const p = probes(rustplus);
     const extra = Object.entries(p).map(([k, v]) => `${k} ${v}`).join(', ');
     const text = `Memory: rss ${m.rss} MB, heap ${m.heapUsed}/${m.heapTotal} MB, external ${m.external} MB ` +
-        `(buffers ${m.arrayBuffers} MB)${extra ? `; ${extra}` : ''}.`;
+        `(buffers ${m.arrayBuffers} MB)${extra ? `; ${extra}` : ''}.${afterGc(gc)}`;
     log(text, high ? 'warn' : 'info');
     return text;
 }
