@@ -563,7 +563,9 @@ posted there. The same settings are in the Cameras window (*Player alerts*) and 
   10), and one camera alerts at most once a minute.
 
 Rust+ allows one camera at a time, so the bot looks through the cameras one after another, a few seconds
-each. Teammates are never reported (matched by Steam ID and name). Watching pauses while you are in game
+each. Teammates are never reported (matched by Steam ID and name). Rust+ shows a player's name only
+when they are close to the camera and often sends no Steam ID, so such players are reported as *an
+unknown player*, unless an online teammate is within 60 m of the camera. Watching pauses while you are in game
 (Rust+ blocks cameras then) and while someone has a camera open; opening a camera always takes priority.
 With Home Assistant MQTT, each alert is also a *Camera player spotted* event (camera, players, Steam IDs)
 and the picture is shown by the *Camera alert picture* image entity, so you can build your own automations.

@@ -334,10 +334,11 @@ class CameraFeed {
             for (const e of event.frame.entities || []) {
                 if (e.name && e.position) players.set(e.name, e.position);
                 if (e.type === 2 || e.type === 'Player') {
-                    const steamId = e.entityId !== undefined && e.entityId !== null ? `${e.entityId}` : '';
-                    const key = steamId && steamId !== '0' ? steamId : `name:${e.name || ''}`;
+                    /* entityId is not always a Steam ID: util/cameraAlerts.js decides. */
+                    const entityId = e.entityId !== undefined && e.entityId !== null ? `${e.entityId}` : '';
+                    const key = entityId && entityId !== '0' ? entityId : `name:${e.name || ''}`;
                     if (!seen.has(key) || (e.name && !seen.get(key).name)) {
-                        seen.set(key, { steamId: steamId && steamId !== '0' ? steamId : null, name: e.name || '' });
+                        seen.set(key, { entityId: entityId && entityId !== '0' ? entityId : null, name: e.name || '' });
                     }
                 }
             }
@@ -374,7 +375,10 @@ class CameraFeed {
             const p = M.projectEntity(position, last && last.verticalFov, info.width, info.height);
             if (p && p.x >= 0 && p.x < info.width && p.y >= 0 && p.y < info.height) labels.push(name);
         }
-        return { png, info, players: labels, seen: [...seen.values()], timeOfDay: last ? last.timeOfDay : null };
+        return {
+            png, info, players: labels, seen: [...seen.values()], timeOfDay: last ? last.timeOfDay : null,
+            cameraPosition: last && last.cameraPosition ? last.cameraPosition : null
+        };
     }
 }
 
