@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.24.5 (2026-12-12)
+
+### Fixed
+
+- **Every storage monitor round froze polling for 90 seconds.** Live logs on 3.24.4 showed each
+  storage monitor round (every 5 minutes) stuck in "storageMonitors" until the 90-second guard gave up,
+  so team, time and switches paused each time. Discord messages and pictures for a storage monitor
+  (card, upkeep alerts, decaying/disconnect notices) are now waited for at most 30 seconds; if one is
+  still running, the log names the exact part ("card picture", "Discord fetch message", "Discord edit
+  message", ...) and later rounds skip that work until it ends instead of stacking more on top.
+
 ## v3.24.4 (2026-12-12)
 
 ### Fixed
