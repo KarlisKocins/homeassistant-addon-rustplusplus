@@ -12,6 +12,15 @@
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
 
+## v3.24.4 (2026-12-12)
+
+### Fixed
+
+- **Teammates stayed offline and nothing updated after a start.** One polling round never finished
+  (an await that never settled), and every later round waited for it, so team, time, switches, Base HQ
+  and Home Assistant entities froze until the next restart. A round that runs longer than 90 seconds is
+  now given up, the log names the step it was stuck in, and polling carries on.
+
 ## v3.24.3 (2026-12-12)
 
 ### Changed
