@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.24.3 (2026-12-12)
+
+### Changed
+
+- The memory line in the add-on log now comes every 10 minutes and also shows Buffer memory and the
+  size of the places that could hold on to it (pending Rust+ requests, the relay send buffer, camera
+  listeners, MQTT queues, WebUI clients, timers), to find the memory leak behind the restarts.
+
 ## v3.24.2 (2026-12-12)
 
 ### Fixed

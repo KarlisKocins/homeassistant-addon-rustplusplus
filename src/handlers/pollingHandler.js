@@ -49,7 +49,8 @@ module.exports = {
            round and try again on the next interval rather than queueing. */
         if (rustplus.tokenBucket.available() < POLL_COST + USER_RESERVE) return;
 
-        require('../util/memoryLog.js').maybeLog((text, level) => rustplus.log('MEMORY', text, level));
+        require('../util/memoryLog.js').maybeLog((text, level) => rustplus.log('MEMORY', text, level),
+            Date.now(), process.memoryUsage(), rustplus);
 
         rustplus.pollInFlight = true;
         try {

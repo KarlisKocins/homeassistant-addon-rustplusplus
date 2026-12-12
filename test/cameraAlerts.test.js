@@ -318,7 +318,7 @@ test('the #camera-alerts panel shows the settings and its controls change them',
     assert.strictEqual(Panel.isPanelId('ServerConnect'), false);
 });
 
-test('memory log: every 30 minutes, sooner when the process is large', () => {
+test('memory log: every 10 minutes, sooner when the process is large', () => {
     const MemoryLog = require('../src/util/memoryLog.js');
     MemoryLog.reset();
     const lines = [];
