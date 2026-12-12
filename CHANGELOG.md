@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.24.2 (2026-12-12)
+
+### Fixed
+
+- **The add-on was restarted about every 50 minutes while camera alerts were on** (exit code 137,
+  "Watchdog missing application response"), and in the minutes before each restart Rust+ requests
+  timed out, so teammates showed offline and boards stopped updating. The camera watcher checked a
+  camera every 3 seconds and drew a full HD picture each time. It now checks every 20 seconds and
+  draws the picture only when it sends an alert.
+
+### Added
+
+- The add-on log shows memory use every 30 minutes (a warning when it passes 800 MB).
+
 ## v3.24.1 (2026-12-12)
 
 ### Fixed

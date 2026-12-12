@@ -360,15 +360,20 @@ class CameraFeed {
         }
         if (failure) throw new Error(failure);
 
-        const out = M.renderHd(image, {
-            scale: options.scale || 4,
-            timeOfDay: last && last.timeOfDay,
-            verticalFov: last && last.verticalFov
-        });
-        const { Jimp } = require('jimp');
-        const picture = new Jimp({ width: out.width, height: out.height });
-        picture.bitmap.data = Buffer.from(out.data.buffer, out.data.byteOffset, out.data.byteLength);
-        const png = await picture.getBuffer('image/png');
+        /* Rendering the HD picture and encoding the PNG is the costly part (a few hundred ms on a
+           Raspberry Pi). options.picture false skips it: render() makes the PNG later, if needed. */
+        const render = async () => {
+            const out = M.renderHd(image, {
+                scale: options.scale || 4,
+                timeOfDay: last && last.timeOfDay,
+                verticalFov: last && last.verticalFov
+            });
+            const { Jimp } = require('jimp');
+            const picture = new Jimp({ width: out.width, height: out.height });
+            picture.bitmap.data = Buffer.from(out.data.buffer, out.data.byteOffset, out.data.byteLength);
+            return picture.getBuffer('image/png');
+        };
+        const png = options.picture === false ? null : await render();
 
         const labels = [];
         for (const [name, position] of players) {
@@ -376,7 +381,7 @@ class CameraFeed {
             if (p && p.x >= 0 && p.x < info.width && p.y >= 0 && p.y < info.height) labels.push(name);
         }
         return {
-            png, info, players: labels, seen: [...seen.values()], timeOfDay: last ? last.timeOfDay : null,
+            png, render, info, players: labels, seen: [...seen.values()], timeOfDay: last ? last.timeOfDay : null,
             cameraPosition: last && last.cameraPosition ? last.cameraPosition : null
         };
     }
