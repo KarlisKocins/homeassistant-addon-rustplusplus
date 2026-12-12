@@ -101,6 +101,11 @@ module.exports = {
             `in "${result.step}".` :
             `Storage monitor ${entityId}: ${what} still running after ${ranFor} s in "${result.step}"; ` +
             `moving on.`, 'warn');
+        if (!result.skipped && String(result.step).startsWith('Discord')) {
+            const trace = require('../util/restTrace.js').recent(15);
+            rustplus.log('POLL', `Discord REST trace (last ${trace.length} lines): ` +
+                (trace.length ? trace.join(' || ') : 'none'), 'warn');
+        }
     },
 
     handler: async function (rustplus, client) {

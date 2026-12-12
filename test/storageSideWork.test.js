@@ -30,7 +30,8 @@ test('a hung storage message does not hold up the poll', async () => {
         assert.match(logs[0].text, /123: storage message still running after \d+ s in "Discord edit message"/);
 
         await Handler.sideWork(rustplus, client, '123', 'storage message', () => assert.fail('started twice'));
-        assert.match(logs[1].text, /skipped storage message/);
+        assert.match(logs[1].text, /Discord REST trace \(last \d+ lines\)/);
+        assert.match(logs[2].text, /skipped storage message/);
     }
     finally {
         Handler.SIDE_WORK_MS = saved;
