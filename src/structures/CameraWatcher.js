@@ -31,7 +31,9 @@ const CameraAlerts = require('../util/cameraAlerts.js');
 const CameraList = require('../util/cameraList.js');
 
 const MS = {
-    gap: 3000,              /* between two cameras */
+    /* Between two camera checks. Each check streams the camera for a few seconds and decodes it;
+       back to back (every 3 s, as in 3.23-3.24.1) that kept a Raspberry Pi busy all the time. */
+    gap: 20000,
     off: 30000,             /* alerts off, or no cameras: check settings again */
     notConnected: 15000,
     online: 60000,          /* the paired player is in game */
@@ -165,7 +167,7 @@ class CameraWatcher {
 
         let shot;
         try {
-            shot = await rustplus.cameraFeed.snapshot(cameraId, { premium: false, background: true });
+            shot = await rustplus.cameraFeed.snapshot(cameraId, { premium: false, background: true, picture: false });
         }
         catch (e) {
             const message = e && e.message ? e.message : `${e}`;
@@ -190,13 +192,22 @@ class CameraWatcher {
         const due = CameraAlerts.due(cameraId, strangers, settings, this.sent, this.now());
         if (due.length > 0) {
             CameraAlerts.markSent(cameraId, due, this.sent, this.now());
+            let png = shot.png || null;
+            if (!png && typeof shot.render === 'function') {
+                try {
+                    png = await shot.render();
+                }
+                catch (e) {
+                    this.log(`Could not draw the camera picture: ${e.message}`, 'warn');
+                }
+            }
             const saved = CameraList.list(instance, rustplus.serverId).find(c => c.id === cameraId);
             try {
                 await this.deps.onAlert({
                     cameraId,
                     cameraName: saved && saved.name ? saved.name : '',
                     players: due,
-                    png: shot.png,
+                    png,
                     settings
                 });
             }
