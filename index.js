@@ -30,6 +30,9 @@ console.log(`rustplusplus starting (node ${process.version})`);
 
 createMissingDirectories();
 
+const { DefaultRestOptions } = require('@discordjs/rest');
+const RestTrace = require('./src/util/restTrace.js');
+
 /* Longest Discord rate limit wait before a request fails instead of hanging. */
 const MAX_DISCORD_WAIT_MS = 60 * 1000;
 
@@ -45,6 +48,8 @@ const client = new DiscordBot({
     disableEveryone: false,
     rest: {
         version: '10',
+        /* Every Discord HTTP request in the REST trace (util/restTrace.js): start, end, time taken. */
+        makeRequest: RestTrace.tracedRequest(DefaultRestOptions.makeRequest),
         /* Logs long waits, including Discord's hidden sublimits (unexpected 429s), which discord.js
            waits out without emitting a rateLimited event. A wait over a minute is turned into an
            error instead: on 2026-12-12 a message edit waited over 15 minutes, and after a reconnect

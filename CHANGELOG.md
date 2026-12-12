@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.24.7 (2026-12-12)
+
+### Fixed
+
+- **Tool Cupboard message edits hung.** On 3.24.6 the edit of the storage monitor message still hung
+  (25+ minutes) without any error or rate limit. The message is now edited only when something it
+  shows has changed (items, upkeep time, name, settings), instead of every 5 minutes with both
+  pictures re-uploaded each time.
+
+### Changed
+
+- **Discord request trace.** Every Discord HTTP request is kept in a small in-memory trace (start,
+  end, status, time taken). When a storage monitor's Discord work hangs, the log shows the last
+  lines, so it is clear whether the request was sent, waiting in the queue, or never answered.
+
 ## v3.24.6 (2026-12-12)
 
 ### Changed
