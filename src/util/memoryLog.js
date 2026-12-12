@@ -68,6 +68,9 @@ function probes(rustplus) {
     }
     catch (e) { /* tests */ }
     const bot = Client && Client.client;
+    take('pollBusyS', () => rustplus && rustplus.pollInFlight ? Math.round((Date.now() - (rustplus.pollStartedAt || 0)) / 1000) : undefined);
+    take('pollStep', () => rustplus && rustplus.pollInFlight ? rustplus.pollStep : undefined);
+    take('pollStalls', () => rustplus && rustplus.pollStalls);
     take('seqCallbacks', () => rustplus && Object.keys(rustplus.seqCallbacks || {}).length);
     take('relayBuffered', () => rustplus && rustplus.websocket && rustplus.websocket.bufferedAmount);
     take('cameraListeners', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.listeners.size);
