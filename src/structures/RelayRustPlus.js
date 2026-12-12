@@ -197,6 +197,8 @@ class RelayRustPlus extends RustPlusLib {
                     if (result) return;
                 }
 
+                this.messagesIn = (this.messagesIn || 0) + 1;
+                this.bytesIn = (this.bytesIn || 0) + data.length;
                 this.emit('message', message);
             });
 

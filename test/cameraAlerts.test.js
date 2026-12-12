@@ -318,7 +318,7 @@ test('the #camera-alerts panel shows the settings and its controls change them',
     assert.strictEqual(Panel.isPanelId('ServerConnect'), false);
 });
 
-test('memory log: every 30 minutes, sooner when the process is large', () => {
+test('memory log: every 10 minutes, sooner when the process is large', () => {
     const MemoryLog = require('../src/util/memoryLog.js');
     MemoryLog.reset();
     const lines = [];
@@ -355,4 +355,19 @@ test('background camera checks skip the picture until an alert needs it', async 
     assert.ok(Buffer.isBuffer(png) && png.length > 100);
     assert.strictEqual(png.subarray(1, 4).toString(), 'PNG');
     await feed.close(false);
+});
+
+test('frames after an unsubscribe are counted and the camera is asked again to stop', async () => {
+    let unsubscribes = 0;
+    const rp = {
+        isOperational: true,
+        async subscribeToCameraAsync() { return { cameraSubscribeInfo: { width: 320, height: 180, controlFlags: 0, version: 1 } }; },
+        async unsubscribeFromCameraAsync() { unsubscribes += 1; return {}; }
+    };
+    const feed = new CameraFeed(rp);
+    feed.onRays({ entities: [] });
+    feed.onRays({ entities: [] });
+    assert.strictEqual(feed.strayFrames, 2);
+    assert.strictEqual(unsubscribes, 1, 'at most one extra unsubscribe per 30 s');
+    assert.strictEqual(feed.framesIn, 2);
 });
