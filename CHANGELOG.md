@@ -6,7 +6,10 @@
 
 - The memory line in the add-on log now comes every 10 minutes and also shows Buffer memory and the
   size of the places that could hold on to it (pending Rust+ requests, the relay send buffer, camera
-  listeners, MQTT queues, WebUI clients, timers), to find the memory leak behind the restarts.
+  listeners, MQTT queues, WebUI clients, timers, Rust+ messages and camera frames received), to find
+  the memory leak behind the restarts.
+- Camera frames that keep arriving after a camera was closed are counted, and the bot asks the server
+  again (at most every 30 seconds) to stop streaming that camera.
 
 ## v3.24.2 (2026-12-12)
 

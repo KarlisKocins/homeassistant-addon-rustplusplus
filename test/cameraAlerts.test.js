@@ -356,3 +356,18 @@ test('background camera checks skip the picture until an alert needs it', async 
     assert.strictEqual(png.subarray(1, 4).toString(), 'PNG');
     await feed.close(false);
 });
+
+test('frames after an unsubscribe are counted and the camera is asked again to stop', async () => {
+    let unsubscribes = 0;
+    const rp = {
+        isOperational: true,
+        async subscribeToCameraAsync() { return { cameraSubscribeInfo: { width: 320, height: 180, controlFlags: 0, version: 1 } }; },
+        async unsubscribeFromCameraAsync() { unsubscribes += 1; return {}; }
+    };
+    const feed = new CameraFeed(rp);
+    feed.onRays({ entities: [] });
+    feed.onRays({ entities: [] });
+    assert.strictEqual(feed.strayFrames, 2);
+    assert.strictEqual(unsubscribes, 1, 'at most one extra unsubscribe per 30 s');
+    assert.strictEqual(feed.framesIn, 2);
+});

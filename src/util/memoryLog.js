@@ -71,6 +71,11 @@ function probes(rustplus) {
     take('seqCallbacks', () => rustplus && Object.keys(rustplus.seqCallbacks || {}).length);
     take('relayBuffered', () => rustplus && rustplus.websocket && rustplus.websocket.bufferedAmount);
     take('cameraListeners', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.listeners.size);
+    take('relayMsgs', () => rustplus && rustplus.messagesIn);
+    take('relayKB', () => rustplus && rustplus.bytesIn !== undefined ? Math.round(rustplus.bytesIn / 1024) : undefined);
+    take('cameraFrames', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.framesIn);
+    take('strayFrames', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.strayFrames);
+    take('strayUnsubs', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.strayUnsubscribes);
     take('treeCells', () => rustplus && rustplus.cameraFeed && rustplus.cameraFeed.knownTreeCells.size);
     take('rustplus', () => bot && count(bot.rustplusInstances));
     take('rustplusLite', () => bot && count(bot.rustplusLiteInstances));
