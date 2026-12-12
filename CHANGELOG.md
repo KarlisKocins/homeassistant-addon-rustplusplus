@@ -10,7 +10,18 @@
   garbage that was not collected yet.
 - **Long Discord waits are logged.** Any Discord rate limit wait of 10 seconds or more is logged
   (route, sublimit, global), including Discord's hidden sublimits, which discord.js waits out
-  silently. On 3.24.5, editing the Tool Cupboard message sometimes took over 30 seconds.
+  silently. On 3.24.5, editing the Tool Cupboard message hung for over 15 minutes.
+
+### Fixed
+
+- **Bot stayed offline after a reconnect.** On 2026-12-12 at 23:26 the Rust+ connection dropped and
+  reconnected, but the connect sequence waits for Discord messages, and Discord requests in that
+  state never finished, so polling never restarted (Discord showed everyone offline until a
+  restart). A Discord rate limit wait of more than a minute now fails that one request, which is
+  logged, instead of hanging everything behind it.
+- **Self-restart when updates stop.** If the bot should be connected but no Rust+ update has
+  finished for 10 minutes, it logs why and exits, and the Home Assistant Supervisor starts it again
+  (skipped while the Rust+ token is rejected, since a restart can't fix that).
 
 ## v3.24.5 (2026-12-12)
 
