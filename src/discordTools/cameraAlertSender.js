@@ -37,6 +37,9 @@ function buildMessage({ cameraId, cameraName, players, serverTitle, now = Date.n
     const ids = players.filter(p => p.steamId).map(p => `[${p.name || p.steamId}](https://steamcommunity.com/profiles/${p.steamId})`);
     const lines = [`**${who}** ${players.length === 1 ? 'is' : 'are'} on camera **${title}** · <t:${Math.floor(now / 1000)}:R>`];
     if (ids.length > 0) lines.push(`Steam: ${ids.slice(0, 10).join(', ')}`);
+    if (players.some(p => !p.name && !p.steamId)) {
+        lines.push('-# Rust+ shows a player\'s name only when they are close to the camera, and no Steam ID.');
+    }
 
     const embed = new Discord.EmbedBuilder()
         .setColor(COLOR)
@@ -103,7 +106,7 @@ async function send(client, guildId, serverId, alert, deps = {}) {
     const attrs = {
         camera_id: alert.cameraId,
         camera_name: alert.cameraName || alert.cameraId,
-        players: alert.players.map(p => p.name || p.steamId || 'unknown').join(', '),
+        players: alert.players.map(p => p.name || p.steamId || 'unknown player').join(', '),
         steam_ids: alert.players.map(p => p.steamId).filter(Boolean).join(', '),
         count: alert.players.length
     };

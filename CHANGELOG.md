@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.24.1 (2026-12-12)
+
+### Fixed
+
+- **Camera alerts named a Steam ID that does not exist.** Rust+ camera ray entities do not always carry
+  a Steam ID (live: `12803022388819912826`, which is no Steam account). Only real Steam IDs are linked
+  or matched against the team now; other players are shown as *an unknown player*, share one cooldown
+  per camera, and are not alerted when an online teammate stands within 60 m of the camera.
+
 ## v3.24.0 (2026-12-12)
 
 ### Added

@@ -116,7 +116,9 @@ class CameraWatcher {
     teamPlayers() {
         const team = this.rustplus ? this.rustplus.team : null;
         if (!team || !Array.isArray(team.players)) return [];
-        return team.players.map(p => ({ steamId: `${p.steamId}`, name: p.name || '', isOnline: Boolean(p.isOnline) }));
+        return team.players.map(p => ({
+            steamId: `${p.steamId}`, name: p.name || '', isOnline: Boolean(p.isOnline), x: p.x, y: p.y
+        }));
     }
 
     /* One step: look through one camera. Returns how long to wait before the next step. */
@@ -181,7 +183,9 @@ class CameraWatcher {
         }
         this.reported.delete(cameraId);
 
-        const strangers = CameraAlerts.strangers(shot.seen, team);
+        const mapSize = rustplus.info ? rustplus.info.mapSize : null;
+        const near = CameraAlerts.teammatesNear(shot.cameraPosition, team, mapSize, rustplus.playerId);
+        const strangers = CameraAlerts.strangers(shot.seen, team, { teammatesNear: near });
         this.lastScan = { cameraId, at: this.now(), players: strangers.length };
         const due = CameraAlerts.due(cameraId, strangers, settings, this.sent, this.now());
         if (due.length > 0) {

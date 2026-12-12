@@ -56,7 +56,49 @@ test('teammates are never strangers, by Steam ID or by name', () => {
         { steamId: STRANGER, name: 'Raider' },
         { steamId: null, name: '' }
     ];
-    assert.deepStrictEqual(CameraAlerts.strangers(seen, team), [{ key: STRANGER, steamId: STRANGER, name: 'Raider' }]);
+    assert.deepStrictEqual(CameraAlerts.strangers(seen, team), [
+        { key: STRANGER, steamId: STRANGER, name: 'Raider' },
+        { key: CameraAlerts.UNKNOWN_KEY, steamId: null, name: '' }
+    ]);
+});
+
+test('a ray entity id that is not a Steam ID is an unknown player, never a Steam link', () => {
+    assert.strictEqual(CameraAlerts.isSteamId(STRANGER), true);
+    assert.strictEqual(CameraAlerts.isSteamId('12803022388819912826'), false);
+    assert.strictEqual(CameraAlerts.isSteamId('123456'), false);
+    const seen = [
+        { entityId: '12803022388819912826', name: '' },
+        { entityId: '12803022388819912826', name: '' },
+        { entityId: '99', name: '' }
+    ];
+    const found = CameraAlerts.strangers(seen, []);
+    assert.deepStrictEqual(found, [
+        { key: CameraAlerts.UNKNOWN_KEY, steamId: null, name: '' },
+        { key: CameraAlerts.UNKNOWN_KEY, steamId: null, name: '' }
+    ]);
+    assert.strictEqual(CameraAlerts.describePlayers(found), '2 unknown players');
+    assert.strictEqual(CameraAlerts.describePlayers([found[0]]), 'An unknown player');
+    const msg = require('../src/discordTools/cameraAlertSender.js').buildMessage({
+        cameraId: 'CAM', cameraName: 'Frontdoor', players: [found[0]], now: 0
+    });
+    const text = msg.embeds[0].data.description;
+    assert.doesNotMatch(text, /steamcommunity/);
+    assert.match(text, /An unknown player/);
+});
+
+test('unknown players are taken to be teammates standing near the camera', () => {
+    const camera = { x: -788.3, y: 8.6, z: 1045.3 };
+    const team = [
+        { steamId: MATE, isOnline: true, x: 1211.7 + 10, y: 3045.3 },
+        { steamId: '76561198000000003', isOnline: true, x: 100, y: 100 },
+        { steamId: '76561198000000004', isOnline: false, x: 1211.7, y: 3045.3 },
+        { steamId: STRANGER, isOnline: true, x: 1211.7, y: 3045.3 }
+    ];
+    assert.strictEqual(CameraAlerts.teammatesNear(camera, team, 4000, STRANGER), 1);
+    assert.strictEqual(CameraAlerts.teammatesNear(null, team, 4000, STRANGER), 0);
+    const seen = [{ entityId: '1', name: '' }, { entityId: '2', name: '' }, { entityId: STRANGER.replace(/1$/, '9'), name: '' }];
+    assert.strictEqual(CameraAlerts.strangers(seen, [], { teammatesNear: 1 }).length, 2);
+    assert.strictEqual(CameraAlerts.strangers([seen[0]], [], { teammatesNear: 1 }).length, 0);
 });
 
 test('cooldown per player and camera, and at most one alert a minute per camera', () => {
@@ -74,9 +116,9 @@ test('cooldown per player and camera, and at most one alert a minute per camera'
 
 test('player names read naturally', () => {
     assert.strictEqual(CameraAlerts.describePlayers([{ name: 'Bob' }]), 'Bob');
-    assert.strictEqual(CameraAlerts.describePlayers([{ name: '' }]), '1 unnamed player');
+    assert.strictEqual(CameraAlerts.describePlayers([{ name: '' }]), 'An unknown player');
     assert.strictEqual(CameraAlerts.describePlayers([{ name: 'Bob' }, { name: 'Ann' }, { name: '' }]),
-        'Bob, Ann and 1 unnamed player');
+        'Bob, Ann and 1 unknown player');
 });
 
 function fakeConnection({ online = false, seen = [], fail = null, active = false } = {}) {
@@ -229,7 +271,8 @@ test('a snapshot reports every player entity it saw', async () => {
     while (!feed.active || feed.listeners.size === 0) await new Promise(r => setImmediate(r));
     for (const f of frames) feed.onRays(f);
     const shot = await pending;
-    assert.deepStrictEqual(shot.seen, [{ steamId: STRANGER, name: 'Raider' }]);
+    assert.deepStrictEqual(shot.seen, [{ entityId: STRANGER, name: 'Raider' }]);
+    assert.deepStrictEqual(shot.cameraPosition, frames[0].cameraPosition || null);
 });
 
 test('the #camera-alerts panel shows the settings and its controls change them', () => {
