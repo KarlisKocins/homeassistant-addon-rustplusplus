@@ -101,6 +101,7 @@ class DiscordBot extends Discord.Client {
     }
 
     loadDiscordEvents() {
+        require('../util/restTrace.js').attach(this.rest);
         const eventFiles = Fs.readdirSync(Path.join(__dirname, '..', 'discordEvents'))
             .filter(file => file.endsWith('.js'));
         for (const file of eventFiles) {

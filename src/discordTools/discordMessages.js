@@ -40,6 +40,9 @@ const UpkeepView = require('../util/upkeepView.js');
 const devicePanelTimers = new Map();
 const devicePanelSignatures = new Map();
 
+/* guild:server:entity -> fingerprint of the storage monitor message as last sent. */
+const storageMessageShown = new Map();
+
 module.exports = {
     sendMessage: async function (guildId, content, messageId, channelId, interaction = null, trace = {}) {
         if (interaction) {
@@ -216,9 +219,32 @@ module.exports = {
         }
     },
 
+    /*
+        What the storage monitor message shows, as a string: the saved monitor (without fields that
+        change every round but are not shown) and its live Rust+ state.
+    */
+    storageMonitorFingerprint: function (entity, state) {
+        const shown = { ...entity };
+        delete shown.messageId;
+        delete shown.upkeepHistory;
+        delete shown.lastRunwayHours;
+        return JSON.stringify({ shown, state: state || null });
+    },
+
     sendStorageMonitorMessage: async function (guildId, serverId, entityId, interaction = null, trace = {}) {
         let instance = Client.client.getInstance(guildId);
         const entity = instance.serverList[serverId].storageMonitors[entityId];
+
+        /* The polling loop calls this every 5 minutes. Editing a message re-uploads its pictures,
+           and Discord sometimes left those edits hanging, so edit only when something shown changed. */
+        const rustplus = Client.client.rustplusInstances ? Client.client.rustplusInstances[guildId] : null;
+        const key = `${guildId}:${serverId}:${entityId}`;
+        const fingerprint = module.exports.storageMonitorFingerprint(entity,
+            rustplus && rustplus.storageMonitors ? rustplus.storageMonitors[entityId] : null);
+        if (!interaction && entity.messageId && storageMessageShown.get(key) === fingerprint) {
+            trace.step = 'unchanged';
+            return;
+        }
 
         trace.step = 'card picture';
         const upkeepCard = entity.reachable && entity.type === 'toolCupboard' ?
@@ -250,6 +276,7 @@ module.exports = {
         trace.step = 'done';
 
         if (message) {
+            storageMessageShown.set(key, fingerprint);
             instance.serverList[serverId].storageMonitors[entityId].messageId = message.id;
             Client.client.setInstance(guildId, instance);
         }
