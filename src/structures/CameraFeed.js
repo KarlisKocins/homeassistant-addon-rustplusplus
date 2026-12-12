@@ -53,6 +53,8 @@ const BUTTONS = {
 const ALL_BUTTONS = Object.values(BUTTONS).reduce((a, b) => a | b, 0);
 
 let modules = null;
+const STRAY_UNSUBSCRIBE_MS = 30 * 1000;
+
 function loadModules() {
     const dir = Path.join(__dirname, '..', '..', 'public', 'js', 'camera');
     modules ??= Promise.all([
@@ -274,7 +276,22 @@ class CameraFeed {
     }
 
     onRays(rays) {
-        if (!this.active || !rays) return;
+        if (!rays) return;
+        this.framesIn = (this.framesIn || 0) + 1;
+        if (!this.active) {
+            /* Frames after an unsubscribe: the server is still streaming a camera nobody uses.
+               Count them (memory log) and ask it again to stop, at most every 30 seconds. */
+            this.strayFrames = (this.strayFrames || 0) + 1;
+            const now = Date.now();
+            if (!this.starting && this.rustplus && this.rustplus.isOperational &&
+                typeof this.rustplus.unsubscribeFromCameraAsync === 'function' &&
+                now - (this.lastStrayUnsubscribeAt || 0) > STRAY_UNSUBSCRIBE_MS) {
+                this.lastStrayUnsubscribeAt = now;
+                this.strayUnsubscribes = (this.strayUnsubscribes || 0) + 1;
+                Promise.resolve(this.rustplus.unsubscribeFromCameraAsync()).catch(() => { });
+            }
+            return;
+        }
         this.lastFrameAt = Date.now();
         /* Once per camera: where the server says it is, to line the 3D world up with it. */
         if (this.posedCamera !== this.cameraId && rays.cameraPosition && this.rustplus && this.rustplus.log) {
