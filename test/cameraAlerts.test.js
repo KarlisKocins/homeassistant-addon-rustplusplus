@@ -317,3 +317,42 @@ test('the #camera-alerts panel shows the settings and its controls change them',
     assert.strictEqual(Panel.isPanelId('CameraAlertToggle'), true);
     assert.strictEqual(Panel.isPanelId('ServerConnect'), false);
 });
+
+test('memory log: every 30 minutes, sooner when the process is large', () => {
+    const MemoryLog = require('../src/util/memoryLog.js');
+    MemoryLog.reset();
+    const lines = [];
+    const log = (text, level) => lines.push(level);
+    const small = { rss: 300 * 1048576, heapUsed: 1, heapTotal: 1, external: 1 };
+    const big = { rss: 900 * 1048576, heapUsed: 1, heapTotal: 1, external: 1 };
+    const t0 = 10 * 60 * 60 * 1000;
+    assert.ok(MemoryLog.maybeLog(log, t0, small));
+    assert.strictEqual(MemoryLog.maybeLog(log, t0 + 60 * 1000, small), null);
+    assert.ok(MemoryLog.maybeLog(log, t0 + 60 * 1000, big));
+    assert.strictEqual(MemoryLog.maybeLog(log, t0 + 2 * 60 * 1000, big), null);
+    assert.ok(MemoryLog.maybeLog(log, t0 + 7 * 60 * 1000, big));
+    assert.deepStrictEqual(lines, ['info', 'warn', 'warn']);
+});
+
+test('background camera checks skip the picture until an alert needs it', async () => {
+    const data = JSON.parse(Fs.readFileSync(Path.join(__dirname, 'fixtures', 'camera', 'cam01-frames.json'), 'utf8'));
+    const frames = data.Frames.map(f => ({
+        sampleOffset: f.SampleOffset, sampleCount: f.SampleCount, rayData: Buffer.from(f.RayDataBase64, 'base64'),
+        distance: f.Distance, verticalFov: 65, timeOfDay: 12, entities: []
+    }));
+    const rp = {
+        isOperational: true,
+        async subscribeToCameraAsync() { return { cameraSubscribeInfo: { width: 320, height: 180, controlFlags: 0, version: 1 } }; },
+        async unsubscribeFromCameraAsync() { return {}; }
+    };
+    const feed = new CameraFeed(rp);
+    const pending = feed.snapshot('CAM01', { background: true, picture: false });
+    while (!feed.active || feed.listeners.size === 0) await new Promise(r => setImmediate(r));
+    for (const f of frames) feed.onRays(f);
+    const shot = await pending;
+    assert.strictEqual(shot.png, null);
+    const png = await shot.render();
+    assert.ok(Buffer.isBuffer(png) && png.length > 100);
+    assert.strictEqual(png.subarray(1, 4).toString(), 'PNG');
+    await feed.close(false);
+});
