@@ -30,6 +30,9 @@ console.log(`rustplusplus starting (node ${process.version})`);
 
 createMissingDirectories();
 
+/* Longest Discord rate limit wait before a request fails instead of hanging. */
+const MAX_DISCORD_WAIT_MS = 60 * 1000;
+
 const client = new DiscordBot({
     intents: [
         Discord.GatewayIntentBits.Guilds,
@@ -41,7 +44,23 @@ const client = new DiscordBot({
     restRequestTimeout: 60000,
     disableEveryone: false,
     rest: {
-        version: '10'
+        version: '10',
+        /* Logs long waits, including Discord's hidden sublimits (unexpected 429s), which discord.js
+           waits out without emitting a rateLimited event. A wait over a minute is turned into an
+           error instead: on 2026-12-12 a message edit waited over 15 minutes, and after a reconnect
+           the connect sequence (which posts Discord messages) never finished, so polling never
+           restarted. */
+        rejectOnRateLimit: (data) => {
+            const waitMs = Math.max(data.retryAfter || 0, data.sublimitTimeout || 0, data.timeToReset || 0);
+            if (waitMs >= 10000 && client && typeof client.log === 'function') {
+                client.log('RATELIMIT', `Discord makes us wait ${Math.round(waitMs / 1000)} s: ` +
+                    `${String(data.method).toUpperCase()} ${data.route}` +
+                    `${data.sublimitTimeout ? ` (sublimit ${Math.round(data.sublimitTimeout / 1000)} s)` : ''}` +
+                    `${data.global ? ' (global)' : ''}, scope ${data.scope}` +
+                    `${waitMs > MAX_DISCORD_WAIT_MS ? '; giving up on this request' : ''}.`, 'warn');
+            }
+            return waitMs > MAX_DISCORD_WAIT_MS;
+        }
     }
 });
 

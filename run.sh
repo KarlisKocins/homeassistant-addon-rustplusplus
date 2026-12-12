@@ -148,4 +148,5 @@ cd /app || bashio::exit.nok
 
 # Start the application
 bashio::log.info "Launching RustPlusPlus..."
-exec node /app/index.js
+# --expose-gc: the memory log line runs a full GC and shows what is left (leak or not).
+exec node --expose-gc /app/index.js
