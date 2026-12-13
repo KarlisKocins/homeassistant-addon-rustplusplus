@@ -14,6 +14,8 @@
 
 - The rate limit log line names the message and shows Discord's retry-after, scope, global flag and
   bucket, to find out why Discord refuses the edits. Re-sent and re-posted messages are logged.
+- Each new reason Discord gives for a 429 (its JSON error code and message, and the scope) is
+  logged once.
 
 ## v3.24.9 (2026-12-13)
 

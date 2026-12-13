@@ -35,3 +35,17 @@ test('rest trace counts 429 answers in a row per url', async () => {
     await traced(url, { method: 'PATCH' });
     assert.strictEqual(RestTrace.consecutive429(url), 0);
 });
+
+test('rest trace notes the reason Discord gives for a 429 once', async () => {
+    RestTrace._reset();
+    const seen = [];
+    RestTrace.onNewReason = (r) => seen.push(r);
+    const body = '{"message": "Maximum number of edits reached.", "code": 30046}';
+    const response = { status: 429, headers: { get: () => 'shared' }, clone: () => ({ text: async () => body }) };
+    const traced = RestTrace.tracedRequest(async () => response);
+    await traced('https://discord.com/api/v10/channels/1/messages/2', { method: 'PATCH' });
+    await traced('https://discord.com/api/v10/channels/1/messages/2', { method: 'PATCH' });
+    RestTrace.onNewReason = null;
+    assert.strictEqual(seen.length, 1);
+    assert.match(seen[0], /429 body .*30046.* scope shared/);
+});
