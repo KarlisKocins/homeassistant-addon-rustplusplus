@@ -12,6 +12,16 @@
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
 
+## v3.24.8 (2026-12-13)
+
+### Fixed
+
+- **Tool Cupboard message edit never finished (real cause).** The 3.24.7 Discord trace showed
+  Discord answering every edit of that one message with 429 (too many requests) and discord.js
+  retrying it every second without end. After 3 such answers in a row the request now fails, and
+  the bot posts the message again as a new one and deletes the old one, which starts with a clean
+  limit. This applies to every message the bot edits.
+
 ## v3.24.7 (2026-12-12)
 
 ### Fixed

@@ -553,6 +553,20 @@ class DiscordBot extends Discord.Client {
         catch (e) {
             this.log(this.intlGet(null, 'errorCap'),
                 this.intlGet(null, 'messageEditFailed', { error: e }), 'error');
+            /* Discord kept refusing edits of this one message (429 again and again): post the
+               content as a new message and delete the old one, which starts with a clean limit. */
+            if (String(e && e.name).startsWith('RateLimitError') && message.channel) {
+                try {
+                    const sent = await this.resendAsComponentsV2(message, content);
+                    this.log(this.intlGet(null, 'warningCap'),
+                        `Discord refused edits of message ${message.id}; posted it again as ${sent.id}.`, 'warn');
+                    return sent;
+                }
+                catch (e2) {
+                    this.log(this.intlGet(null, 'errorCap'),
+                        this.intlGet(null, 'messageSendFailed', { error: e2 }), 'error');
+                }
+            }
         }
 
         return undefined;
