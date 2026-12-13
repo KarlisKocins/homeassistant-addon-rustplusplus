@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.24.10 (2026-12-13)
+
+### Fixed
+
+- **No more duplicate messages when Discord is busy.** A message is posted again only when Discord
+  says it was deleted. Before, any failure to read it (a 429, a network error) made the bot post a
+  new copy.
+- **Refused edits are not retried at every poll.** When Discord refuses an edit with 429 the
+  message is left alone for 2 minutes, then 4, 8 ... up to 30, until an edit goes through.
+
+### Changed
+
+- The rate limit log line names the message and shows Discord's retry-after, scope, global flag and
+  bucket, to find out why Discord refuses the edits. Re-sent and re-posted messages are logged.
+- Each new reason Discord gives for a 429 (its JSON error code and message, and the scope) is
+  logged once.
+
 ## v3.24.9 (2026-12-13)
 
 ### Fixed

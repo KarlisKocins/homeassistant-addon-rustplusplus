@@ -44,6 +44,25 @@ function attach(rest) {
     rest.on('debug', (info) => push(info));
 }
 
+/* Discord's reason for a 429 (JSON code and message, scope, global flag), from a copy of the body. */
+const lastReasons = new Map();
+async function noteReason(id, response) {
+    try {
+        if (typeof response.clone !== 'function') return;
+        const text = (await response.clone().text()).slice(0, 300);
+        const headers = response.headers;
+        const scope = headers && typeof headers.get === 'function' ? headers.get('x-ratelimit-scope') : null;
+        const reason = `#${id} 429 body ${text}${scope ? ` scope ${scope}` : ''}`;
+        push(reason);
+        if (!lastReasons.has(reason.replace(/^#\d+ /, ''))) {
+            lastReasons.set(reason.replace(/^#\d+ /, ''), Date.now());
+            if (lastReasons.size > 20) lastReasons.delete(lastReasons.keys().next().value);
+            if (typeof module.exports.onNewReason === 'function') module.exports.onNewReason(reason);
+        }
+    }
+    catch (e) { /* trace only */ }
+}
+
 /* Wraps discord.js's makeRequest(url, init) so each HTTP request leaves a start and an end line. */
 function tracedRequest(makeRequest) {
     let next = 0;
@@ -57,6 +76,7 @@ function tracedRequest(makeRequest) {
             const response = await makeRequest(url, init);
             const status = response && response.status;
             push(`#${id} ${method} ${path} -> ${status} in ${Date.now() - started} ms`);
+            if (status === 429) await noteReason(id, response);
             const key = String(url);
             if (status === 429) {
                 const count = (tooMany.get(key) || 0) + 1;
@@ -90,6 +110,7 @@ function recent(count = 15, filter = null) {
 function _reset() {
     lines.length = 0;
     tooMany.clear();
+    lastReasons.clear();
 }
 
 module.exports = { attach, push, recent, tracedRequest, consecutive429, _reset, MAX_LINES };
