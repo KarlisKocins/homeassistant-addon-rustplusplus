@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.24.10 (2026-12-13)
+
+### Changed
+
+- **Discord's reason for refusing edits is logged.** Every message edit is answered with 429 even
+  after the bot was stopped for two hours, so it is not a short burst limit. The log now shows
+  Discord's own reason (error code and message, scope) once for each new reason, to pick the right
+  fix.
+
 ## v3.24.9 (2026-12-13)
 
 ### Fixed

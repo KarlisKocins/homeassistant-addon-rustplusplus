@@ -32,6 +32,8 @@ createMissingDirectories();
 
 const { DefaultRestOptions } = require('@discordjs/rest');
 const RestTrace = require('./src/util/restTrace.js');
+/* Each new 429 reason once in the log, e.g. Discord's error code for refused message edits. */
+RestTrace.onNewReason = (reason) => console.log(`RATELIMIT: Discord 429 reason: ${reason}`);
 
 /* Longest Discord rate limit wait before a request fails instead of hanging. */
 const MAX_DISCORD_WAIT_MS = 60 * 1000;
