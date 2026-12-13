@@ -146,7 +146,7 @@ module.exports = {
         return undefined;
     },
 
-    getMessageById: async function (guildId, channelId, messageId) {
+    getMessageById: async function (guildId, channelId, messageId, result = {}) {
         const guild = module.exports.getGuild(guildId);
 
         if (guild) {
@@ -159,8 +159,12 @@ module.exports = {
                     return message;
                 }
                 catch (e) {
+                    /* Only "Unknown Message" means the message is gone. Any other failure (429,
+                       network) says nothing about it, and posting a new one would duplicate it. */
+                    result.failed = !(e && e.code === 10008);
                     Client.client.log(Client.client.intlGet(null, 'errorCap'),
-                        Client.client.intlGet(null, 'couldNotFindMessage', { message: messageId }), 'error');
+                        Client.client.intlGet(null, 'couldNotFindMessage', { message: messageId }) +
+                        (result.failed ? ` (${e && e.name}: ${e && e.message})` : ''), 'error');
                 }
             }
         }

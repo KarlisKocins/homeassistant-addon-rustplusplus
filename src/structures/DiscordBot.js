@@ -27,6 +27,7 @@ const Battlemetrics = require('../structures/Battlemetrics');
 const Cctv = require('./Cctv');
 const Config = require('../../config');
 const ComponentsV2 = require('../discordTools/componentsV2.js');
+const EditCooldown = require('../util/editCooldown.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds.js');
 const DiscordTools = require('../discordTools/discordTools');
 const InstanceUtils = require('../util/instanceUtils.js');
@@ -544,13 +545,24 @@ class DiscordBot extends Discord.Client {
     }
 
     async messageEdit(message, content) {
+        /* Discord refused the last edit of this message with 429: leave it alone for a while
+           (util/editCooldown.js) instead of adding another refused request at every poll. */
+        if (EditCooldown.remaining(message.id) > 0) return undefined;
         try {
             if (ComponentsV2.wouldConvert(content) && !ComponentsV2.isV2Message(message) && message.channel) {
                 return await this.resendAsComponentsV2(message, content);
             }
-            return await message.edit(ComponentsV2.convert(content, { edit: true }));
+            const edited = await message.edit(ComponentsV2.convert(content, { edit: true }));
+            EditCooldown.succeeded(message.id);
+            return edited;
         }
         catch (e) {
+            if (e && e.name === 'RateLimitError') {
+                const wait = EditCooldown.refused(message.id);
+                this.log('RATELIMIT', `Edit of message ${message.id} in channel ${message.channelId} ` +
+                    `refused with 429; next try in ${Math.round(wait / 60000)} min.`, 'warn');
+                return undefined;
+            }
             this.log(this.intlGet(null, 'errorCap'),
                 this.intlGet(null, 'messageEditFailed', { error: e }), 'error');
         }
@@ -561,7 +573,12 @@ class DiscordBot extends Discord.Client {
     /* Post the payload as a new Components V2 message, then delete the old embed message. */
     async resendAsComponentsV2(message, content) {
         const sent = await message.channel.send(ComponentsV2.convert(content));
-        await message.delete().catch(() => { });
+        this.log('INFO', `Message ${message.id} in channel ${message.channelId} re-sent as Components V2 ` +
+            `(new message ${sent.id}).`);
+        await message.delete().catch((e) => {
+            this.log('WARNING', `Could not delete old message ${message.id} after re-sending it: ` +
+                `${e && e.message}`, 'warn');
+        });
         return sent;
     }
 
