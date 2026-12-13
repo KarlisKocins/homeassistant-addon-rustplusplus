@@ -35,6 +35,8 @@ const RestTrace = require('./src/util/restTrace.js');
 
 /* Longest Discord rate limit wait before a request fails instead of hanging. */
 const MAX_DISCORD_WAIT_MS = 60 * 1000;
+/* 429 answers in a row to the same request before it fails instead of being retried. */
+const MAX_REPEATED_429 = 3;
 
 const client = new DiscordBot({
     intents: [
@@ -56,6 +58,16 @@ const client = new DiscordBot({
            the connect sequence (which posts Discord messages) never finished, so polling never
            restarted. */
         rejectOnRateLimit: (data) => {
+            /* Discord can answer one request with 429 again and again (seen on edits of one message);
+               discord.js would retry it every second forever. */
+            const repeated = RestTrace.consecutive429(data.url);
+            if (repeated >= MAX_REPEATED_429) {
+                if (client && typeof client.log === 'function') {
+                    client.log('RATELIMIT', `Discord answered ${repeated} times in a row with 429: ` +
+                        `${String(data.method).toUpperCase()} ${data.route}; giving up on this request.`, 'warn');
+                }
+                return true;
+            }
             const waitMs = Math.max(data.retryAfter || 0, data.sublimitTimeout || 0, data.timeToReset || 0);
             if (waitMs >= 10000 && client && typeof client.log === 'function') {
                 client.log('RATELIMIT', `Discord makes us wait ${Math.round(waitMs / 1000)} s: ` +

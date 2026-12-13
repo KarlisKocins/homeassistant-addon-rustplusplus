@@ -26,6 +26,9 @@
 
 const MAX_LINES = 60;
 const lines = [];
+/* url -> 429 answers in a row. Dec 2026: Discord answered every edit of one message with 429 and
+   a ~1 s Retry-After, and discord.js retried it every second without end. */
+const tooMany = new Map();
 
 function push(text) {
     const time = new Date().toISOString().slice(11, 19);
@@ -52,7 +55,18 @@ function tracedRequest(makeRequest) {
         push(`#${id} ${method} ${path} start`);
         try {
             const response = await makeRequest(url, init);
-            push(`#${id} ${method} ${path} -> ${response && response.status} in ${Date.now() - started} ms`);
+            const status = response && response.status;
+            push(`#${id} ${method} ${path} -> ${status} in ${Date.now() - started} ms`);
+            const key = String(url);
+            if (status === 429) {
+                const count = (tooMany.get(key) || 0) + 1;
+                tooMany.delete(key);    /* re-insert: the map stays ordered by last use */
+                tooMany.set(key, count);
+                if (tooMany.size > 200) tooMany.delete(tooMany.keys().next().value);
+            }
+            else {
+                tooMany.delete(key);
+            }
             return response;
         }
         catch (e) {
@@ -60,6 +74,11 @@ function tracedRequest(makeRequest) {
             throw e;
         }
     };
+}
+
+/* How many 429 answers in a row the last requests to `url` got. */
+function consecutive429(url) {
+    return tooMany.get(String(url)) || 0;
 }
 
 /* The last `count` lines, oldest first, optionally only those that contain `filter`. */
@@ -70,6 +89,7 @@ function recent(count = 15, filter = null) {
 
 function _reset() {
     lines.length = 0;
+    tooMany.clear();
 }
 
-module.exports = { attach, push, recent, tracedRequest, _reset, MAX_LINES };
+module.exports = { attach, push, recent, tracedRequest, consecutive429, _reset, MAX_LINES };
