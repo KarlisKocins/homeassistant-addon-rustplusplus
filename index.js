@@ -32,6 +32,8 @@ createMissingDirectories();
 
 const { DefaultRestOptions } = require('@discordjs/rest');
 const RestTrace = require('./src/util/restTrace.js');
+/* Each new 429 reason once in the log, e.g. Discord's error code for refused message edits. */
+RestTrace.onNewReason = (reason) => console.log(`RATELIMIT: Discord 429 reason: ${reason}`);
 
 /* Longest Discord rate limit wait before a request fails instead of hanging. */
 const MAX_DISCORD_WAIT_MS = 60 * 1000;
@@ -63,8 +65,11 @@ const client = new DiscordBot({
             const repeated = RestTrace.consecutive429(data.url);
             if (repeated >= MAX_REPEATED_429) {
                 if (client && typeof client.log === 'function') {
+                    const path = String(data.url || '').replace(/^https?:\/\/[^/]+\/api\/v\d+/, '');
                     client.log('RATELIMIT', `Discord answered ${repeated} times in a row with 429: ` +
-                        `${String(data.method).toUpperCase()} ${data.route}; giving up on this request.`, 'warn');
+                        `${String(data.method).toUpperCase()} ${path || data.route}; retry after ` +
+                        `${data.retryAfter} ms, scope ${data.scope}, global ${Boolean(data.global)}, ` +
+                        `limit ${data.limit}, bucket ${data.hash}; giving up on this request.`, 'warn');
                 }
                 return true;
             }

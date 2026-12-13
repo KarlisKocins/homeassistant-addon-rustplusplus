@@ -52,8 +52,13 @@ module.exports = {
         }
 
         trace.step = 'Discord fetch message';
-        let message = messageId !== null ?
-            await DiscordTools.getMessageById(guildId, channelId, messageId) : undefined;
+        const fetched = {};
+        let message = messageId !== null && messageId !== undefined ?
+            await DiscordTools.getMessageById(guildId, channelId, messageId, fetched) : undefined;
+        if (fetched.failed) {
+            /* Could not read the message (not "it was deleted"): keep it, try again later. */
+            return undefined;
+        }
 
         if (message !== undefined) {
             trace.step = 'Discord edit message';
@@ -69,6 +74,9 @@ module.exports = {
             }
 
             trace.step = 'Discord send message';
+            if (messageId) {
+                Client.client.log('INFO', `Message ${messageId} in channel ${channelId} is gone; posting it again.`);
+            }
             return await Client.client.messageSend(channel, content);
         }
     },
