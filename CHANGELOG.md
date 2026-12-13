@@ -12,6 +12,19 @@
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
 
+## v3.24.11 (2026-12-13)
+
+### Fixed
+
+- **The 3.24.10 back-off never kicked in.** discord.js names its error
+  `RateLimitError[/channels/:id/messages/:id]`, not `RateLimitError`, so a refused edit was still
+  retried every few seconds. A refused message is now left alone for 2 minutes, then 4, 8 ... 30.
+
+### Changed
+
+- The back-off log line says which code edited the message, to find what edits one message every
+  few seconds (Discord answered with a per-message "shared" limit of 5).
+
 ## v3.24.10 (2026-12-13)
 
 ### Fixed
