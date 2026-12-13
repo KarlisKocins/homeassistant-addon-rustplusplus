@@ -41,6 +41,7 @@ const devicePanelTimers = new Map();
 const devicePanelSignatures = new Map();
 
 /* guild:server:entity -> fingerprint of the storage monitor message as last sent. */
+const storageEditThrottle = require('../util/editThrottle.js').create(60 * 1000);
 const storageMessageShown = new Map();
 
 module.exports = {
@@ -252,6 +253,19 @@ module.exports = {
         if (!interaction && entity.messageId && storageMessageShown.get(key) === fingerprint) {
             trace.step = 'unchanged';
             return;
+        }
+        /* Rust+ sends a Tool Cupboard update every time upkeep is taken from it, several a second at
+           times (Dec 2026: Discord refused the resulting edits with 429). Edit a message at most once
+           a minute; a call inside that minute leaves one catch-up edit for the end of it. */
+        if (!interaction && entity.messageId) {
+            const wait = storageEditThrottle.wait(key);
+            if (wait > 0) {
+                trace.step = 'throttled';
+                storageEditThrottle.later(key, wait, () => module.exports
+                    .sendStorageMonitorMessage(guildId, serverId, entityId).catch(() => { }));
+                return;
+            }
+            storageEditThrottle.started(key);
         }
 
         trace.step = 'card picture';
