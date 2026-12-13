@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.24.9 (2026-12-13)
+
+### Fixed
+
+- **Messages were reposted again and again (3.24.8).** Discord answered every message edit with
+  429, not only the Tool Cupboard message, so reposting a refused message as a new one only made a
+  new message that was refused too, and the bot reposted messages every few seconds. The repost is
+  removed. A request that gets 429 three times in a row still fails instead of hanging, and the
+  message stays as it was until a later edit goes through.
+
 ## v3.24.8 (2026-12-13)
 
 ### Fixed
