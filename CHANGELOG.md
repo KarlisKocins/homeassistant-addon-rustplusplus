@@ -12,6 +12,16 @@
   out and when it is back. Destroyed, unpaired or silent devices and a server that is not answering never
   count as an outage. See *Base power* in the docs.
 
+## v3.24.12 (2026-12-13)
+
+### Fixed
+
+- **Real cause of the refused Tool Cupboard edits.** The 3.24.11 log showed who edits it: Rust+
+  sends a Tool Cupboard update every time upkeep is taken, sometimes several a second, and the bot
+  edited the Discord message for each one. Discord allows 5 edits of one message per 5 seconds, so
+  it refused them. A storage monitor message is now edited at most once a minute; updates inside
+  that minute are shown together in one edit at its end. Button presses still update it at once.
+
 ## v3.24.11 (2026-12-13)
 
 ### Fixed
