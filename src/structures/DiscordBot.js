@@ -557,10 +557,16 @@ class DiscordBot extends Discord.Client {
             return edited;
         }
         catch (e) {
-            if (e && e.name === 'RateLimitError') {
+            /* discord.js names it "RateLimitError[/channels/:id/messages/:id]". */
+            if (e && /^RateLimitError/.test(`${e.name}`)) {
                 const wait = EditCooldown.refused(message.id);
+                /* Who edits it: the first frames outside discord.js, to find what edits too often. */
+                const caller = `${new Error().stack}`.split('\n').slice(2)
+                    .filter(line => !/node_modules|node:internal/.test(line)).slice(0, 4)
+                    .map(line => line.trim().replace(/^at /, '').replace(/\(?\/[^ ]*\/(src\/[^)]*)\)?/, '$1'))
+                    .join(' < ');
                 this.log('RATELIMIT', `Edit of message ${message.id} in channel ${message.channelId} ` +
-                    `refused with 429; next try in ${Math.round(wait / 60000)} min.`, 'warn');
+                    `refused with 429; next try in ${Math.round(wait / 60000)} min. Edited from: ${caller}`, 'warn');
                 return undefined;
             }
             this.log(this.intlGet(null, 'errorCap'),
