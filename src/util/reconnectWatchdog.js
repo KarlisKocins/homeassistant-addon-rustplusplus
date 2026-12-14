@@ -97,8 +97,18 @@ function stallCheck(client, now = Date.now(), exit = (code) => process.exit(code
             return true;
         }
     };
-    const activeGuilds = Object.keys(client.activeRustplusInstances || {})
-        .filter(guildId => client.activeRustplusInstances[guildId] === true && !blocked(guildId));
+    const activeGuilds = [];
+    for (const guildId of Object.keys(client.activeRustplusInstances || {})) {
+        if (client.activeRustplusInstances[guildId] !== true) continue;
+        if (blocked(guildId)) {
+            /* The 10 minutes start when the token works again, not at the last poll before it was
+               refused (2026-12-14: a renewed token reconnected and the bot restarted 2 s later). */
+            if (!client.lastPollOkAt) client.lastPollOkAt = {};
+            client.lastPollOkAt[guildId] = now;
+            continue;
+        }
+        activeGuilds.push(guildId);
+    }
     const guilds = stalled({
         activeGuilds: activeGuilds,
         lastPollOkAt: client.lastPollOkAt || {},
