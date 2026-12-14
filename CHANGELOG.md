@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.24.14 (2026-12-14)
+
+### Fixed
+
+- **A refused Rust+ token is replaced at once.** On 14 Dec the relay refused the token at 09:27 and
+  the bot stayed offline until the hourly renewal check at 10:01. With automatic renewal on, the
+  bot now gets a new token the moment the relay refuses one, and only tells you when that fails.
+- **No restart right after the token works again.** The "no update for 10 minutes" restart counted
+  the time the token was blocked, so the bot restarted 2 seconds after reconnecting with the new
+  token. That time no longer counts.
+
 ## v3.24.12 (2026-12-13)
 
 ### Fixed

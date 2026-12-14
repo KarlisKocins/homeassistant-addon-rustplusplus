@@ -222,3 +222,12 @@ test('request-supplied account ids cannot reach Object.prototype', () => {
     assert.strictEqual(AuthTokens.getAccountHealth(GUILD, '__proto__').status, 'missing');
     assert.strictEqual(({}).rustplus_auth_token, undefined);
 });
+
+test('a refused token is renewed at once when automatic renewal is on', async () => {
+    const AuthTokens = require('../src/util/authTokens.js');
+    const calls = [];
+    const client = { log: () => { }, intlGet: () => 'x', getInstance: () => ({}) };
+    await AuthTokens.onRelayBlocked(client, 'g', '7656', { relayReason: 'rejected' },
+        { renewAccount: async (...args) => { calls.push(args.slice(1)); return 'renewed'; } });
+    assert.deepStrictEqual(calls, [['g', '7656']]);
+});
