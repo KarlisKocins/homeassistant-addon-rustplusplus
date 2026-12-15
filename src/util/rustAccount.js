@@ -18,6 +18,7 @@ const Crypto = require('node:crypto');
 const AuthTokens = require('./authTokens.js');
 const InstanceUtils = require('./instanceUtils.js');
 const RustRelay = require('./rustRelay.js');
+const FacepunchGuard = require('./facepunchGuard.js');
 
 /* Public identifiers of the Rust+ Android app, as used by rustplus.js and the credential app. */
 const RUST_FCM = {
@@ -91,6 +92,19 @@ async function registerPushDevice(authToken, deps = {}) {
     and the bot drops accounts whose member left). Returns { ok, created, steamId, expiresAt } or
     { ok: false, error }.
 */
+/* The real guard, unless a test stubs the network without passing one. */
+function guardFor(deps) {
+    return deps.guard || (deps.http ? null : FacepunchGuard);
+}
+
+/* What to tell the owner when Facepunch answered 423 Locked. */
+function lockedText(steamId, until) {
+    return `Facepunch has locked Rust+ for Steam account ${steamId} (HTTP 423). This happens after several ` +
+        'Rust+ logins or token requests in a short time. Logging in again can keep the lock going, so wait ' +
+        `until at least ${FacepunchGuard.formatTime(until)} and check first that the Rust+ phone app can turn ` +
+        'on notifications again.';
+}
+
 async function addOrRefreshAccount(client, guildId, found, discordUserId, deps = {}) {
     const steamId = found && found.steamId;
     const validated = AuthTokens.validateAuthToken(steamId, found && found.token);
@@ -113,6 +127,11 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     }
     catch (e) {
         const status = e && e.response ? e.response.status : null;
+        if (FacepunchGuard.isLockError(e)) {
+            const guard = guardFor(deps);
+            const until = guard ? guard.markLocked(steamId) : Date.now() + FacepunchGuard.LOCK_MS;
+            return { ok: false, locked: true, error: lockedText(steamId, until) };
+        }
         return {
             ok: false,
             error: `Could not register for Rust+ notifications${status ? ` (HTTP ${status})` : ''}: ${e.message}`
@@ -160,10 +179,23 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     notifications. Never throws; returns true when the device was registered.
 */
 async function refreshPushRegistration(client, guildId, steamId, deps = {}) {
+    const guard = guardFor(deps);
     try {
         const credentials = InstanceUtils.readCredentialsFile(guildId);
         const account = credentials && Object.hasOwn(credentials, steamId) ? credentials[steamId] : null;
         if (!account || !account.rustplus_auth_token) return false;
+
+        /* At most once a day, and never while Facepunch has the account locked. */
+        if (guard) {
+            const allowed = guard.mayRegisterPush(steamId);
+            if (!allowed.ok) {
+                client.log(client.intlGet(null, 'infoCap'), `Rust+ notifications of ${steamId} not registered again: ` +
+                    (allowed.reason === 'locked' ? 'Facepunch locked Rust+ for this account' : 'done recently') +
+                    `, next try after ${guard.formatTime(allowed.until)}.`);
+                return false;
+            }
+            guard.markPushRequest(steamId);
+        }
 
         const gcm = await registerPushDevice(account.rustplus_auth_token, deps);
 
@@ -179,6 +211,11 @@ async function refreshPushRegistration(client, guildId, steamId, deps = {}) {
     }
     catch (e) {
         const status = e && e.response ? e.response.status : null;
+        if (FacepunchGuard.isLockError(e)) {
+            const until = guard ? guard.markLocked(steamId) : Date.now() + FacepunchGuard.LOCK_MS;
+            client.log(client.intlGet(null, 'warningCap'), lockedText(steamId, until), 'warn');
+            return false;
+        }
         client.log(client.intlGet(null, 'warningCap'),
             `Could not register Rust+ notifications of ${steamId} again${status ? ` (HTTP ${status})` : ''}: ` +
             `${e && e.message}`, 'warn');

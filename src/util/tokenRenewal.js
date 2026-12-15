@@ -15,6 +15,7 @@
 
 const InstanceUtils = require('./instanceUtils.js');
 const RustRelay = require('./rustRelay.js');
+const FacepunchGuard = require('./facepunchGuard.js');
 
 /* Renew once the Rust+ token has less than this left (the expiry warning starts at 3 days). */
 const RENEW_BEFORE_MS = 4 * 24 * 60 * 60 * 1000;
@@ -154,6 +155,22 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
     if (!due) return 'skipped';
     if (credential.steam_refresh_token_retry_at && credential.steam_refresh_token_retry_at > now) return 'skipped';
 
+    /* Facepunch locks Rust+ for an account that asks for tokens often (Dec 2026): renew at most
+       once per FacepunchGuard.TOKEN_GAP_MS, and not at all while the account is locked. Tests
+       that stub renew skip the guard unless they pass one. */
+    const guard = deps.guard || (deps.renew ? null : FacepunchGuard);
+    if (guard) {
+        const allowed = guard.mayRenewToken(steamId, now);
+        if (!allowed.ok) {
+            if (allowed.reason === 'locked') {
+                client.log(client.intlGet(null, 'warningCap'), `Rust+ token of ${steamId} not renewed: Facepunch ` +
+                    `locked Rust+ for this account, next try after ${guard.formatTime(allowed.until)}.`, 'warn');
+            }
+            return 'skipped';
+        }
+        guard.markTokenRequest(steamId, now);
+    }
+
     const renew = deps.renew || ((refreshToken) => require('./rustLogin.js').renewWithRefreshToken(refreshToken));
     const saveAuthToken = deps.saveAuthToken || require('./authTokens.js').saveAuthToken;
 
@@ -216,6 +233,7 @@ async function renewDueTokens(client, deps = {}) {
 
 module.exports = {
     RENEW_BEFORE_MS,
+    RETRY_AFTER_MS,
     parseSteamRefreshToken,
     redact,
     enable,
