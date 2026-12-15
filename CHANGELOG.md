@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.24.16 (2026-12-15)
+
+### Fixed
+
+- **Pairing and alerts stopped reaching the bot after Facepunch dropped the Rust+ sign-in.** On
+  15 Dec the game showed "Install and sign in to the Rust+ app" and pairing said "Failed to send the
+  push notification". A new token alone did not bring the bot's notifications back. Now, whenever
+  the bot gets a new token (automatic renewal, `/credentials login` or the WebUI), it also signs its
+  notification device up with Facepunch again and restarts its listener.
+
 ## v3.24.15 (2026-12-15)
 
 ### Fixed
