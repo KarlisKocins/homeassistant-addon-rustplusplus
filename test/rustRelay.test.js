@@ -241,7 +241,7 @@ test('reconnectDelayMs doubles per consecutive failure up to a cap', () => {
     assert.strictEqual(RustRelay.reconnectDelayMs(15000, 1), 15000);
     assert.strictEqual(RustRelay.reconnectDelayMs(15000, 2), 30000);
     assert.strictEqual(RustRelay.reconnectDelayMs(15000, 4), 120000);
-    assert.strictEqual(RustRelay.reconnectDelayMs(15000, 50), 300000);
+    assert.strictEqual(RustRelay.reconnectDelayMs(15000, 50), 1800000);
     assert.strictEqual(RustRelay.reconnectDelayMs('15000', 3), 60000, 'env values arrive as strings');
     assert.strictEqual(RustRelay.reconnectDelayMs(undefined, 1), 15000);
 });
