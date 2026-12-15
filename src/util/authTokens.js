@@ -222,18 +222,28 @@ async function notifyOwner(client, guildId, steamId, kind) {
 }
 
 /* A connection stopped because the relay needs a token that is missing, expired or rejected. */
+const RENEW_ON_REJECT_GAP_MS = 30 * 60 * 1000;
+const lastRenewOnReject = new Map();
+
 async function onRelayBlocked(client, guildId, steamId, error, deps = {}) {
     publishAccountHealth(guildId, steamId);
 
     /* With automatic renewal on, get a new token now instead of at the next hourly check
        (2026-12-14: the relay refused the token at 09:27 and the bot waited 34 minutes). Saving it
        clears the block and reconnects, so the owner is only told when that does not work. */
-    const renew = deps.renewAccount || require('./tokenRenewal.js').renewAccount;
-    try {
-        if (await renew(client, guildId, steamId) === 'renewed') return;
-    }
-    catch (e) {
-        /* fall through to the notice */
+    /* At most once per RENEW_ON_REJECT_GAP_MS: on 2026-12-15 the relay refused every fresh token
+       too, and renewing on each refusal asked Steam for ~200 tokens in a minute until it refused. */
+    const key = `${guildId}:${steamId}`;
+    const now = deps.now ? deps.now() : Date.now();
+    if (!(lastRenewOnReject.get(key) > now - RENEW_ON_REJECT_GAP_MS)) {
+        lastRenewOnReject.set(key, now);
+        const renew = deps.renewAccount || require('./tokenRenewal.js').renewAccount;
+        try {
+            if (await renew(client, guildId, steamId) === 'renewed') return;
+        }
+        catch (e) {
+            /* fall through to the notice */
+        }
     }
 
     let kind = 'rejected';

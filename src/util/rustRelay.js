@@ -393,6 +393,15 @@ function chooseTransport({ relay, serverIp, state, now = Date.now() }) {
     return { mode: 'relay', reason: 'relay server id and token present' };
 }
 
+/* Issued in the last FRESH_TOKEN_MS: a 403 for it points at the relay, not at the token. */
+const FRESH_TOKEN_MS = 30 * 60 * 1000;
+function isFreshToken(relay, now = Date.now()) {
+    const parsed = relay && relay.authToken ? parseAuthToken(relay.authToken) : null;
+    const issuedAt = parsed && parsed.issuedAt ? parsed.issuedAt * 1000 : 0;
+    const expiresAt = relay && relay.expiresAt ? relay.expiresAt * 1000 : Infinity;
+    return issuedAt > now - FRESH_TOKEN_MS && expiresAt > now;
+}
+
 /* 'auth' only for evidence that the token is the problem: expired locally, or the relay answered
    the upgrade with 401/403. Everything else (DNS, timeouts, 5xx, resets) is transient. */
 function classifyFailure(error, relay, now = Date.now()) {
@@ -447,6 +456,7 @@ module.exports = {
     resetConnectionState,
     chooseTransport,
     classifyFailure,
+    isFreshToken,
     buildRelayUrl,
     relaySubprotocols
 };
