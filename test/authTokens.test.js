@@ -231,3 +231,18 @@ test('a refused token is renewed at once when automatic renewal is on', async ()
         { renewAccount: async (...args) => { calls.push(args.slice(1)); return 'renewed'; } });
     assert.deepStrictEqual(calls, [['g', '7656']]);
 });
+
+test('a refused token is renewed at most once per 30 minutes', async () => {
+    const AuthTokens = require('../src/util/authTokens.js');
+    let renewals = 0;
+    let t = 1000000000;
+    const client = { log: () => { }, intlGet: () => 'x', getInstance: () => ({}) };
+    const deps = { now: () => t, renewAccount: async () => { renewals++; return 'renewed'; } };
+    await AuthTokens.onRelayBlocked(client, 'g2', '7657', { relayReason: 'rejected' }, deps);
+    t += 5000;
+    await AuthTokens.onRelayBlocked(client, 'g2', '7657', { relayReason: 'rejected' }, { ...deps, renewAccount: async () => { renewals++; return 'renewed'; } }).catch(() => { });
+    assert.strictEqual(renewals, 1);
+    t += 31 * 60 * 1000;
+    await AuthTokens.onRelayBlocked(client, 'g2', '7657', { relayReason: 'rejected' }, deps);
+    assert.strictEqual(renewals, 2);
+});
