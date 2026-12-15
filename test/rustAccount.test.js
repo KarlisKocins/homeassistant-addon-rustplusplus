@@ -115,17 +115,31 @@ test('a second account joins as a non-hoster', async () => {
     assert.deepStrictEqual(deps.listeners, [{ steamId: STEAM_ID, isHoster: false, prevHoster: '76561198000000009' }]);
 });
 
-test('an account that is already registered only gets its new token', async () => {
+test('an account that is already registered gets its new token and its push device signed up again', async () => {
     files[GUILD] = JSON.stringify({ hoster: STEAM_ID, [STEAM_ID]: { gcm: { android_id: 'old' }, discord_user_id: MEMBER } });
     const token = makeToken();
     const deps = fakeDeps();
     const result = await RustAccount.addOrRefreshAccount(fakeClient, GUILD, { token, steamId: STEAM_ID }, MEMBER, deps);
     assert.strictEqual(result.ok, true);
     assert.strictEqual(result.created, false);
-    assert.strictEqual(deps.posts.length, 0, 'no new push device');
+    const push = deps.posts.find(p => p.url === PUSH_URL);
+    assert.strictEqual(push.body.AuthToken, token);
+    const credentials = JSON.parse(files[GUILD]);
+    assert.deepStrictEqual(credentials[STEAM_ID].gcm, { android_id: '5555555555555555555', security_token: '777' });
+    assert.strictEqual(credentials[STEAM_ID].rustplus_auth_token, token);
+    assert.deepStrictEqual(deps.listeners, [{ steamId: STEAM_ID, isHoster: true, prevHoster: null }]);
+});
+
+test('a failed push sign-up keeps the old device and the new token', async () => {
+    files[GUILD] = JSON.stringify({ hoster: STEAM_ID, [STEAM_ID]: { gcm: { android_id: 'old' }, discord_user_id: MEMBER } });
+    const token = makeToken();
+    const deps = fakeDeps({ pushStatus: 500 });
+    const result = await RustAccount.addOrRefreshAccount(fakeClient, GUILD, { token, steamId: STEAM_ID }, MEMBER, deps);
+    assert.strictEqual(result.ok, true);
     const credentials = JSON.parse(files[GUILD]);
     assert.strictEqual(credentials[STEAM_ID].gcm.android_id, 'old');
     assert.strictEqual(credentials[STEAM_ID].rustplus_auth_token, token);
+    assert.deepStrictEqual(deps.listeners, []);
 });
 
 test('nothing is stored when Facepunch refuses the push registration', async () => {
