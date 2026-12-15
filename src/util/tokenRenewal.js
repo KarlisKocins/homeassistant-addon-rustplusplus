@@ -171,6 +171,8 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
             InstanceUtils.writeCredentialsFile(guildId, fresh);
         }
         client.log(client.intlGet(null, 'infoCap'), `Rust+ token of ${steamId} renewed automatically.`);
+        /* A new sign-in can leave the old push sign-up behind: register the bot's device again. */
+        if (!deps.renew) await require('./rustAccount.js').refreshPushRegistration(client, guildId, steamId);
         return 'renewed';
     }
     catch (e) {

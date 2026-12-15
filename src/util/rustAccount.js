@@ -99,6 +99,7 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     const credentials = InstanceUtils.readCredentialsFile(guildId);
     if (Object.hasOwn(credentials, steamId)) {
         const saved = AuthTokens.saveAuthToken(client, guildId, steamId, validated.token);
+        if (saved.ok) await refreshPushRegistration(client, guildId, steamId, deps);
         return saved.ok ? { ok: true, created: false, steamId, expiresAt: saved.expiresAt } : saved;
     }
 
@@ -151,4 +152,38 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     return { ok: true, created: true, steamId, expiresAt: validated.expiresAt };
 }
 
-module.exports = { addOrRefreshAccount, registerPushDevice, RUST_FCM };
+/*
+    Sign the bot's push device up with Facepunch again for an account that already exists, with its
+    current token, and restart its listener on the new device. Dec 2026: Facepunch dropped every
+    Rust+ sign-in of the account (the game showed "Install and sign in to the Rust+ app" and pairing
+    said "Failed to send the push notification"); refreshing only the token left the bot without
+    notifications. Never throws; returns true when the device was registered.
+*/
+async function refreshPushRegistration(client, guildId, steamId, deps = {}) {
+    try {
+        const credentials = InstanceUtils.readCredentialsFile(guildId);
+        const account = credentials && Object.hasOwn(credentials, steamId) ? credentials[steamId] : null;
+        if (!account || !account.rustplus_auth_token) return false;
+
+        const gcm = await registerPushDevice(account.rustplus_auth_token, deps);
+
+        const latest = InstanceUtils.readCredentialsFile(guildId);
+        if (!Object.hasOwn(latest, steamId)) return false;
+        latest[steamId].gcm = { android_id: gcm.androidId, security_token: gcm.securityToken };
+        InstanceUtils.writeCredentialsFile(guildId, latest);
+
+        const isHoster = latest.hoster === steamId;
+        (deps.startListeners || defaultStartListeners)(client, guildId, steamId, isHoster, null);
+        client.log(client.intlGet(null, 'infoCap'), `Rust+ notifications of ${steamId} registered again.`);
+        return true;
+    }
+    catch (e) {
+        const status = e && e.response ? e.response.status : null;
+        client.log(client.intlGet(null, 'warningCap'),
+            `Could not register Rust+ notifications of ${steamId} again${status ? ` (HTTP ${status})` : ''}: ` +
+            `${e && e.message}`, 'warn');
+        return false;
+    }
+}
+
+module.exports = { addOrRefreshAccount, registerPushDevice, refreshPushRegistration, RUST_FCM };
