@@ -70,10 +70,13 @@ module.exports = {
         rustplus.pollStartedAt = Date.now();
         rustplus.pollStep = 'start';
         try {
-            await module.exports.poll(rustplus, client);
-            /* Seen by the stall check in util/reconnectWatchdog.js. */
-            if (!client.lastPollOkAt) client.lastPollOkAt = {};
-            client.lastPollOkAt[rustplus.guildId] = Date.now();
+            /* Seen by the stall check in util/reconnectWatchdog.js. Only a poll that got every
+               answer counts: on 2026-12-15 every request timed out for 35 minutes and the bot
+               never restarted, because a poll that gave up early still counted as finished. */
+            if (await module.exports.poll(rustplus, client) === true) {
+                if (!client.lastPollOkAt) client.lastPollOkAt = {};
+                client.lastPollOkAt[rustplus.guildId] = Date.now();
+            }
         }
         finally {
             /* A poll that was given up must not clear the flag of the one running now. */
@@ -120,6 +123,7 @@ module.exports = {
 
         await module.exports.handlers(rustplus, client, info, mapMarkers, teamInfo, time);
         rustplus.isFirstPoll = false;
+        return true;
     },
 
     handlers: async function (rustplus, client, info, mapMarkers, teamInfo, time) {

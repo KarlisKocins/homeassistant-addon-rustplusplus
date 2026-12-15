@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.24.15 (2026-12-14)
+## v3.24.16 (2026-12-15)
 
 ### Fixed
 
@@ -8,6 +8,19 @@
   #storage-monitors. When the bot connects, it keeps the current card of each storage monitor and
   deletes the other copies it posted. Only the bot's own storage monitor cards are touched; alerts
   and other messages stay.
+
+## v3.24.15 (2026-12-15)
+
+### Fixed
+
+- **Token renewal storm (3.24.14).** On 15 Dec the Rust+ relay refused even brand-new tokens, and
+  3.24.14 renewed the token on every refusal: about 200 new tokens in a minute until Steam refused
+  (InvalidParam) and renewal paused for 6 hours. Renewal on a refusal now runs at most once per
+  30 minutes, and a token issued in the last 30 minutes that the relay refuses is treated as a
+  relay problem: the bot keeps retrying the connection with growing pauses instead of giving up.
+- **A dead connection was never restarted.** When every Rust+ request timed out, each poll gave up
+  early but still counted as finished, so the "no update for 10 minutes" restart never came (the
+  bot sat 35 minutes with no updates). Only a poll that gets every answer counts now.
 
 ## v3.24.14 (2026-12-14)
 

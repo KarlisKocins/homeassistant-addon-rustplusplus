@@ -168,7 +168,9 @@ class RelayRustPlus extends RustPlusLib {
             });
 
             websocket.on('error', (e) => {
-                if (!opened && RustRelay.classifyFailure(e, relay) === 'auth') {
+                /* A token issued minutes ago that the relay refuses is not the token's fault (seen on
+                   2026-12-15: fresh tokens got 403 for hours). Retry later like any other failure. */
+                if (!opened && RustRelay.classifyFailure(e, relay) === 'auth' && !RustRelay.isFreshToken(relay)) {
                     e.relayAuth = true;
                     e.relayReason = 'rejected';
                     RustRelay.markAuthBlocked(key, 'rejected');
