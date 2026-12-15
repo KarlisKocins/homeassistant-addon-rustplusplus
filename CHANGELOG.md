@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.24.17 (2026-12-16)
+
+### Changed
+
+- **The bot contacts Facepunch as rarely as it can.** Since 14 Dec Facepunch locks Rust+ for a
+  Steam account that asks for tokens often (HTTP 423 "Locked" on the push sign-up; the phone app
+  then can't turn on notifications either), and nobody knows for how long.
+  - After a 423 the account counts as locked for 24 hours: no automatic token renewal and no push
+    sign-up until then. `/credentials login` and the WebUI now say the account is locked and until
+    when, instead of only "HTTP 423".
+  - Automatic token renewal runs at most once per 12 hours per account (also when the relay refuses
+    the token; that renewal was once per 30 minutes, now once per 6 hours).
+  - The bot's push device is signed up again at most once a day per account.
+  - Reconnect attempts back off up to 30 minutes between tries (was 5 minutes).
+  - After the add-on restarted itself because Rust+ stopped answering, the next such restart waits
+    1 hour instead of 10 minutes (for 3 hours).
+  - These times are kept in `instances/facepunch-guard.json`, so a restart does not reset them.
+
 ## v3.24.16 (2026-12-15)
 
 ### Fixed
