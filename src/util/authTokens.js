@@ -222,7 +222,7 @@ async function notifyOwner(client, guildId, steamId, kind) {
 }
 
 /* A connection stopped because the relay needs a token that is missing, expired or rejected. */
-const RENEW_ON_REJECT_GAP_MS = 30 * 60 * 1000;
+const RENEW_ON_REJECT_GAP_MS = 6 * 60 * 60 * 1000;
 const lastRenewOnReject = new Map();
 
 async function onRelayBlocked(client, guildId, steamId, error, deps = {}) {
@@ -232,7 +232,8 @@ async function onRelayBlocked(client, guildId, steamId, error, deps = {}) {
        (2026-12-14: the relay refused the token at 09:27 and the bot waited 34 minutes). Saving it
        clears the block and reconnects, so the owner is only told when that does not work. */
     /* At most once per RENEW_ON_REJECT_GAP_MS: on 2026-12-15 the relay refused every fresh token
-       too, and renewing on each refusal asked Steam for ~200 tokens in a minute until it refused. */
+       too, and renewing on each refusal asked Steam for ~200 tokens in a minute until it refused.
+       Since then Facepunch locks Rust+ for accounts that ask for tokens often, so 6 hours. */
     const key = `${guildId}:${steamId}`;
     const now = deps.now ? deps.now() : Date.now();
     if (!(lastRenewOnReject.get(key) > now - RENEW_ON_REJECT_GAP_MS)) {

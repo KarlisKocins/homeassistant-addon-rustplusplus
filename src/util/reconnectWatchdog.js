@@ -70,6 +70,10 @@ function check(client, now = Date.now()) {
     recover that, so the process exits and the Home Assistant Supervisor starts it again.
 */
 const STALL_MS = 10 * 60 * 1000;
+/* After a restart for a stall, the next one waits this long: when Facepunch's side is the problem
+   a restart does not help, and every restart is one more relay connection. */
+const STALL_AGAIN_MS = 60 * 60 * 1000;
+const STALL_AGAIN_WITHIN_MS = 3 * 60 * 60 * 1000;
 
 /* Pure decision. Returns the guild ids that stalled. */
 function stalled({ activeGuilds, lastPollOkAt, startedAt, now, stallMs = STALL_MS }) {
@@ -81,8 +85,12 @@ function stalled({ activeGuilds, lastPollOkAt, startedAt, now, stallMs = STALL_M
     return out;
 }
 
-function stallCheck(client, now = Date.now(), exit = (code) => process.exit(code)) {
+function stallCheck(client, now = Date.now(), exit = null, guard = undefined) {
+    if (guard === undefined) guard = exit ? null : require('./facepunchGuard.js');
+    if (!exit) exit = (code) => process.exit(code);
     if (!client.watchdogStartedAt) client.watchdogStartedAt = now;
+    const lastRestart = guard ? guard.lastStallRestartAt() : 0;
+    const stallMs = lastRestart && now - lastRestart < STALL_AGAIN_WITHIN_MS ? STALL_AGAIN_MS : STALL_MS;
     /* A rejected or expired Rust+ token can't be fixed by a restart. */
     const blocked = (guildId) => {
         try {
@@ -113,11 +121,13 @@ function stallCheck(client, now = Date.now(), exit = (code) => process.exit(code
         activeGuilds: activeGuilds,
         lastPollOkAt: client.lastPollOkAt || {},
         startedAt: client.watchdogStartedAt,
-        now: now
+        now: now,
+        stallMs: stallMs
     });
     if (guilds.length === 0) return false;
+    if (guard) guard.markStallRestart(now);
     client.log(client.intlGet(null, 'errorCap'),
-        `No Rust+ update finished for ${Math.round(STALL_MS / 60000)} minutes (guild ${guilds.join(', ')}). ` +
+        `No Rust+ update finished for ${Math.round(stallMs / 60000)} minutes (guild ${guilds.join(', ')}). ` +
         'Restarting the add-on to recover.', 'error');
     setTimeout(() => exit(1), 2000);
     return true;
@@ -137,4 +147,4 @@ function start(client) {
     if (typeof client.reconnectWatchdog.unref === 'function') client.reconnectWatchdog.unref();
 }
 
-module.exports = { decide, check, start, stalled, stallCheck, CHECK_INTERVAL_MS, GRACE_MS, STALL_MS };
+module.exports = { decide, check, start, stalled, stallCheck, CHECK_INTERVAL_MS, GRACE_MS, STALL_MS, STALL_AGAIN_MS };

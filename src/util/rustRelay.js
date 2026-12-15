@@ -414,7 +414,8 @@ function classifyFailure(error, relay, now = Date.now()) {
 
 /* Delay before the next attempt: the configured interval for the first retry, doubling with every
    further consecutive failure up to a cap, so a relay that keeps closing is not hammered. */
-function reconnectDelayMs(baseMs, failures, capMs = 5 * 60 * 1000) {
+/* Capped at 30 minutes: every attempt is a request to Facepunch's relay. */
+function reconnectDelayMs(baseMs, failures, capMs = 30 * 60 * 1000) {
     const base = Number(baseMs) > 0 ? Number(baseMs) : 15000;
     const doublings = Math.min(Math.max(0, failures - 1), 10);
     return Math.min(Math.max(capMs, base), base * Math.pow(2, doublings));
