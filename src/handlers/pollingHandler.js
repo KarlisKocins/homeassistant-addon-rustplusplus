@@ -150,6 +150,8 @@ module.exports = {
         await StorageMonitorHandler.handler(rustplus, client);
         rustplus.pollStep = 'alarms';
         await SmartAlarmHandler.handler(rustplus, client);
+        rustplus.pollStep = 'basePower';
+        await require('./basePowerHandler.js').handler(rustplus, client);
         rustplus.pollStep = 'alarmTriggers';
         await require('./alarmTriggerHandler.js').tick(rustplus, client);
         rustplus.pollStep = 'homeAssistant';

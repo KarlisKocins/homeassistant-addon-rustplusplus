@@ -42,6 +42,7 @@ test('roles: longer suffixes win over shorter ones', () => {
     assert.strictEqual(HaDashboard.roleOf(entry('sensor.x', 'rustplus_a_team_online')), 'teamOnline');
     assert.strictEqual(HaDashboard.roleOf(entry('sensor.x', 'rustplus_a_team_7656')), 'teammate');
     assert.strictEqual(HaDashboard.roleOf(entry('binary_sensor.x', 'rustplus_a_77')), 'alarm');
+    assert.strictEqual(HaDashboard.roleOf(entry('binary_sensor.x', 'rustplus_a_base_power')), 'basePower');
 });
 
 test('entities are grouped per Rust server, without accounts, other integrations or disabled ones', () => {

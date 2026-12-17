@@ -22,6 +22,7 @@ const ROLES = [
     ['wipeStarted', /_wipe_started$/],
     ['teamOnline', /_team_online$/],
     ['connected', /_connected$/],
+    ['basePower', /_base_power$/],
     ['raid', /_raid$/],
     ['teamEvent', /_team_event$/],
     ['teamMessage', /_team_message$/],
@@ -104,7 +105,7 @@ function serverView(server, usedPaths) {
     const first = role => (e[role] || [])[0];
 
     const status = [
-        ...tiles([first('connected'), first('ingameTime'), first('night'), first('nextDayNight')].filter(Boolean), n),
+        ...tiles([first('connected'), first('basePower'), first('ingameTime'), first('night'), first('nextDayNight')].filter(Boolean), n),
         ...tiles([first('players'), first('queued'), first('teamOnline'), first('wipeStarted')].filter(Boolean), n)
     ];
 

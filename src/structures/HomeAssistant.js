@@ -728,6 +728,41 @@ class HomeAssistant {
         }
         for (const steamId of this.teamMembers.get(serverId) || []) this.removeTeamMember(serverId, steamId);
         for (const entityId of this.toolCupboards.get(serverId) || []) this.removeToolCupboard(serverId, entityId);
+        this.publishBasePower(serverId, null, null);
+    }
+
+    getBasePowerIds(serverId) {
+        const objectId = `${this.getDeviceIdentifier(serverId)}_base_power`;
+        return {
+            objectId: objectId,
+            configTopic: `${this.discoveryPrefix}/binary_sensor/${objectId}/config`,
+            stateTopic: this.getLiveTopic(serverId, 'power/state')
+        };
+    }
+
+    /**
+     * The "Base power" binary sensor (util/basePower.js). `payload` is BasePower.haPayload(), or null
+     * while the sensor is turned off, which removes the entity. Unknown (state null) while no counted
+     * device answers; unavailable with the server, like every server entity.
+     */
+    publishBasePower(serverId, serverName, payload) {
+        if (!this.connected || !serverId) return;
+        const ids = this.getBasePowerIds(serverId);
+        if (!payload) {
+            if (this.publishIfChanged(ids.configTopic, '')) this.mqttClient.publish(ids.stateTopic, '', { retain: true });
+            this.lastPayloads.delete(ids.stateTopic);
+            return;
+        }
+        this.publishIfChanged(ids.configTopic, {
+            name: 'Base power', unique_id: ids.objectId, device_class: 'power',
+            state_topic: ids.stateTopic,
+            value_template: '{{ value_json.state if value_json.state else none }}',
+            payload_on: 'ON', payload_off: 'OFF',
+            json_attributes_topic: ids.stateTopic,
+            ...this.getAvailabilityConfig(serverId),
+            device: this.getServerDevice(serverId, serverName)
+        });
+        this.publishIfChanged(ids.stateTopic, payload);
     }
 
     getTeamMemberIds(serverId, steamId) {
