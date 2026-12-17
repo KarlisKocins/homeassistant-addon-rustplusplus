@@ -76,4 +76,7 @@ module.exports = async (client, rustplus) => {
 
         await DiscordMessages.sendStorageMonitorMessage(guildId, serverId, entityId);
     }
+
+    /* Leftover copies of the cards (3.24.8 reposted them again and again): keep one per monitor. */
+    await require('./storageMonitorCleanup.js').run(client, guildId);
 };

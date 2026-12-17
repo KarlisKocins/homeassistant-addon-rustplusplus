@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.24.18 (2026-12-16)
+
+### Fixed
+
+- **Duplicate storage monitor cards are removed.** 3.24.8 left many copies of the cards in
+  #storage-monitors. When the bot connects, it keeps the current card of each storage monitor and
+  deletes the other copies it posted. Only the bot's own storage monitor cards are touched; alerts
+  and other messages stay.
+
 ## v3.24.17 (2026-12-16)
 
 ### Changed
