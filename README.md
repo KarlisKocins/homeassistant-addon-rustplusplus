@@ -20,6 +20,23 @@ A Home Assistant add-on for running the RustPlusPlus Discord bot, which connects
 
 ---
 
+> [!WARNING]
+> ## Rust+ blocks for third-party tools (since 14 Dec 2026)
+>
+> Facepunch has changed Rust+ so that third-party connections (bots like this one, desktop apps,
+> websites) can get your Steam account's **Rust+ access blocked**, usually for about 24 hours. While
+> blocked, `/credentials login` fails with **HTTP 423 Locked** and the **official Rust+ phone app
+> usually stops working too**. Logging in with the bot is enough to trigger it. This affects every
+> third-party Rust+ tool, and Facepunch hasn't said how long this policy will last.
+>
+> **Until this is clearer, don't use the bot on a Steam account whose Rust+ you need.** If you're
+> blocked: stop the add-on, turn off "Start on boot", don't retry, wait a day or more, and contact
+> Facepunch support if the phone app is still locked. Since 3.24.17 the bot contacts Facepunch as
+> rarely as possible, but that can't prevent the block.
+> Details in **[Announcement #158](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/issues/158)**.
+
+---
+
 > ## Event and vending machine features were removed in 3.7.0
 >
 > In the **Power Trip** update (6 August 2026) Facepunch
