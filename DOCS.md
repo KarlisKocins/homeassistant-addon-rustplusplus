@@ -156,6 +156,22 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
+| `rustplus_browser` | boolean | `false` | Open the Rust+ connection from a headless Chromium running the official Rust+ web app instead of from the bot. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
+
+### Connecting through the official Rust+ web app
+
+The official Rust+ web app (`https://app.playrust.com`, also what Rust+ Desktop shows in its internal
+browser) gets all its data over one websocket to the Facepunch relay. The bot normally opens that
+websocket itself. With `rustplus_browser: true` it starts a headless Chromium inside the add-on, opens
+the web app, and opens the relay connection from that page, so it is made by a real browser on the web
+app's address. All bot features (reading server info, team, map, devices; switching devices) keep
+working, because they use that same connection.
+
+- Uses roughly 150-300 MB more memory while running.
+- Log lines start with `Relay:`, for example `Connecting via Rust+ relay through the official Rust+ web
+  app (headless Chromium)` and `Official Rust+ web app open (https://app.playrust.com)`.
+- It does not prevent the Rust+ blocks described in the README: those react to token requests and
+  push sign-ups, which still happen the same way.
 
 ## Player Tracking
 

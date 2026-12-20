@@ -33,9 +33,11 @@ FROM $BUILD_FROM
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# chromium: the option rustplus_browser runs the official Rust+ web app in it (headless)
 RUN \
     apk add --no-cache \
-        nodejs
+        nodejs \
+        chromium
 
 WORKDIR /app
 

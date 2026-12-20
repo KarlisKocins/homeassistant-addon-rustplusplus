@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.25.0 (2026-12-20)
+
+### Added
+
+- **Connect through the official Rust+ web app (option `rustplus_browser`, off by default).** With
+  it on, the bot starts a headless Chromium, opens the official Rust+ web app
+  (`https://app.playrust.com`, the page Rust+ Desktop shows in its internal browser) and opens the
+  Rust+ relay connection from that page, instead of from the bot itself. The connection then comes
+  from a real Chrome on the web app's address. Everything else works as before: the bot reads and
+  controls through the same connection. A refused token is still recognised (401/403). If the web
+  app does not load, the connection is still made from its address on an empty page. The page is
+  kept from navigating away, and Chromium starts again if it stops.
+  - The add-on image now contains Chromium (larger download), and with the option on the add-on
+    uses roughly 150-300 MB more memory.
+  - This does not change how often the bot asks Facepunch for tokens or push sign-ups, which is
+    what the 14 Dec Rust+ blocks react to.
+
 ## v3.24.17 (2026-12-16)
 
 ### Changed

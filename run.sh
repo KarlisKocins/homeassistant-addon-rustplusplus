@@ -29,6 +29,7 @@ declare -A STANDALONE_DEFAULTS=(
     [webui_port]="3001"
     [database_path]="/data/statistics.db"
     [positions_retention_days]="14"
+    [rustplus_browser]="false"
 )
 
 opt() {
@@ -123,6 +124,12 @@ fi
 
 if has_opt 'positions_retention_days'; then
     export RPP_POSITIONS_RETENTION_DAYS=$(opt 'positions_retention_days')
+fi
+
+# Rust+ connection through the official web app in headless Chromium
+if [ "$(opt 'rustplus_browser')" = "true" ]; then
+    export RPP_RUSTPLUS_BROWSER="true"
+    bashio::log.info "Rust+ connects through the official Rust+ web app (headless Chromium)."
 fi
 
 # Create target directories in persistent storage if they don't exist
