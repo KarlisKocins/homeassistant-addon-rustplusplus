@@ -169,6 +169,8 @@ export class RustPlusWebUI {
             showMarkers: false,
             showDeathMarkers: false,
             showHeatmap: false,
+            showActivityHeatmap: false,
+            showBlockedZones: false,
             showNightTint: true
         };
 

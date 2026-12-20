@@ -32,7 +32,10 @@ A Home Assistant add-on for running the RustPlusPlus Discord bot, which connects
 > **Until this is clearer, don't use the bot on a Steam account whose Rust+ you need.** If you're
 > blocked: stop the add-on, turn off "Start on boot", don't retry, wait a day or more, and contact
 > Facepunch support if the phone app is still locked. Since 3.24.17 the bot contacts Facepunch as
-> rarely as possible, but that can't prevent the block.
+> rarely as possible, but that can't prevent the block. Since 3.26.0 it runs in **read-only
+> companion mode** by default, like RustPlusDesktop v13: no in-game chat bot, no automatic
+> switching, slower polling and no automatic retries ([DOCS](DOCS.md#read-only-companion-mode)).
+> That lowers the risk; it doesn't remove it.
 > Details in **[Announcement #158](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/issues/158)**.
 
 ---

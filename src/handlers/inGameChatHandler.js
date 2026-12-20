@@ -40,7 +40,8 @@ module.exports = {
 
                 rustplus.updateBotMessages(messageFromQueue);
 
-                rustplus.sendTeamMessageAsync(messageFromQueue);
+                /* In companion mode only messages a person typed are queued (RustPlus.sendInGameMessage). */
+                require('../util/companionMode.js').runAsUser(() => rustplus.sendTeamMessageAsync(messageFromQueue));
                 rustplus.log(client.intlGet(guildId, 'messageCap'), messageFromQueue);
             }
             else {

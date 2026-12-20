@@ -5,6 +5,9 @@
 
 const { test, beforeEach, after } = require('node:test');
 const assert = require('node:assert');
+
+/* The stall restart tests run without read-only companion mode, which pauses instead. */
+require('../src/util/companionMode.js').setOverride({ enabled: false });
 const Fs = require('node:fs');
 const Os = require('node:os');
 const Path = require('node:path');

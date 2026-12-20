@@ -25,6 +25,7 @@ const Translate = require('translate').default;
 const Client = require('../../index.js');
 const CameraFeed = require('./CameraFeed.js');
 const CameraWatcher = require('./CameraWatcher.js');
+const CompanionMode = require('../util/companionMode.js');
 const Constants = require('../util/constants.js');
 const Decay = require('../util/decay.js');
 const DiscordEmbeds = require('../discordTools/discordEmbeds');
@@ -159,6 +160,8 @@ class RustPlus extends RelayRustPlus {
 
         /* No team info yet (the first poll failed): try again on the next connection. */
         if (!this.team) return;
+        /* Read-only companion mode: no second connection on the team leader's login. */
+        if (CompanionMode.enabled()) return;
 
         const instance = Client.client.getInstance(this.guildId);
         const leader = this.team.leaderSteamId;
@@ -256,7 +259,26 @@ class RustPlus extends RelayRustPlus {
     }
 
     sendInGameMessage(message) {
+        /* Read-only companion mode: the bot writes in the game's team chat only for a person
+           (a message typed in Discord's team chat channel). Answers to in-game commands go to
+           Discord instead; other automatic notices are already in Discord and are dropped. */
+        if (CompanionMode.enabled() && !CompanionMode.isUserAction()) {
+            if (CompanionMode.currentOrigin() === CompanionMode.ORIGIN_COMMAND) {
+                this.sendCommandAnswerToDiscord(message);
+            }
+            return;
+        }
         InGameChatHandler.inGameChatHandler(this, Client.client, message);
+    }
+
+    sendCommandAnswerToDiscord(message) {
+        const instance = Client.client.getInstance(this.guildId);
+        const channelId = instance && instance.channelId ? (instance.channelId.teamchat || instance.channelId.commands) : null;
+        if (!channelId) return;
+        const lines = (Array.isArray(message) ? message : [message]).filter(m => typeof m === 'string' && m !== '');
+        if (lines.length === 0) return;
+        const content = lines.map(line => `🤖 ${line}`).join('\n').slice(0, 2000);
+        Promise.resolve(DiscordMessages.sendMessage(this.guildId, { content: content }, null, channelId)).catch(() => { });
     }
 
     /* True while this object is the guild's live connection. A connection that was closed or
@@ -307,6 +329,7 @@ class RustPlus extends RelayRustPlus {
 
     async setEntityValueAsync(id, value, timeout = 10000) {
         try {
+            if (!CompanionMode.mayWrite('switch')) return CompanionMode.blockedResponse('switch');
             if (!(await this.waitForAvailableTokens(1))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }
@@ -338,6 +361,7 @@ class RustPlus extends RelayRustPlus {
 
     async sendTeamMessageAsync(message, timeout = 10000) {
         try {
+            if (!CompanionMode.mayWrite('teamMessage')) return CompanionMode.blockedResponse('teamMessage');
             if (!(await this.waitForAvailableTokens(2))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }
@@ -462,6 +486,7 @@ class RustPlus extends RelayRustPlus {
        ('update_app'). Version 1 is rays (everyone), 2 adds the Rust+ Premium entity view. */
     async subscribeToCameraAsync(identifier, timeout = 10000, options = {}) {
         try {
+            if (!CompanionMode.mayWrite('camera')) return CompanionMode.blockedResponse('camera');
             if (!(await this.waitForAvailableTokens(1))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }
@@ -500,6 +525,7 @@ class RustPlus extends RelayRustPlus {
 
     async sendCameraInputAsync(buttons, x, y, timeout = 1000) {
         try {
+            if (!CompanionMode.mayWrite('camera')) return CompanionMode.blockedResponse('camera');
             if (!(await this.waitForAvailableTokens(0.01))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }
@@ -523,6 +549,7 @@ class RustPlus extends RelayRustPlus {
 
     async promoteToLeaderAsync(steamId, timeout = 10000) {
         try {
+            if (!CompanionMode.mayWrite('leader')) return CompanionMode.blockedResponse('leader');
             if (!(await this.waitForAvailableTokens(1))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }
@@ -577,6 +604,7 @@ class RustPlus extends RelayRustPlus {
 
     async setSubscriptionAsync(id, value, timeout = 10000) {
         try {
+            if (!CompanionMode.mayWrite('subscription')) return CompanionMode.blockedResponse('subscription');
             if (!(await this.waitForAvailableTokens(1))) {
                 return { error: Client.client.intlGet(null, 'tokensDidNotReplenish') };
             }

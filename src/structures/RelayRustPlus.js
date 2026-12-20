@@ -68,6 +68,11 @@ class RelayRustPlus extends RustPlusLib {
         return state.authBlocked;
     }
 
+    /* 'refused', 'silent', 'serverDown' or null, for read-only companion mode. */
+    getCompanionStopReason() {
+        return this.companionStopReason || null;
+    }
+
     /* How long to wait before reconnecting: grows with consecutive failures, resets on success. */
     getReconnectDelayMs(baseMs) {
         return RustRelay.reconnectDelayMs(baseMs, RustRelay.getState(this.getStateKey()).failures);
@@ -168,6 +173,8 @@ class RelayRustPlus extends RustPlusLib {
             });
 
             websocket.on('error', (e) => {
+                /* Read-only companion mode stops after a refusal instead of retrying. */
+                if (!opened) this.companionStopReason = RustRelay.companionFailureReason(e);
                 /* A token issued minutes ago that the relay refuses is not the token's fault (seen on
                    2026-12-15: fresh tokens got 403 for hours). Retry later like any other failure. */
                 if (!opened && RustRelay.classifyFailure(e, relay) === 'auth' && !RustRelay.isFreshToken(relay)) {
@@ -205,6 +212,8 @@ class RelayRustPlus extends RustPlusLib {
             });
 
             websocket.on('close', () => {
+                /* Opened but not one answer: Facepunch keeps the socket and says nothing. */
+                if (opened && !confirmed && !this.companionStopReason) this.companionStopReason = 'silent';
                 countFailure();
                 this.emit('disconnected');
             });

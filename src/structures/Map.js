@@ -38,6 +38,13 @@ function loadMonumentIconsModule() {
     return monumentIconsModule;
 }
 
+let mapLayersModule = null;
+function loadMapLayersModule() {
+    mapLayersModule ??= import(
+        pathToFileURL(Path.join(__dirname, '..', '..', 'public', 'js', 'map', 'map-layers.js')).href);
+    return mapLayersModule;
+}
+
 async function monumentIconJimp(key) {
     if (!monumentIconJimps[key]) {
         monumentIconJimps[key] = Jimp.read(Path.join(MONUMENT_ICON_DIR, `${key}.png`)).then(img => {
@@ -402,8 +409,80 @@ class Map {
         }
     }
 
-    async writeMap(markers, monuments) {
+    /* World metres to map image pixels. */
+    toPixel(x, y) {
+        const mapSize = this.rustplus.info.mapSize;
+        const px = x * ((this.width - 2 * this.oceanMargin) / mapSize) + this.oceanMargin;
+        const py = this.height - (y * ((this.height - 2 * this.oceanMargin) / mapSize) + this.oceanMargin);
+        return { x: px, y: py, scale: (this.width - 2 * this.oceanMargin) / mapSize };
+    }
+
+    /* Blends a soft disc (alpha falling to 0 at the rim when soft) or a flat disc with an outline
+       into the map image, straight on its RGBA buffer. */
+    blendDisc(cx, cy, radius, [r, g, b], alpha, { soft = false, rim = null } = {}) {
+        const bitmap = this.mapMarkerImageMeta.map.jimp.bitmap;
+        const { width, height, data } = bitmap;
+        const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(width - 1, Math.ceil(cx + radius));
+        const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(height - 1, Math.ceil(cy + radius));
+        for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+                const d = Math.hypot(x - cx, y - cy);
+                if (d > radius) continue;
+                let a = soft ? alpha * (1 - d / radius) : alpha;
+                let colour = [r, g, b];
+                if (rim && d > radius - 2) {
+                    a = rim.alpha;
+                    colour = rim.colour;
+                }
+                const i = (y * width + x) * 4;
+                data[i] = Math.round(data[i] * (1 - a) + colour[0] * a);
+                data[i + 1] = Math.round(data[i + 1] * (1 - a) + colour[1] * a);
+                data[i + 2] = Math.round(data[i + 2] * (1 - a) + colour[2] * a);
+            }
+        }
+    }
+
+    /* RustPlusDesktop v13-style layers, drawn with our own code from data the bot already has:
+       building-blocked zones (approximate), team activity and team deaths of the last `hours`. */
+    async mapAppendLayers(hours = 24) {
+        if (this.rustplus.info === null) return;
+        const Layers = await loadMapLayersModule();
+        const mapSize = this.rustplus.info.mapSize;
+
+        for (const zone of Layers.buildingBlockedZones(this.monuments)) {
+            const pt = this.toPixel(zone.x, zone.y);
+            this.blendDisc(pt.x, pt.y, zone.radius * pt.scale, [220, 40, 40], 0.18,
+                { rim: { colour: [255, 90, 90], alpha: 0.8 } });
+        }
+
+        const tracker = Client.client.statisticsTracker;
+        if (!tracker) return;
+        const endTime = Math.floor(Date.now() / 1000);
+        const startTime = endTime - hours * 3600;
+        const guildId = this.rustplus.guildId;
+        const serverId = this.rustplus.serverId;
+
+        const layers = [
+            ['activity', tracker.getReplayData(guildId, serverId, startTime, endTime).filter(p => p.is_alive !== 0), 50],
+            ['deaths', tracker.getDeathsFiltered(guildId, serverId, null, startTime, endTime, 10000), 75]
+        ];
+        for (const [kind, points, cell] of layers) {
+            const { bins, max } = Layers.heatBins(points, mapSize, cell);
+            for (const bin of bins) {
+                const strength = Layers.heatStrength(bin.count, max);
+                const pt = this.toPixel(bin.x, bin.y);
+                this.blendDisc(pt.x, pt.y, Math.max(4, cell * pt.scale * 1.8), Layers.heatColour(kind, strength),
+                    0.35 + 0.45 * strength, { soft: true });
+            }
+        }
+    }
+
+    async writeMap(markers, monuments, layersHours = 0) {
         await this.resetImageAndMeta();
+
+        if (layersHours > 0) {
+            await this.mapAppendLayers(layersHours);
+        }
 
         if (markers) {
             await this.mapAppendMarkers();

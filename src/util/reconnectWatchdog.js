@@ -125,6 +125,16 @@ function stallCheck(client, now = Date.now(), exit = null, guard = undefined) {
         stallMs: stallMs
     });
     if (guilds.length === 0) return false;
+    /* Read-only companion mode: a connection that stopped answering is stopped and waits for a
+       person to press Connect; a restart would only open a new one. */
+    if (require('./companionMode.js').enabled() && typeof client.getInstance === 'function') {
+        const CompanionPause = require('./companionPause.js');
+        for (const guildId of guilds) {
+            const instance = client.getInstance(guildId);
+            CompanionPause.pause(client, guildId, instance ? instance.activeServer : null, 'silent').catch(() => { });
+        }
+        return false;
+    }
     if (guard) guard.markStallRestart(now);
     client.log(client.intlGet(null, 'errorCap'),
         `No Rust+ update finished for ${Math.round(stallMs / 60000)} minutes (guild ${guilds.join(', ')}). ` +

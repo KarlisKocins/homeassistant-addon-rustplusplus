@@ -98,6 +98,10 @@ module.exports = {
                 return true;
             }
 
+            /* Read-only companion mode: switches are not flipped from the game's chat. */
+            const CompanionMode = require('../util/companionMode.js');
+            if (CompanionMode.enabled() && !CompanionMode.isUserAction()) return false;
+
             if (await SmartSwitchHandler.smartSwitchCommandHandler(rustplus, client, commandString)) {
                 rustplus.logInGameCommand('Smart Switch', message);
                 return true;

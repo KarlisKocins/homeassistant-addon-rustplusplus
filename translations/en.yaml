@@ -59,3 +59,17 @@ configuration:
     name: Position history (days)
     description: >-
       How many days of player positions to keep for map replay.
+  companion_mode:
+    name: Read-only companion mode
+    description: >-
+      Recommended while Facepunch blocks third-party Rust+ tools. The bot shows the map, team,
+      server and devices, but changes something in the game only when a person asks (a Discord
+      button or message, the WebUI, a Home Assistant switch). No in-game chat bot, no automatic
+      switching, slower polling, no automatic token renewal, and no retry after Facepunch
+      refuses or stops answering: press Connect on the server card to try again.
+  companion_night_switch:
+    name: Allow the automatic day/night switch
+    description: >-
+      With read-only companion mode on, still let switches set to "day" or "night" turn on and
+      off by themselves (about two requests a day each). Off by default: it is automatic
+      switching, which Facepunch may not accept.

@@ -412,6 +412,14 @@ function classifyFailure(error, relay, now = Date.now()) {
     return 'transient';
 }
 
+/* For read-only companion mode (util/companionMode.js): 'refused' when Facepunch answered the
+   upgrade with 401, 403, 423 or 429, else 'serverDown' (no socket at all: DNS, reset, 5xx). */
+function companionFailureReason(error) {
+    const message = error && error.message ? `${error.message}` : `${error}`;
+    if (/Unexpected server response: (401|403|423|429)\b/.test(message)) return 'refused';
+    return 'serverDown';
+}
+
 /* Delay before the next attempt: the configured interval for the first retry, doubling with every
    further consecutive failure up to a cap, so a relay that keeps closing is not hammered. */
 /* Capped at 30 minutes: every attempt is a request to Facepunch's relay. */
@@ -430,6 +438,7 @@ function relaySubprotocols(authToken) {
 }
 
 module.exports = {
+    companionFailureReason,
     RELAY_BASE_URL,
     RELAY_ORIGIN,
     LOGIN_URL,

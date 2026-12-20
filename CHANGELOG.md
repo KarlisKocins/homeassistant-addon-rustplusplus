@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.26.0 (2026-12-20)
+
+### Added
+
+- **Read-only companion mode, on by default** (add-on option `companion_mode`). Like
+  RustPlusDesktop v13, the bot now changes something in the game only when a person asks for it:
+  a Discord button, command or team chat message, the WebUI, or a Home Assistant switch. No in-game
+  chat bot (command answers go to Discord), no automatic switching, no camera alerts, map markers
+  every poll but team and server info every 30 s and the clock every 70 s, no automatic token
+  renewal, and no retry after Facepunch refuses or stops answering: press Connect on the server
+  card. `companion_night_switch` (off by default) still allows the day/night switch modes. See
+  DOCS.md, "Read-only companion mode".
+- **New 2D map layers.** WebUI: "Team activity heatmap" (where the team spent time) and
+  "Building-blocked zones (approx.)" around monuments. Discord: `/map layers [hours]` draws both
+  plus the team deaths heatmap. They use data the bot already stores, so no extra Rust+ requests.
+  Zone sizes are our own estimates: Rust+ does not send monument sizes.
+
 ## v3.24.17 (2026-12-16)
 
 ### Changed

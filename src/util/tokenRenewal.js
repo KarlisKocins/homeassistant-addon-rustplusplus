@@ -155,6 +155,15 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
     if (!due) return 'skipped';
     if (credential.steam_refresh_token_retry_at && credential.steam_refresh_token_retry_at > now) return 'skipped';
 
+    /* Read-only companion mode: a new token only when a person asks for it (/credentials login
+       or a renew button). The expiry reminder in authTokens.js tells them when. */
+    const CompanionMode = require('./companionMode.js');
+    if (!deps.renew && !deps.guard && !CompanionMode.mayAutoRenewToken() && !CompanionMode.isUserAction()) {
+        client.log(client.intlGet(null, 'infoCap'), `Rust+ token of ${steamId} not renewed automatically: ` +
+            'read-only companion mode renews only when you sign in again.');
+        return 'skipped';
+    }
+
     /* Facepunch locks Rust+ for an account that asks for tokens often (Dec 2026): renew at most
        once per FacepunchGuard.TOKEN_GAP_MS, and not at all while the account is locked. Tests
        that stub renew skip the guard unless they pass one. */

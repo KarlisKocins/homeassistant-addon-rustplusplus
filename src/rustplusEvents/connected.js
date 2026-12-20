@@ -143,7 +143,10 @@ module.exports = {
         clearInterval(rustplus.pollingTaskId);
         rustplus.pollingTaskId = setInterval(PollingHandler.pollingHandler, client.pollingIntervalMs, rustplus, client);
         rustplus.isOperational = true;
-        if (rustplus.cameraWatcher) rustplus.cameraWatcher.start();
+        /* Camera alerts scan the cameras every few seconds: not in read-only companion mode. */
+        if (rustplus.cameraWatcher && require('../util/companionMode.js').mayWatchCameras()) {
+            rustplus.cameraWatcher.start();
+        }
         require('../handlers/cameraAlertPanelHandler.js').refresh(client, rustplus.guildId);
 
         rustplus.updateLeaderRustPlusLiteInstance();

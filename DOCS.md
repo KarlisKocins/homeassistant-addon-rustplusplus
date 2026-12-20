@@ -156,6 +156,36 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
+| `companion_mode` | boolean | `true` | Read-only companion mode, see [Read-only companion mode](#read-only-companion-mode) |
+| `companion_night_switch` | boolean | `false` | With companion mode on, still run switches set to automatic day/night |
+
+## Read-only companion mode
+
+Since 14 December 2026 Facepunch locks Rust+ for Steam accounts that use third-party tools heavily
+(see [issue #158](https://github.com/KarlisKocins/homeassistant-addon-rustplusplus/issues/158)).
+Facepunch does not approve any third-party Rust+ tool, this one included, so using it is at your
+own risk. Companion mode (on by default) makes the bot work like RustPlusDesktop v13: it reads, and
+it changes things only when a person asks.
+
+- **Still works:** map, team, server info, alarms, storage monitors and TC upkeep in Discord, the
+  WebUI and Home Assistant; switches you press in Discord, the WebUI or Home Assistant; team chat
+  you type in the Discord team chat channel; the WebUI camera view.
+- **Stops:** the in-game chat bot. Commands such as `!pop` are still read, but the answers go to the
+  Discord team chat channel, and switches can't be changed from the game's chat. Other automatic
+  in-game messages are dropped (they already go to Discord).
+- **Stops:** automatic switching (proximity, "any online", always on/off). Day/night switching only
+  runs when `companion_night_switch` is on.
+- **Stops:** camera alerts (they scan cameras every few seconds) and the second connection on the
+  team leader's login used for `!leader`.
+- **Slower polling:** map markers every poll, team and server info every 30 s, the clock every 70 s.
+  Teammates still move on the map between team polls, from their player markers.
+- **No automatic token renewal.** You get the expiry reminder and sign in again with
+  `/credentials login`.
+- **No retry after a refusal.** If Facepunch refuses the connection (401, 403, 423 or 429) or stops
+  answering, the bot disconnects, posts a note in the activity channel and waits. Press **Connect**
+  on the server card to try again. A game server that is down is still retried, more and more slowly.
+
+The mode only sends fewer requests. It does not hide that the bot is a third-party tool.
 
 ## Player Tracking
 
@@ -476,6 +506,8 @@ webui_port: 3001
 webui_password: "choose-a-strong-password"
 database_path: /data/statistics.db
 positions_retention_days: 14
+companion_mode: true
+companion_night_switch: false
 ```
 
 ## Usage
