@@ -19,12 +19,14 @@
 */
 
 /* The page* functions below run in the browser. */
-/* global window */
+/* global window, document */
 
 const EventEmitter = require('events');
 const Fs = require('fs');
 
 const WEB_APP_URL = 'https://app.playrust.com/';
+/* Where the web app's relay socket goes: wss://api.facepunch.com/companion/socket/<id>?v=<build>. */
+const WEB_APP_RELAY_BASE_URL = 'wss://api.facepunch.com/companion';
 const PAGE_LOAD_TIMEOUT_MS = 45 * 1000;
 const OPEN_TIMEOUT_MS = 30 * 1000;
 /* How long a failed socket waits for Chromium's reason (the HTTP status) before reporting. */
@@ -39,6 +41,20 @@ const CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '
 
 function isEnabled(env = process.env) {
     return `${env.RPP_RUSTPLUS_BROWSER || ''}`.toLowerCase() === 'true';
+}
+
+/* Chromium arguments for running inside the add-on container (as root, small /dev/shm, no GPU). */
+function chromiumArgs(extra = []) {
+    return ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--mute-audio', ...(extra || [])];
+}
+
+/* The web app's build time from its configuration ("H9":"<ISO date>"): the web app sends it as the
+   relay socket's ?v=. null when not found. */
+function parseAppVersion(scriptText) {
+    const match = `${scriptText || ''}`.match(/"H9":"(\d{4}-\d{2}-\d{2}T[^"]+)"/);
+    if (!match) return null;
+    const ms = Date.parse(match[1]);
+    return Number.isFinite(ms) ? ms : null;
 }
 
 function findChromium(env = process.env, exists = Fs.existsSync) {
@@ -254,6 +270,7 @@ class BrowserRelay {
         this.browser = null;
         this.page = null;
         this.starting = null;
+        this.appVersion = null;
     }
 
     log(level, text) {
@@ -304,13 +321,7 @@ class BrowserRelay {
         const browser = await chromium.launch({
             headless: true,
             executablePath: executablePath || undefined,
-            args: [
-                '--no-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-gpu',
-                '--mute-audio',
-                ...(this.options.launchArgs || [])
-            ]
+            args: chromiumArgs(this.options.launchArgs)
         });
 
         browser.on('disconnected', () => {
@@ -386,6 +397,7 @@ class BrowserRelay {
                 await page.goto(this.webAppUrl, { waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS });
             }
             loaded = true;
+            this.appVersion = await this.readAppVersion(page);
 
             this.browser = browser;
             this.page = page;
@@ -395,6 +407,30 @@ class BrowserRelay {
             await browser.close().catch(() => { /* already gone */ });
             throw e;
         }
+    }
+
+    /* The web app's build time, read from its own script, for the relay socket's ?v=. */
+    async readAppVersion(page) {
+        try {
+            const text = await page.evaluate(async () => {
+                const scripts = [...document.querySelectorAll('script[src]')].map(s => s.src)
+                    .filter(src => /\/static\/app\.[^/]*\.js$/.test(src));
+                if (scripts.length === 0) return null;
+                const response = await fetch(scripts[0]);
+                return response.ok ? response.text() : null;
+            });
+            const version = parseAppVersion(text);
+            if (version) this.log('info', `Rust+ web app build ${new Date(version).toISOString()}.`);
+            return version;
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    /* The ?v= the web app would send: its build time, or now when unknown. */
+    relayVersion(now = Date.now()) {
+        return this.appVersion || now;
     }
 
     async stop() {
@@ -417,7 +453,10 @@ function getShared(log) {
 
 module.exports = {
     WEB_APP_URL,
+    WEB_APP_RELAY_BASE_URL,
     BrowserRelay,
+    chromiumArgs,
+    parseAppVersion,
     BrowserSocket,
     isEnabled,
     findChromium,

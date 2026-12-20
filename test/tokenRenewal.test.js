@@ -86,7 +86,7 @@ test('enable stores a valid refresh token; status never returns it', () => {
     assert.strictEqual(stored().steam_refresh_token, token);
 
     const state = TokenRenewal.status(stored());
-    assert.deepStrictEqual(state, { enabled: true, until: (NOW + 200 * DAY) / 1000, lastError: null });
+    assert.deepStrictEqual(state, { enabled: true, webApp: false, until: (NOW + 200 * DAY) / 1000, lastError: null });
     assert.ok(!JSON.stringify(state).includes(token));
 });
 
@@ -106,7 +106,7 @@ test('disable deletes the token and its markers', () => {
     assert.strictEqual(account.steam_refresh_token_error, undefined);
     assert.strictEqual(account.steam_refresh_token_retry_at, undefined);
     assert.strictEqual(TokenRenewal.disable(GUILD, STEAM_ID), false);
-    assert.deepStrictEqual(TokenRenewal.status(account), { enabled: false, until: null, lastError: null });
+    assert.deepStrictEqual(TokenRenewal.status(account), { enabled: false, webApp: false, until: null, lastError: null });
 });
 
 test('renewAccount skips accounts that did not opt in, and tokens with time left', async () => {
@@ -229,4 +229,38 @@ test('a failure whose message carries the token never stores, logs or sends it',
     assert.strictEqual(stored().steam_refresh_token_error, 'request failed: refresh_token=[redacted]');
     assert.ok(!JSON.stringify(fakeClient.sent).includes(token));
     assert.ok(!JSON.stringify(fakeClient.logs).includes(token));
+});
+
+test('web app renewal (rustplus_browser): kept profile instead of a Steam secret', async () => {
+    assert.deepStrictEqual(TokenRenewal.enableFromLogin(GUILD, STEAM_ID, { webAppProfile: true }), { ok: true, until: null });
+    assert.strictEqual(stored().webapp_renew, true);
+    assert.strictEqual(stored().steam_refresh_token, undefined);
+    assert.deepStrictEqual(TokenRenewal.status(stored()), { enabled: true, webApp: true, until: null, lastError: null });
+    assert.strictEqual(TokenRenewal.enableFromLogin(GUILD, STEAM_ID, {}), null);
+
+    /* Without the option, a web app account is not renewed (no browser). */
+    const renew = async () => ({ token: 'NEW', steamId: STEAM_ID });
+    const saveAuthToken = () => ({ ok: true });
+    assert.strictEqual(await TokenRenewal.renewAccount(fakeClient, GUILD, STEAM_ID,
+        { renew, saveAuthToken, now: () => NOW, webApp: false }), 'skipped');
+    assert.strictEqual(await TokenRenewal.renewAccount(fakeClient, GUILD, STEAM_ID,
+        { renew, saveAuthToken, now: () => NOW, webApp: true }), 'renewed');
+});
+
+test('with the web app, an account with only a Steam refresh token is not renewed the old way', async () => {
+    setAccount({ steam_refresh_token: refreshToken() });
+    const renew = async () => { throw new Error('must not be called'); };
+    assert.strictEqual(await TokenRenewal.renewAccount(fakeClient, GUILD, STEAM_ID,
+        { renew, now: () => NOW, webApp: true }), 'skipped');
+});
+
+test('a web app renewal that needs a QR login again stops renewal and tells the owner', async () => {
+    setAccount({ webapp_renew: true });
+    const result = await TokenRenewal.renewAccount(fakeClient, GUILD, STEAM_ID, {
+        now: () => NOW, webApp: true,
+        renew: async () => { throw new Error('Steam asks for a new login (QR code). Log in again.'); }
+    });
+    assert.strictEqual(result, 'failed');
+    assert.strictEqual(stored().webapp_renew, undefined);
+    assert.ok(fakeClient.sent.some(m => /tokenRenewalStopped/.test(m.text)));
 });

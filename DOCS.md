@@ -156,22 +156,42 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
-| `rustplus_browser` | boolean | `false` | Open the Rust+ connection from a headless Chromium running the official Rust+ web app instead of from the bot. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
+| `rustplus_browser` | boolean | `false` | Use only the official Rust+ web app (in a headless Chromium) for login and the Rust+ connection. Pairing and alarm notifications do not work with it yet. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
 
 ### Connecting through the official Rust+ web app
 
-The official Rust+ web app (`https://app.playrust.com`, also what Rust+ Desktop shows in its internal
-browser) gets all its data over one websocket to the Facepunch relay. The bot normally opens that
-websocket itself. With `rustplus_browser: true` it starts a headless Chromium inside the add-on, opens
-the web app, and opens the relay connection from that page, so it is made by a real browser on the web
-app's address. All bot features (reading server info, team, map, devices; switching devices) keep
-working, because they use that same connection.
+With `rustplus_browser: true` the bot uses the official Rust+ web app (`https://app.playrust.com`, also
+what Rust+ Desktop shows in its internal browser), run in a headless Chromium inside the add-on, instead
+of its own Rust+ code.
 
-- Uses roughly 150-300 MB more memory while running.
-- Log lines start with `Relay:`, for example `Connecting via Rust+ relay through the official Rust+ web
-  app (headless Chromium)` and `Official Rust+ web app open (https://app.playrust.com)`.
-- It does not prevent the Rust+ blocks described in the README: those react to token requests and
-  push sign-ups, which still happen the same way.
+**Logging in.** Use `/credentials login` in Discord or the WebUI login as usual. The bot opens the web
+app, presses its log-in button and shows you Steam's QR code. Scan it in the Steam mobile app and
+approve; the bot then presses Steam's Sign In and the web app gets the token. The Steam name and
+password login is not available in this mode. If you tick automatic renewal, the account's browser
+profile is kept in `credentials/webapp-profiles/` (it holds the Steam sign-in, so keep backups of
+`/data` private) and the token is renewed through the web app without a QR code while Steam keeps you
+signed in. Removing the account deletes its profile.
+
+**The connection** is opened from the web app's page to the web app's own address
+(`wss://api.facepunch.com/companion/socket/...`). Everything that uses it keeps working: server info,
+team, map, chat, devices and switching them.
+
+**Not available yet in this mode:**
+- **In-game pairing** of servers, switches, alarms and storage monitors, and **alarm and other
+  notifications**. The web app gets these as browser push notifications, which a headless browser
+  cannot receive. Servers and devices you paired before keep working.
+- Player pictures in the WebUI (they came from `companion-rust.facepunch.com`).
+
+After each login the add-on log shows the structure (only key names and value types, never values) of
+the web app's notification history and synced data, in lines like `Rust+ web app history/read POST
+(HTTP 200) has this structure (no values): ...`. Sharing those lines helps build pairing and alarms for
+this mode.
+
+Other notes:
+- Uses roughly 150-300 MB more memory, more during a login.
+- Accounts added in this mode have no notification device of the bot's own. To get pairing and alarms
+  back, turn the option off and log in again.
+- It does not by itself prevent the Rust+ blocks described in the README.
 
 ## Player Tracking
 

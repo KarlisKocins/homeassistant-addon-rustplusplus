@@ -4,18 +4,31 @@
 
 ### Added
 
-- **Connect through the official Rust+ web app (option `rustplus_browser`, off by default).** With
-  it on, the bot starts a headless Chromium, opens the official Rust+ web app
-  (`https://app.playrust.com`, the page Rust+ Desktop shows in its internal browser) and opens the
-  Rust+ relay connection from that page, instead of from the bot itself. The connection then comes
-  from a real Chrome on the web app's address. Everything else works as before: the bot reads and
-  controls through the same connection. A refused token is still recognised (401/403). If the web
-  app does not load, the connection is still made from its address on an empty page. The page is
-  kept from navigating away, and Chromium starts again if it stops.
-  - The add-on image now contains Chromium (larger download), and with the option on the add-on
-    uses roughly 150-300 MB more memory.
-  - This does not change how often the bot asks Facepunch for tokens or push sign-ups, which is
-    what the 14 Dec Rust+ blocks react to.
+- **Use only the official Rust+ web app (option `rustplus_browser`, off by default).** With it on,
+  the bot runs the official Rust+ web app (`https://app.playrust.com`, the page Rust+ Desktop shows
+  in its internal browser) in a headless Chromium and goes through it instead of its own Rust+ code:
+  - **Login:** `/credentials login` and the WebUI login run the web app's own login in the browser:
+    the bot presses its "log in" button, shows Steam's QR code, presses Steam's Sign In after you
+    approve, and takes the token the web app gets (`/login/exchange`). The Steam name/password login
+    is not available with it.
+  - **Automatic renewal** (if ticked) runs the same web app login again in the account's kept
+    browser profile (`credentials/webapp-profiles/`), without a QR code while Steam keeps the
+    sign-in. No Steam refresh token is stored. If Steam wants a QR code again, renewal stops and you
+    are told to log in again.
+  - **Connection:** opened from the web app's page to the web app's address
+    (`wss://api.facepunch.com/companion/socket/...`, with the web app's build as `?v=`), not
+    `companion-rust.facepunch.com`. All features that use the connection work as before.
+  - **Not used any more with the option on:** the bot's own Steam login, its push device sign-up
+    (`companion-rust.facepunch.com/api/push/register`), the Google/Expo push registration, the FCM
+    notification listeners, and the WebUI avatar request to `companion-rust.facepunch.com`.
+  - **Not working yet with the option on:** in-game **pairing** (new servers, switches, alarms,
+    storage monitors) and **alarm/notification messages**: the web app gets these as browser push
+    notifications, which a headless browser cannot receive. Servers and devices paired before keep
+    working. After each login the bot logs the *structure* (key names and value types, never
+    values) of the web app's notification history and synced data, to build reading pairing and
+    alarms from them next.
+  - The add-on image now contains Chromium (larger download); with the option on the add-on uses
+    roughly 150-300 MB more memory, more during a login.
 
 ## v3.24.17 (2026-12-16)
 

@@ -249,8 +249,8 @@ class WebServer {
         });
         const withRenewal = (guildId, save) => async (found, extra) => {
             const saved = await save(found);
-            if (saved && saved.ok && extra && extra.steamRefreshToken) {
-                const renewal = TokenRenewal.enable(guildId, found.steamId, extra.steamRefreshToken);
+            const renewal = saved && saved.ok ? TokenRenewal.enableFromLogin(guildId, found.steamId, extra) : null;
+            if (renewal) {
                 if (renewal.ok) saved.autoRenewUntil = renewal.until;
                 else {
                     this.client.log(this.client.intlGet(null, 'warningCap'),
@@ -447,6 +447,8 @@ class WebServer {
             }
 
             try {
+                /* rustplus_browser: only the official web app talks to Facepunch; no picture then. */
+                if (require('../util/browserRelay.js').isEnabled()) throw new Error('Avatar not fetched');
                 // Fetch avatar from Rust Companion API and proxy it
                 const companionUrl = `https://companion-rust.facepunch.com/api/avatar/${steamId}`;
                 const fetch = await getFetch();

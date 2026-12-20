@@ -307,6 +307,8 @@ async function removeCredentials(client, interaction, verifyId) {
     }
 
     delete credentials[steamId];
+    /* The kept Rust+ web app sign-in of this account (rustplus_browser), if any. */
+    require('../util/webAppLogin.js').removeProfile(steamId);
     InstanceUtils.writeCredentialsFile(guildId, credentials);
 
     if (Client.ha && typeof Client.ha.removeAccountDiscovery === 'function') {

@@ -132,6 +132,16 @@ class RelayRustPlus extends RustPlusLib {
         return BrowserRelay.getShared((level, text) => this.relayLog(level, text));
     }
 
+    /* The socket address: the web app's (api.facepunch.com, ?v=<web app build>) when connecting
+       through it, otherwise companion-rust.facepunch.com. relayBaseUrl set to anything else (tests)
+       is used as it is. */
+    relayAddress(relayServerId, browserRelay = this.getBrowserRelay()) {
+        if (!browserRelay) return RustRelay.buildRelayUrl(this.relayBaseUrl, relayServerId);
+        const base = this.relayBaseUrl === RustRelay.RELAY_BASE_URL ?
+            BrowserRelay.WEB_APP_RELAY_BASE_URL : this.relayBaseUrl;
+        return RustRelay.buildRelayUrl(base, relayServerId, browserRelay.relayVersion());
+    }
+
     openRelaySocket(address, protocols) {
         const browserRelay = this.getBrowserRelay();
         if (browserRelay) return browserRelay.createSocket(address, protocols);
@@ -153,7 +163,10 @@ class RelayRustPlus extends RustPlusLib {
     }
 
     connectRelay(relay, key) {
-        protobuf.load(PROTO_PATH).then((root) => {
+        /* With the web app, wait for its page first: the socket address carries its build time. */
+        const browserRelay = this.getBrowserRelay();
+        const pageReady = browserRelay ? browserRelay.getPage().catch(() => null) : Promise.resolve(null);
+        Promise.all([protobuf.load(PROTO_PATH), pageReady]).then(([root]) => {
             /* make sure an existing connection is disconnected before connecting again */
             if (this.websocket) this.disconnect();
 
@@ -162,7 +175,7 @@ class RelayRustPlus extends RustPlusLib {
 
             this.emit('connecting');
 
-            const address = RustRelay.buildRelayUrl(this.relayBaseUrl, relay.relayServerId);
+            const address = this.relayAddress(relay.relayServerId, browserRelay);
             const websocket = this.openRelaySocket(address, RustRelay.relaySubprotocols(relay.authToken));
             this.websocket = websocket;
 

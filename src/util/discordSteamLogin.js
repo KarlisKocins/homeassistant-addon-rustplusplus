@@ -39,7 +39,8 @@ function waitingReply(guildId, client, start, scanned) {
         .setDescription(text);
     if (file) embed.setImage('attachment://steam-login.png');
     const reply = { embeds: [embed], components: [], files: [], attachments: [] };
-    if (!scanned) {
+    /* The web app login may not need a QR code at all (Steam still signed in). */
+    if (!scanned && start.qrUrl) {
         reply.components = [new Discord.ActionRowBuilder().addComponents(new Discord.ButtonBuilder()
             .setStyle(Discord.ButtonStyle.Link)
             .setLabel(client.intlGet(guildId, 'credentialsLoginOpenSteamApp'))
@@ -71,14 +72,15 @@ async function runDiscordLogin(client, interaction, deps = {}) {
     const wait = deps.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const now = deps.now || Date.now;
 
-    const enableRenewal = deps.enableRenewal || ((...args) => require('./tokenRenewal.js').enable(...args));
+    const enableRenewal = deps.enableRenewal ||
+        ((gid, steamId, extra) => require('./tokenRenewal.js').enableFromLogin(gid, steamId, extra));
     const autoRenew = deps.autoRenew === true;
 
     const start = await startLogin(owner, async (found, extra) => {
         const saved = await addAccount(client, guildId, found, discordUserId);
-        if (autoRenew && saved && saved.ok && extra && extra.steamRefreshToken) {
-            const renewal = enableRenewal(guildId, found.steamId, extra.steamRefreshToken);
-            if (renewal.ok) saved.autoRenewUntil = renewal.until;
+        if (autoRenew && saved && saved.ok && extra && (extra.steamRefreshToken || extra.webAppProfile)) {
+            const renewal = enableRenewal(guildId, found.steamId, extra);
+            if (renewal && renewal.ok) saved.autoRenewUntil = renewal.until || null;
         }
         return saved;
     }, { keepRefreshToken: autoRenew });
@@ -110,12 +112,18 @@ async function runDiscordLogin(client, interaction, deps = {}) {
             await client.interactionEditReply(interaction, finalReply(1, status.error || 'Login failed.'));
             return status;
         }
+        /* Steam's web login can replace its QR code: show the new one. */
+        if (status.state === 'waiting' && status.qrUrl && status.qrUrl !== start.qrUrl) {
+            start.qrUrl = status.qrUrl;
+            start.qrImage = status.qrImage;
+            await client.interactionEditReply(interaction, waitingReply(guildId, client, start, false));
+        }
         if (status.state !== 'waiting' && !shownScanned) {
             shownScanned = true;
             await client.interactionEditReply(interaction, waitingReply(guildId, client, start, true));
         }
     }
-    RustLogin.cancelLogin(start.loginId, owner);
+    (deps.cancelLogin || RustLogin.cancelLogin)(start.loginId, owner);
     const text = client.intlGet(guildId, 'credentialsLoginTimedOut');
     await client.interactionEditReply(interaction, finalReply(1, text));
     return { state: 'error', error: text };

@@ -29,6 +29,9 @@ const Scrape = require('../util/scrape.js');
 const SmartDevices = require('../util/smartDevices.js');
 
 module.exports = async (client, guild, steamId) => {
+    /* rustplus_browser: only the official web app is used, no notification listener of the bot's own. */
+    if (require('./browserRelay.js').isEnabled()) return;
+
     const credentials = InstanceUtils.readCredentialsFile(guild.id);
     const hoster = credentials.hoster;
 
@@ -62,6 +65,13 @@ module.exports = async (client, guild, steamId) => {
 
     const discordUserId = credentials[steamId].discord_user_id;
 
+    /* An account added while rustplus_browser was on has no push device of the bot's own. */
+    if (!credentials[steamId].gcm) {
+        client.log(client.intlGet(null, 'warningCap'), `Rust+ account ${steamId} has no notification device ` +
+            '(added through the official Rust+ web app). Log in again with the option rustplus_browser off ' +
+            'to get pairing and alarm notifications.', 'warn');
+        return;
+    }
     const androidId = credentials[steamId].gcm.android_id;
     const securityToken = credentials[steamId].gcm.security_token;
     client.fcmListenersLite[guild.id][steamId] = new PushReceiverClient(androidId, securityToken, [])

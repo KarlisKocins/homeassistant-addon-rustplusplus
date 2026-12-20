@@ -623,13 +623,18 @@ function cancelLogin(loginId, owner) {
     return true;
 }
 
+/* With the option rustplus_browser every login runs in the official Rust+ web app instead
+   (webAppLogin.js), with the same interface. */
+const webApp = () => require('./browserRelay.js').isEnabled();
+const viaWebApp = (own, name) => (...args) => (webApp() ? require('./webAppLogin.js')[name](...args) : own(...args));
+
 module.exports = {
     ORIGIN,
-    startLogin,
+    startLogin: viaWebApp(startLogin, 'startLogin'),
     renewWithRefreshToken,
-    getLoginStatus,
-    cancelLogin,
-    submitCode,
+    getLoginStatus: viaWebApp(getLoginStatus, 'getLoginStatus'),
+    cancelLogin: viaWebApp(cancelLogin, 'cancelLogin'),
+    submitCode: viaWebApp(submitCode, 'submitCode'),
     extractAuthToken,
     extractOpenIdForm,
     extractFormTo,

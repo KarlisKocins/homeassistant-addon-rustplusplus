@@ -275,3 +275,19 @@ test('the browser starts again after it stopped', { skip, timeout: 60000 }, asyn
         rustplus.disconnect();
     }
 });
+
+test('the web app build time is read from its configuration', () => {
+    assert.strictEqual(BrowserRelay.parseAppVersion('x={"tk":"master","H9":"2026-12-19T21:44:32.626Z"}'),
+        Date.parse('2026-12-19T21:44:32.626Z'));
+    assert.strictEqual(BrowserRelay.parseAppVersion('nothing'), null);
+    assert.strictEqual(BrowserRelay.parseAppVersion(null), null);
+});
+
+test('through the web app the socket goes to api.facepunch.com with the build time as ?v=', () => {
+    const fakeRelay = { relayVersion: () => 1766180672626 };
+    const rustplus = new RelayRustPlus(SERVER_IP, APP_PORT, STEAM_ID, '12345');
+    assert.strictEqual(rustplus.relayAddress('abc', fakeRelay), 'wss://api.facepunch.com/companion/socket/abc?v=1766180672626');
+    assert.match(rustplus.relayAddress('abc', null), /^wss:\/\/companion-rust\.facepunch\.com\/socket\/abc\?v=\d+$/);
+    rustplus.relayBaseUrl = 'ws://127.0.0.1:1';
+    assert.strictEqual(rustplus.relayAddress('abc', fakeRelay), 'ws://127.0.0.1:1/socket/abc?v=1766180672626');
+});

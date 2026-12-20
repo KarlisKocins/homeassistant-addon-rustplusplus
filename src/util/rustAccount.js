@@ -105,6 +105,12 @@ function lockedText(steamId, until) {
         'on notifications again.';
 }
 
+/* With rustplus_browser the bot uses only the official web app: it does not sign up a push device
+   of its own and runs no notification listener. */
+function webAppOnly(deps) {
+    return deps.webAppOnly !== undefined ? deps.webAppOnly : require('./browserRelay.js').isEnabled();
+}
+
 async function addOrRefreshAccount(client, guildId, found, discordUserId, deps = {}) {
     const steamId = found && found.steamId;
     const validated = AuthTokens.validateAuthToken(steamId, found && found.token);
@@ -121,9 +127,9 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
         return { ok: false, error: 'Choose the Discord member this Steam account belongs to.' };
     }
 
-    let gcm;
+    let gcm = null;
     try {
-        gcm = await registerPushDevice(validated.token, deps);
+        if (!webAppOnly(deps)) gcm = await registerPushDevice(validated.token, deps);
     }
     catch (e) {
         const status = e && e.response ? e.response.status : null;
@@ -149,7 +155,7 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     const prevHoster = latest.hoster || null;
     const isHoster = !prevHoster;
     latest[steamId] = {
-        gcm: { android_id: gcm.androidId, security_token: gcm.securityToken },
+        gcm: gcm ? { android_id: gcm.androidId, security_token: gcm.securityToken } : null,
         issued_date: `${parsed.issuedAt || Math.floor(Date.now() / 1000)}`,
         expire_date: `${parsed.expiresAt || ''}`,
         discord_user_id: `${discordUserId}`,
@@ -159,11 +165,13 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     InstanceUtils.writeCredentialsFile(guildId, latest);
 
     AuthTokens.publishAccountHealth(guildId, steamId);
-    try {
-        (deps.startListeners || defaultStartListeners)(client, guildId, steamId, isHoster, prevHoster);
-    }
-    catch (e) {
-        client.log(client.intlGet(null, 'errorCap'), `Could not start the FCM listener for ${steamId}: ${e.message}`, 'error');
+    if (!webAppOnly(deps)) {
+        try {
+            (deps.startListeners || defaultStartListeners)(client, guildId, steamId, isHoster, prevHoster);
+        }
+        catch (e) {
+            client.log(client.intlGet(null, 'errorCap'), `Could not start the FCM listener for ${steamId}: ${e.message}`, 'error');
+        }
     }
     client.log(client.intlGet(null, 'infoCap'),
         `Rust+ account ${steamId} added from the WebUI${isHoster ? ' as hoster' : ''}.`);
@@ -179,6 +187,7 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     notifications. Never throws; returns true when the device was registered.
 */
 async function refreshPushRegistration(client, guildId, steamId, deps = {}) {
+    if (webAppOnly(deps)) return false;
     const guard = guardFor(deps);
     try {
         const credentials = InstanceUtils.readCredentialsFile(guildId);
