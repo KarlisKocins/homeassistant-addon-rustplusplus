@@ -4,7 +4,7 @@
     Since the 2026-11-05 Rust update game servers drop direct ws://<ip>:<app.port> connections.
     Clients connect through the Facepunch relay instead:
 
-        wss://companion-rust.facepunch.com/socket/<relayServerId>?v=<ms>
+        wss://api.facepunch.com/companion/socket/<relayServerId>?v=<ms>
         subprotocols: ["rustplus.auth.v1", base64url(<Rust+ auth token>)]
         origin:       https://app.playrust.com
 
@@ -17,7 +17,9 @@
     Callers pass in the instance/credentials objects they already hold.
 */
 
-const RELAY_BASE_URL = 'wss://companion-rust.facepunch.com';
+/* Facepunch moved the relay on 2026-12-19 from wss://companion-rust.facepunch.com to here. The path
+   (/socket/<id>?v=<ms>), the subprotocols and the auth token did not change. */
+const RELAY_BASE_URL = 'wss://api.facepunch.com/companion';
 const RELAY_ORIGIN = 'https://app.playrust.com';
 
 /* Where a user logs in with Steam to get a Rust+ auth token. */

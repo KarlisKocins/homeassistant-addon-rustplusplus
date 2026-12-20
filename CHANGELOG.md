@@ -2,6 +2,13 @@
 
 ## v3.26.0 (2026-12-20)
 
+### Fixed
+
+- **New Rust+ connection address.** On 19 Dec Facepunch moved the Rust+ relay from
+  `wss://companion-rust.facepunch.com/socket/<id>` to `wss://api.facepunch.com/companion/socket/<id>`
+  (taken from the official web app's own code). The bot now connects there; the token and pairing
+  stay the same, so nothing needs to be set up again.
+
 ### Added
 
 - **Read-only companion mode, on by default** (add-on option `companion_mode`). Like
