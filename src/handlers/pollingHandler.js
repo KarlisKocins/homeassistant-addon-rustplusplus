@@ -18,6 +18,7 @@
 
 */
 
+const CompanionMode = require('../util/companionMode.js');
 const Config = require('../../config');
 const DiscordMessages = require('../discordTools/discordMessages.js');
 const Info = require('../structures/Info');
@@ -85,13 +86,26 @@ module.exports = {
     },
 
     poll: async function (rustplus, client) {
-        /* Poll information such as info, mapMarkers, teamInfo and time */
-        rustplus.pollStep = 'getInfo';
-        let info = await rustplus.getInfoAsync();
-        if (!(await rustplus.isResponseValid(info))) return;
-        rustplus.pollStep = 'getMapMarkers';
-        let mapMarkers = await rustplus.getMapMarkersAsync();
-        if (!(await rustplus.isResponseValid(mapMarkers))) return;
+        /* Poll information such as info, mapMarkers, teamInfo and time. In read-only companion mode
+           map markers are asked for every poll, team and server info every 30 s and the clock every
+           70 s (util/companionMode.js); in between the last answer is used again. */
+        if (!rustplus.companionReads) rustplus.companionReads = {};
+        if (!rustplus.lastReads) rustplus.lastReads = {};
+        const due = CompanionMode.readsDue(rustplus.isFirstPoll ? null : rustplus.companionReads);
+        const read = async (kind, ask) => {
+            if (!due[kind] && rustplus.lastReads[kind]) return rustplus.lastReads[kind];
+            rustplus.pollStep = kind;
+            const response = await ask();
+            if (!(await rustplus.isResponseValid(response))) return null;
+            CompanionMode.markRead(rustplus.companionReads, kind);
+            rustplus.lastReads[kind] = response;
+            return response;
+        };
+
+        let info = await read('getInfo', () => rustplus.getInfoAsync());
+        if (!info) return;
+        let mapMarkers = await read('getMapMarkers', () => rustplus.getMapMarkersAsync());
+        if (!mapMarkers) return;
 
         if (Config.general.logLevel === 'debug') {
             const filteredMarkers = mapMarkers;
@@ -107,12 +121,12 @@ module.exports = {
                 }
             }
         }
-        rustplus.pollStep = 'getTeamInfo';
-        let teamInfo = await rustplus.getTeamInfoAsync();
-        if (!(await rustplus.isResponseValid(teamInfo))) return;
-        rustplus.pollStep = 'getTime';
-        let time = await rustplus.getTimeAsync();
-        if (!(await rustplus.isResponseValid(time))) return;
+        let teamInfo = await read('getTeamInfo', () => rustplus.getTeamInfoAsync());
+        if (!teamInfo) return;
+        /* Between team polls the teammates' positions come from the player markers. */
+        if (!due.getTeamInfo) CompanionMode.moveTeamToMarkers(teamInfo.teamInfo, mapMarkers.mapMarkers);
+        let time = await read('getTime', () => rustplus.getTimeAsync());
+        if (!time) return;
 
         if (rustplus.isFirstPoll) {
             rustplus.info = new Info(info.info);

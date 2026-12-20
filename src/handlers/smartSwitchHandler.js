@@ -22,6 +22,7 @@ const DiscordMessages = require('../discordTools/discordMessages.js');
 const Map = require('../util/map.js');
 const SmartSwitchGroupHandler = require('./smartSwitchGroupHandler.js');
 const Timer = require('../util/timer');
+const CompanionMode = require('../util/companionMode.js');
 const {
     windowOffsets, isDayAt, turnedDay, turnedNight
 } = require('../util/dayNight.js');
@@ -98,8 +99,14 @@ module.exports = {
             changedSwitches.push(entityId);
         };
 
+        /* Read-only companion mode: no automatic switching, except the day/night modes when the
+           add-on option companion_night_switch allows them (util/companionMode.js). */
+        const companion = CompanionMode.enabled();
+        const dayNightAllowed = !companion || CompanionMode.nightSwitchAllowed();
+
         for (const [entityId, content] of Object.entries(instance.serverList[serverId].switches)) {
             if (content.autoDayNightOnOff !== 1 && content.autoDayNightOnOff !== 2) continue;
+            if (!dayNightAllowed) continue;
 
             const offsetHours = windowOffsets(content.autoDayNightOnOff, content, time.dayLengthMinutes);
             const becameDay = turnedDay(previousClock, currentClock, offsetHours);
@@ -107,10 +114,12 @@ module.exports = {
             if (!becameDay && !becameNight) continue;
 
             /* Mode 1 is on during the day, mode 2 is on during the night. */
-            await setAutoDayNightSwitch(entityId, content.autoDayNightOnOff === 1 ? becameDay : becameNight);
+            await CompanionMode.runAs(CompanionMode.ORIGIN_NIGHT,
+                () => setAutoDayNightSwitch(entityId, content.autoDayNightOnOff === 1 ? becameDay : becameNight));
         }
 
         for (const [entityId, content] of Object.entries(instance.serverList[serverId].switches)) {
+            if (companion) break;
             if (content.autoDayNightOnOff === 3) { /* AUTO-ON */
                 if (content.active) continue;
 

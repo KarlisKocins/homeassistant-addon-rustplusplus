@@ -22,6 +22,7 @@ import './map/markers.js';
 import './map/minimap.js';
 import './map/view.js';
 import './map/death-data.js';
+import './map/layers-overlay.js';
 import './core/socket.js';
 import './core/events.js';
 import './core/assets.js';

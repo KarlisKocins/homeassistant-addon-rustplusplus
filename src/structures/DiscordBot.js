@@ -20,6 +20,7 @@
 
 const FormatJS = require('@formatjs/intl');
 const Discord = require('discord.js');
+const CompanionMode = require('../util/companionMode.js');
 const Fs = require('fs');
 const Path = require('path');
 
@@ -115,7 +116,11 @@ class DiscordBot extends Discord.Client {
                 this.once(event.name, (...args) => event.execute(this, ...args));
             }
             else {
-                this.on(event.name, (...args) => event.execute(this, ...args));
+                /* Interactions and messages come from people: their Rust+ writes are allowed in
+                   read-only companion mode (util/companionMode.js). messageCreate skips bots itself. */
+                const fromPeople = event.name === 'interactionCreate' || event.name === 'messageCreate';
+                this.on(event.name, (...args) => fromPeople ?
+                    CompanionMode.runAsUser(() => event.execute(this, ...args)) : event.execute(this, ...args));
             }
         }
     }

@@ -198,6 +198,8 @@
     "commandsMapCleanDesc": "Get the clean map.",
     "commandsMapDesc": "Get the currently connected server map image.",
     "commandsMapMarkersDesc": "Get the map including markers.",
+    "commandsMapLayersDesc": "Get the map with team activity and death heatmaps and building-blocked zones (approx.).",
+    "commandsMapLayersHoursDesc": "How many hours back the heatmaps go (default 24).",
     "commandsMapMonumentsDesc": "Get the map including monument names.",
     "commandsPlayersBattlemetricsIdDesc": "The Battlemetrics ID of the server (default: The connected server).",
     "commandsPlayersDesc": "Get player/players information based on Battlemetrics.",

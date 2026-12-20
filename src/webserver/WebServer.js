@@ -18,6 +18,7 @@
 
 */
 
+const CompanionMode = require('../util/companionMode.js');
 const Express = require('express');
 const Http = require('http');
 const Path = require('path');
@@ -115,6 +116,8 @@ class WebServer {
         /* Authentication in front of every route and all static assets
            (allowlist: login page, stylesheet, auth endpoints, health check) */
         this.app.use(this.auth.requireAuth());
+        /* Every signed-in WebUI request is a person's action (util/companionMode.js). */
+        this.app.use((req, res, next) => CompanionMode.runAsUser(next));
         /* The WebUI is ES modules imported by main.js. Without no-cache a browser keeps running the
            old modules after an add-on update; no-cache still lets it revalidate with the ETag. */
         this.app.use(Express.static(Path.join(__dirname, '..', '..', 'public'), {
@@ -1122,7 +1125,18 @@ class WebServer {
                 this.client.log(this.client.intlGet(null, 'infoCap'), `WebUI: client disconnected: ${socket.id}`);
             });
 
-            this.setupCameraSocket(socket);
+            /* Camera view and controls are a person's actions too (util/companionMode.js). */
+            const on = socket.on;
+            const ownOn = Object.prototype.hasOwnProperty.call(socket, 'on');
+            socket.on = (eventName, handler) => on.call(socket, eventName, (...args) =>
+                CompanionMode.runAsUser(() => handler(...args)));
+            try {
+                this.setupCameraSocket(socket);
+            }
+            finally {
+                if (ownOn) socket.on = on;
+                else delete socket.on;
+            }
         });
     }
 

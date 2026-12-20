@@ -429,6 +429,7 @@ module.exports = async (client, interaction) => {
         }
 
         client.resetRustplusVariables(guildId);
+        require('../util/companionPause.js').clear(client, guildId);
 
         if (instance.activeServer !== null) {
             await DiscordMessages.sendServerMessage(guildId, instance.activeServer, null);

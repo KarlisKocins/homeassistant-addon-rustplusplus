@@ -1,6 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
+/* These tests cover the restart path; read-only companion mode pauses instead (companionMode.test.js). */
+require('../src/util/companionMode.js').setOverride({ enabled: false });
+
 test('stall check: restarts only after 10 minutes without a finished poll', () => {
     const W = require('../src/util/reconnectWatchdog.js');
     const t0 = 1000000;

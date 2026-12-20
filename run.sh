@@ -125,6 +125,14 @@ if has_opt 'positions_retention_days'; then
     export RPP_POSITIONS_RETENTION_DAYS=$(opt 'positions_retention_days')
 fi
 
+if has_opt 'companion_mode'; then
+    export RPP_COMPANION_MODE=$(opt 'companion_mode')
+fi
+
+if has_opt 'companion_night_switch'; then
+    export RPP_COMPANION_NIGHT_SWITCH=$(opt 'companion_night_switch')
+fi
+
 # Create target directories in persistent storage if they don't exist
 mkdir -p /data/credentials /data/instances /data/logs /data/maps /data/icons
 

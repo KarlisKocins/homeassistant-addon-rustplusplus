@@ -115,6 +115,8 @@ const Methods = class {
         // Draw historical death markers (only when enabled)
         if (this.controls.showDeathMarkers && !this.mapReplay?.isReplayMode) this.drawDeathMarkers(ctx);
         // Draw heatmap overlay
+        if (this.controls.showBlockedZones && !this.mapReplay?.isReplayMode) this.drawBlockedZones(ctx);
+        if (this.controls.showActivityHeatmap && !this.mapReplay?.isReplayMode) this.drawActivityHeatmap(ctx);
         if (this.controls.showHeatmap && !this.mapReplay?.isReplayMode) this.drawHeatmap(ctx);
         if (this.controls.showMarkers && this.serverData.markers) this.drawCustomMarkers(ctx);
 

@@ -236,6 +236,13 @@ test('buildRelayUrl and subprotocols follow the relay wire format', () => {
     assert.strictEqual(Buffer.from(encoded, 'base64url').toString('utf8'), 'a+b/c==.sig');
 });
 
+test('relay address is the one Facepunch moved to on 2026-12-19', () => {
+    assert.strictEqual(RustRelay.RELAY_BASE_URL, 'wss://api.facepunch.com/companion');
+    assert.strictEqual(
+        RustRelay.buildRelayUrl(RustRelay.RELAY_BASE_URL, 'abc-1', 42),
+        'wss://api.facepunch.com/companion/socket/abc-1?v=42');
+});
+
 test('reconnectDelayMs doubles per consecutive failure up to a cap', () => {
     assert.strictEqual(RustRelay.reconnectDelayMs(15000, 0), 15000);
     assert.strictEqual(RustRelay.reconnectDelayMs(15000, 1), 15000);

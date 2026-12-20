@@ -83,6 +83,15 @@ module.exports = {
                 client.rustplusReconnectTimers[guildId] = null;
             }
 
+            /* Read-only companion mode: a refused or silent connection is not retried until a
+               person presses Connect (util/companionPause.js). */
+            const CompanionMode = require('../util/companionMode.js');
+            const stopReason = rustplus.getCompanionStopReason ? rustplus.getCompanionStopReason() : null;
+            if (stopReason && !CompanionMode.mayAutoRetry(stopReason)) {
+                await require('../util/companionPause.js').pause(client, guildId, serverId, stopReason);
+                return;
+            }
+
             /* The relay refused the Rust+ auth token: reconnecting with it cannot succeed. A new
                token (saveAuthToken) restarts the connection. */
             if (rustplus.isRelayBlocked()) {

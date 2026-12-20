@@ -43,7 +43,16 @@ module.exports = {
 				.setDescription(client.intlGet(guildId, 'commandsMapMonumentsDesc')))
 			.addSubcommand(subcommand => subcommand
 				.setName('markers')
-				.setDescription(client.intlGet(guildId, 'commandsMapMarkersDesc')));
+				.setDescription(client.intlGet(guildId, 'commandsMapMarkersDesc')))
+			.addSubcommand(subcommand => subcommand
+				.setName('layers')
+				.setDescription(client.intlGet(guildId, 'commandsMapLayersDesc'))
+				.addIntegerOption(option => option
+					.setName('hours')
+					.setDescription(client.intlGet(guildId, 'commandsMapLayersHoursDesc'))
+					.setMinValue(1)
+					.setMaxValue(720)
+					.setRequired(false)));
 	},
 
 	async execute(client, interaction) {
@@ -78,6 +87,11 @@ module.exports = {
 
 			case 'markers': {
 				await rustplus.map.writeMap(true, false);
+			} break;
+
+			case 'layers': {
+				const hours = interaction.options.getInteger('hours') || 24;
+				await rustplus.map.writeMap(false, true, hours);
 			} break;
 
 			default: {

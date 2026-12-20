@@ -73,6 +73,8 @@ async function messageBroadcast(rustplus, client, message) {
 }
 
 async function messageBroadcastTeamChanged(rustplus, client, message) {
+    /* The next polls reuse this instead of an older team answer (read-only companion mode). */
+    if (rustplus.lastReads) rustplus.lastReads.getTeamInfo = { teamInfo: message.broadcast.teamChanged.teamInfo };
     TeamHandler.handler(rustplus, client, message.broadcast.teamChanged.teamInfo);
     const changed = rustplus.team.isLeaderSteamIdChanged(message.broadcast.teamChanged.teamInfo);
     rustplus.team.updateTeam(message.broadcast.teamChanged.teamInfo);
@@ -124,7 +126,11 @@ async function messageBroadcastTeamMessage(rustplus, client, message) {
         return;
     }
 
-    const isCommand = await CommandHandler.inGameCommandHandler(rustplus, client, message);
+    /* Read-only companion mode: in-game commands are still read, but they cannot change anything
+       in the game and their answers go to Discord (RustPlus.sendInGameMessage). */
+    const CompanionMode = require('../util/companionMode.js');
+    const isCommand = await CompanionMode.runAs(CompanionMode.ORIGIN_COMMAND,
+        () => CommandHandler.inGameCommandHandler(rustplus, client, message));
     if (isCommand) return;
 
     rustplus.log(client.intlGet(null, 'infoCap'), client.intlGet(null, `logInGameMessage`, {

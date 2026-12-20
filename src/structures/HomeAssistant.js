@@ -119,7 +119,9 @@ class HomeAssistant {
         });
 
         this.mqttClient.on('message', (topic, message) => {
-            this.handleCommand(topic, message.toString());
+            /* A switch flipped in Home Assistant counts as a person's action in read-only
+               companion mode, like RustPlusDesktop's smart-home switching. */
+            require('../util/companionMode.js').runAsUser(() => this.handleCommand(topic, message.toString()));
         });
     }
 

@@ -6,6 +6,14 @@
 */
 
 const Express = require('express');
+const Path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+let mapLayersModule = null;
+function loadMapLayers() {
+    mapLayersModule ??= import(pathToFileURL(Path.join(__dirname, '..', '..', 'public', 'js', 'map', 'map-layers.js')).href);
+    return mapLayersModule;
+}
 
 const { createRateLimitMiddleware } = require('./rateLimit');
 
@@ -241,6 +249,25 @@ function setupStatisticsRoutes(app, statisticsTracker, auth) {
             });
 
             res.json(playerData);
+        } catch (error) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    /* Team activity heatmap for the 2D map: where the team was, counted per 50 m square (the
+       binning lives in public/js/map/map-layers.js, shared with the Discord map). */
+    router.get('/activity/:guildId', async (req, res) => {
+        try {
+            const { guildId } = req.params;
+            const serverId = req.query.serverId;
+            const hours = Math.min(Math.max(parseInt(req.query.hours) || 24, 1), 720);
+            const mapSize = parseInt(req.query.mapSize);
+            if (!(mapSize > 0)) return res.status(400).json({ error: 'mapSize is required' });
+
+            const endTime = Math.floor(Date.now() / 1000);
+            const positions = statisticsTracker.getReplayData(guildId, serverId, endTime - hours * 3600, endTime);
+            const { heatBins } = await loadMapLayers();
+            res.json(heatBins(positions.filter(p => p.is_alive !== 0), mapSize, 50));
         } catch (error) {
             res.status(500).json({ error: error.message });
         }
