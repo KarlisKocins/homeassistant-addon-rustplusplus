@@ -162,14 +162,15 @@ test('an expired token or a missing Discord member is refused before anything is
     assert.deepStrictEqual(JSON.parse(files[GUILD]), { hoster: null });
 });
 
-test('with the official web app only (rustplus_browser), no push device is signed up and no listener starts', async () => {
+test('with the official web app only (rustplus_browser), no push device is signed up; the listener still starts', async () => {
     const token = makeToken();
     const deps = { ...fakeDeps(), webAppOnly: true };
     const result = await RustAccount.addOrRefreshAccount(fakeClient, GUILD, { token, steamId: STEAM_ID }, MEMBER, deps);
     assert.strictEqual(result.ok, true);
     assert.strictEqual(result.created, true);
     assert.deepStrictEqual(deps.posts, [], 'nothing sent to Google, Expo or Facepunch');
-    assert.deepStrictEqual(deps.listeners, []);
+    assert.deepStrictEqual(deps.listeners, [{ steamId: STEAM_ID, isHoster: true, prevHoster: null }],
+        'it reads the notification history in this mode');
     const credentials = JSON.parse(files[GUILD]);
     assert.strictEqual(credentials[STEAM_ID].gcm, null);
     assert.strictEqual(credentials[STEAM_ID].rustplus_auth_token, token);

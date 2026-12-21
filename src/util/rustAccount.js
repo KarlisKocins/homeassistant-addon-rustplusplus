@@ -106,7 +106,7 @@ function lockedText(steamId, until) {
 }
 
 /* With rustplus_browser the bot uses only the official web app: it does not sign up a push device
-   of its own and runs no notification listener. */
+   of its own; its listeners read the Rust+ notification history (webAppNotifications.js). */
 function webAppOnly(deps) {
     return deps.webAppOnly !== undefined ? deps.webAppOnly : require('./browserRelay.js').isEnabled();
 }
@@ -165,13 +165,12 @@ async function addOrRefreshAccount(client, guildId, found, discordUserId, deps =
     InstanceUtils.writeCredentialsFile(guildId, latest);
 
     AuthTokens.publishAccountHealth(guildId, steamId);
-    if (!webAppOnly(deps)) {
-        try {
-            (deps.startListeners || defaultStartListeners)(client, guildId, steamId, isHoster, prevHoster);
-        }
-        catch (e) {
-            client.log(client.intlGet(null, 'errorCap'), `Could not start the FCM listener for ${steamId}: ${e.message}`, 'error');
-        }
+    /* With rustplus_browser the listeners read the Rust+ notification history instead of push. */
+    try {
+        (deps.startListeners || defaultStartListeners)(client, guildId, steamId, isHoster, prevHoster);
+    }
+    catch (e) {
+        client.log(client.intlGet(null, 'errorCap'), `Could not start the FCM listener for ${steamId}: ${e.message}`, 'error');
     }
     client.log(client.intlGet(null, 'infoCap'),
         `Rust+ account ${steamId} added from the WebUI${isHoster ? ' as hoster' : ''}.`);

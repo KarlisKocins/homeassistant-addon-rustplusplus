@@ -156,7 +156,7 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
-| `rustplus_browser` | boolean | `false` | Use only the official Rust+ web app (in a headless Chromium) for login and the Rust+ connection. Pairing and alarm notifications do not work with it yet. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
+| `rustplus_browser` | boolean | `false` | Use only the official Rust+ web app (in a headless Chromium) for login, the Rust+ connection, pairing and alarms. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
 
 ### Connecting through the official Rust+ web app
 
@@ -176,21 +176,23 @@ signed in. Removing the account deletes its profile.
 (`wss://api.facepunch.com/companion/socket/...`). Everything that uses it keeps working: server info,
 team, map, chat, devices and switching them.
 
-**Not available yet in this mode:**
-- **In-game pairing** of servers, switches, alarms and storage monitors, and **alarm and other
-  notifications**. The web app gets these as browser push notifications, which a headless browser
-  cannot receive. Servers and devices you paired before keep working.
-- Player pictures in the WebUI (they came from `companion-rust.facepunch.com`).
+**Pairing and alarms.** A headless browser cannot receive push notifications. Facepunch also keeps
+every notification of the account in its notification history, which the web app reads too. The bot
+reads it every 15 seconds from inside the web app page and handles each new entry as before: pairing a
+server, switch, alarm or storage monitor, alarm messages, deaths and team logins. Notifications can
+arrive up to 15 seconds later than with push. Log lines start with `Rust+ web app:`.
 
-After each login the add-on log shows the structure (only key names and value types, never values) of
-the web app's notification history and synced data, in lines like `Rust+ web app history/read POST
-(HTTP 200) has this structure (no values): ...`. Sharing those lines helps build pairing and alarms for
-this mode.
+**Not available in this mode:** player pictures in the WebUI (they came from
+`companion-rust.facepunch.com`).
+
+After each login the add-on log also shows the structure (only key names and value types, never
+values) of the web app's notification history and synced data, in lines like `Rust+ web app
+history/read POST (HTTP 200) has this structure (no values): ...`.
 
 Other notes:
 - Uses roughly 150-300 MB more memory, more during a login.
-- Accounts added in this mode have no notification device of the bot's own. To get pairing and alarms
-  back, turn the option off and log in again.
+- Accounts added in this mode have no push device of the bot's own. If you turn the option off again,
+  log those accounts in again to get push notifications.
 - It does not by itself prevent the Rust+ blocks described in the README.
 
 ## Player Tracking

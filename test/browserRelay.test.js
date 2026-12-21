@@ -67,8 +67,18 @@ async function startSite() {
     AppRequest = root.lookupType('rustplus.AppRequest');
     AppMessage = root.lookupType('rustplus.AppMessage');
 
-    const state = { mode: 'ok', token: null, seen: [], pageLoads: 0 };
+    const state = { mode: 'ok', token: null, seen: [], pageLoads: 0, historyBodies: [] };
     const server = Http.createServer((req, res) => {
+        if (req.url === '/companion/api/history/read' && req.method === 'POST') {
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', () => {
+                state.historyBodies.push(JSON.parse(body));
+                res.setHeader('content-type', 'application/json');
+                res.end(JSON.stringify([{ notificationId: 7, date: '2026-12-21T12:00:00Z', channel: 1004, data: '{}' }]));
+            });
+            return;
+        }
         state.pageLoads += 1;
         res.setHeader('content-type', 'text/html');
         /* The real web app may try to go elsewhere (e.g. to log in): that must not close sockets. */
@@ -290,4 +300,13 @@ test('through the web app the socket goes to api.facepunch.com with the build ti
     assert.match(rustplus.relayAddress('abc', null), /^wss:\/\/companion-rust\.facepunch\.com\/socket\/abc\?v=\d+$/);
     rustplus.relayBaseUrl = 'ws://127.0.0.1:1';
     assert.strictEqual(rustplus.relayAddress('abc', fakeRelay), 'ws://127.0.0.1:1/socket/abc?v=1766180672626');
+});
+
+test('the notification history is read from inside the web app page', { skip, timeout: 60000 }, async () => {
+    const WebAppNotifications = require('../src/util/webAppNotifications.js');
+    const result = await WebAppNotifications.readHistoryInWebApp('TOKEN-X',
+        { browserRelay, apiBase: `${site.origin}/companion` });
+    assert.strictEqual(result.status, 200);
+    assert.strictEqual(result.entries[0].notificationId, 7);
+    assert.deepStrictEqual(site.state.historyBodies.at(-1), { AuthToken: 'TOKEN-X' });
 });

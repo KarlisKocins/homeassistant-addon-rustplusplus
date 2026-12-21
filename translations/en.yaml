@@ -63,5 +63,5 @@ configuration:
     name: Use only the official Rust+ web app
     description: >-
       Log in and connect through the official Rust+ web app (app.playrust.com) in a headless
-      Chromium, like Rust+ Desktop, instead of the bot's own Rust+ code. In-game pairing and alarm
-      notifications do not work in this mode yet. Uses more memory.
+      Chromium, like Rust+ Desktop, instead of the bot's own Rust+ code. Pairing and alarms come from
+      the Rust+ notification history (up to 15 seconds later than push). Uses more memory.

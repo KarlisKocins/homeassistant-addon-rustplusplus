@@ -21,12 +21,15 @@
   - **Not used any more with the option on:** the bot's own Steam login, its push device sign-up
     (`companion-rust.facepunch.com/api/push/register`), the Google/Expo push registration, the FCM
     notification listeners, and the WebUI avatar request to `companion-rust.facepunch.com`.
-  - **Not working yet with the option on:** in-game **pairing** (new servers, switches, alarms,
-    storage monitors) and **alarm/notification messages**: the web app gets these as browser push
-    notifications, which a headless browser cannot receive. Servers and devices paired before keep
-    working. After each login the bot logs the *structure* (key names and value types, never
-    values) of the web app's notification history and synced data, to build reading pairing and
-    alarms from them next.
+  - **Pairing, alarms, deaths and team logins** come from Facepunch's notification history
+    (`/api/history/read`), which the bot reads every 15 seconds from inside the web app page, the way
+    Rust+ Desktop 13 reconciles pairings. Each new entry goes to the same handling as before (pairing
+    a server, switch, alarm or storage monitor; alarm messages). The last entry handled is kept in
+    `instances/webapp-notifications.json`, so a restart neither repeats old ones nor misses ones that
+    came while the bot was down. Up to 15 seconds slower than push. A headless browser cannot get push
+    notifications, so this replaces them.
+  - After each login the bot also logs the structure (key names and value types, never values) of
+    the web app's notification history and synced data, to help check the format.
   - The add-on image now contains Chromium (larger download); with the option on the add-on uses
     roughly 150-300 MB more memory, more during a login.
 
