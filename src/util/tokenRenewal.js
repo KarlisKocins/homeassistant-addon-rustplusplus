@@ -78,12 +78,43 @@ function enable(guildId, steamId, refreshToken, now = Date.now()) {
     return { ok: true, until: parsed.expiresAt };
 }
 
+/*
+    rustplus_browser: renewal through the official Rust+ web app. No Steam secret is stored in the
+    credentials file; the account's kept browser profile (webAppLogin.js) holds the Steam sign-in.
+    Returns { ok: true, until: null }.
+*/
+function enableWebApp(guildId, steamId) {
+    const credentials = readCredentials(guildId);
+    const account = getAccount(credentials, steamId);
+    if (!account) return { ok: false, error: `No credentials are registered for ${steamId}.` };
+    account.webapp_renew = true;
+    delete account.steam_refresh_token_error;
+    delete account.steam_refresh_token_retry_at;
+    InstanceUtils.writeCredentialsFile(guildId, credentials);
+    return { ok: true, until: null };
+}
+
+/* What a login's extra data asks for: { steamRefreshToken } (the bot's own login) or
+   { webAppProfile } (the web app login). Returns the enable result, or null when neither. */
+function enableFromLogin(guildId, steamId, extra) {
+    if (!extra) return null;
+    if (extra.webAppProfile) return enableWebApp(guildId, steamId);
+    if (extra.steamRefreshToken) return enable(guildId, steamId, extra.steamRefreshToken);
+    return null;
+}
+
+function hasRenewal(credential) {
+    return !!credential && (typeof credential.steam_refresh_token === 'string' || credential.webapp_renew === true);
+}
+
 /* Turn renewal off for an account: delete the refresh token. Returns whether one was stored. */
 function disable(guildId, steamId) {
     const credentials = readCredentials(guildId);
     const account = getAccount(credentials, steamId);
     if (!account) return false;
-    const had = typeof account.steam_refresh_token === 'string';
+    const had = hasRenewal(account);
+    if (account.webapp_renew) require('./webAppLogin.js').removeProfile(steamId);
+    delete account.webapp_renew;
     delete account.steam_refresh_token;
     delete account.steam_refresh_token_error;
     delete account.steam_refresh_token_retry_at;
@@ -96,7 +127,8 @@ function status(credential) {
     const token = credential ? credential.steam_refresh_token : null;
     const parsed = typeof token === 'string' ? parseSteamRefreshToken(token) : null;
     return {
-        enabled: !!parsed,
+        enabled: !!parsed || !!(credential && credential.webapp_renew === true),
+        webApp: !!(credential && credential.webapp_renew === true),
         until: parsed ? parsed.expiresAt : null,
         lastError: credential && credential.steam_refresh_token_error ? `${credential.steam_refresh_token_error}` : null
     };
@@ -115,7 +147,8 @@ function redact(text, refreshToken) {
 }
 
 function isPermanent(error) {
-    return /\b(AccessDenied|Revoked|Expired|InvalidSignature)\b|belongs to/.test(error && error.message || `${error}`);
+    return /\b(AccessDenied|Revoked|Expired|InvalidSignature)\b|belongs to|asks for a new login|No Rust\+ web app login is kept/
+        .test(error && error.message || `${error}`);
 }
 
 async function tellOwner(client, guildId, credential, text) {
@@ -147,7 +180,12 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
     const now = deps.now ? deps.now() : Date.now();
     const credentials = readCredentials(guildId);
     const credential = getAccount(credentials, steamId);
-    if (!credential || typeof credential.steam_refresh_token !== 'string') return 'skipped';
+    if (!hasRenewal(credential)) return 'skipped';
+    /* With rustplus_browser only the web app login renews (never the bot's own Steam sign-in);
+       without it, the web app is not used. Tests that stub renew pick with deps.webApp. */
+    const webAppMode = deps.webApp !== undefined ? deps.webApp : require('./browserRelay.js').isEnabled();
+    const viaWebApp = webAppMode;
+    if (webAppMode ? credential.webapp_renew !== true : typeof credential.steam_refresh_token !== 'string') return 'skipped';
 
     const { status: tokenState, expiresAt } = RustRelay.tokenStatus(credential.rustplus_auth_token, now);
     const due = tokenState === 'missing' || tokenState === 'invalid' || tokenState === 'expired' ||
@@ -171,7 +209,9 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
         guard.markTokenRequest(steamId, now);
     }
 
-    const renew = deps.renew || ((refreshToken) => require('./rustLogin.js').renewWithRefreshToken(refreshToken));
+    const renew = deps.renew || (viaWebApp
+        ? () => require('./webAppLogin.js').renewWithProfile(steamId)
+        : (refreshToken) => require('./rustLogin.js').renewWithRefreshToken(refreshToken));
     const saveAuthToken = deps.saveAuthToken || require('./authTokens.js').saveAuthToken;
 
     try {
@@ -189,7 +229,7 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
         }
         client.log(client.intlGet(null, 'infoCap'), `Rust+ token of ${steamId} renewed automatically.`);
         /* A new sign-in can leave the old push sign-up behind: register the bot's device again. */
-        if (!deps.renew) await require('./rustAccount.js').refreshPushRegistration(client, guildId, steamId);
+        if (!deps.renew && !viaWebApp) await require('./rustAccount.js').refreshPushRegistration(client, guildId, steamId);
         return 'renewed';
     }
     catch (e) {
@@ -202,7 +242,8 @@ async function renewAccount(client, guildId, steamId, deps = {}) {
         const firstTime = account.steam_refresh_token_error !== reason;
         account.steam_refresh_token_error = reason;
         account.steam_refresh_token_retry_at = now + RETRY_AFTER_MS;
-        if (permanent) delete account.steam_refresh_token;
+        if (permanent && viaWebApp) delete account.webapp_renew;
+        else if (permanent) delete account.steam_refresh_token;
         InstanceUtils.writeCredentialsFile(guildId, fresh);
 
         if (permanent || firstTime) {
@@ -219,7 +260,7 @@ async function renewDueTokens(client, deps = {}) {
         const credentials = readCredentials(guildId);
         if (!credentials) continue;
         for (const steamId of Object.keys(credentials)) {
-            if (steamId === 'hoster' || typeof credentials[steamId].steam_refresh_token !== 'string') continue;
+            if (steamId === 'hoster' || !hasRenewal(credentials[steamId])) continue;
             try {
                 await renewAccount(client, guildId, steamId, deps);
             }
@@ -237,6 +278,9 @@ module.exports = {
     parseSteamRefreshToken,
     redact,
     enable,
+    enableWebApp,
+    enableFromLogin,
+    hasRenewal,
     disable,
     status,
     renewAccount,

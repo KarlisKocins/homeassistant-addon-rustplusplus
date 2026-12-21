@@ -156,6 +156,50 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
+| `rustplus_browser` | boolean | `false` | Use only the official Rust+ web app (in a headless Chromium) for login, the Rust+ connection, pairing and alarms. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
+
+### Connecting through the official Rust+ web app
+
+With `rustplus_browser: true` the bot uses the official Rust+ web app (`https://app.playrust.com`, also
+what Rust+ Desktop shows in its internal browser), run in a headless Chromium inside the add-on, instead
+of its own Rust+ code.
+
+**Logging in.** Use `/credentials login` in Discord or the WebUI login as usual. The bot opens the web
+app, presses its log-in button and shows you Steam's QR code. Scan it in the Steam mobile app and
+approve; the bot then presses Steam's Sign In and the web app gets the token. The Steam name and
+password login is not available in this mode. If you tick automatic renewal, the account's browser
+profile is kept in `credentials/webapp-profiles/` (it holds the Steam sign-in, so keep backups of
+`/data` private) and the token is renewed through the web app without a QR code while Steam keeps you
+signed in. Removing the account deletes its profile.
+
+**The connection** is opened from the web app's page to the web app's own address
+(`wss://api.facepunch.com/companion/socket/...`). Everything that uses it keeps working: server info,
+team, map, chat, devices and switching them.
+
+**Pairing and alarms.** A headless browser cannot receive push notifications. Facepunch also keeps
+every notification of the account in its notification history, which the web app reads too. The bot
+reads it every 15 seconds from inside the web app page and handles each new entry as before: pairing a
+server, switch, alarm or storage monitor, alarm messages, deaths and team logins. Notifications can
+arrive up to 15 seconds later than with push. Log lines start with `Rust+ web app:`.
+
+**In-game chat.** As in Rust+ Desktop 13, the bot writes nothing in the in-game team chat. People can
+still use in-game commands (`!pop`, `!time`, switch commands, ...): the answer appears in the Discord
+team chat channel instead. Automated in-game alerts are not sent (their Discord messages are), and
+messages typed in the Discord team chat channel or sent from Home Assistant are not passed on to the
+game; Discord marks them with 🚫. Automatic switching works as before.
+
+**Not available in this mode:** player pictures in the WebUI (they came from
+`companion-rust.facepunch.com`).
+
+After each login the add-on log also shows the structure (only key names and value types, never
+values) of the web app's notification history and synced data, in lines like `Rust+ web app
+history/read POST (HTTP 200) has this structure (no values): ...`.
+
+Other notes:
+- Uses roughly 150-300 MB more memory, more during a login.
+- Accounts added in this mode have no push device of the bot's own. If you turn the option off again,
+  log those accounts in again to get push notifications.
+- It does not by itself prevent the Rust+ blocks described in the README.
 
 ## Player Tracking
 

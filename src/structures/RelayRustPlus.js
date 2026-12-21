@@ -13,6 +13,7 @@
 const Path = require('path');
 
 const RustPlusLib = require('@liamcottle/rustplus.js');
+const BrowserRelay = require('../util/browserRelay.js');
 const RustRelay = require('../util/rustRelay.js');
 const SafeAppMessage = require('../util/safeAppMessage.js');
 
@@ -27,6 +28,9 @@ class RelayRustPlus extends RustPlusLib {
         super(server, port, playerId, playerToken, useFacepunchProxy);
 
         this.relayBaseUrl = RustRelay.RELAY_BASE_URL;
+        /* Set to a BrowserRelay to open the relay websocket in the official Rust+ web app in a
+           headless browser instead of here (add-on option rustplus_browser). */
+        this.browserRelay = null;
         this.connectionMode = null;     /* 'relay' | 'direct' | 'blocked' | 'unavailable' */
 
         /* A frame that does not decode must not throw out of the websocket handler: that stalls
@@ -93,7 +97,8 @@ class RelayRustPlus extends RustPlusLib {
 
         switch (choice.mode) {
             case 'relay': {
-                this.relayLog('info', `Connecting via Rust+ relay (server id ${relay.relayServerId}).`);
+                const how = this.getBrowserRelay() ? ' through the official Rust+ web app (headless Chromium)' : '';
+                this.relayLog('info', `Connecting via Rust+ relay${how} (server id ${relay.relayServerId}).`);
                 this.connectRelay(relay, key);
             } break;
 
@@ -121,6 +126,28 @@ class RelayRustPlus extends RustPlusLib {
         }
     }
 
+    getBrowserRelay() {
+        if (this.browserRelay) return this.browserRelay;
+        if (!BrowserRelay.isEnabled()) return null;
+        return BrowserRelay.getShared((level, text) => this.relayLog(level, text));
+    }
+
+    /* The socket address: the web app's (api.facepunch.com, ?v=<web app build>) when connecting
+       through it, otherwise companion-rust.facepunch.com. relayBaseUrl set to anything else (tests)
+       is used as it is. */
+    relayAddress(relayServerId, browserRelay = this.getBrowserRelay()) {
+        if (!browserRelay) return RustRelay.buildRelayUrl(this.relayBaseUrl, relayServerId);
+        const base = this.relayBaseUrl === RustRelay.RELAY_BASE_URL ?
+            BrowserRelay.WEB_APP_RELAY_BASE_URL : this.relayBaseUrl;
+        return RustRelay.buildRelayUrl(base, relayServerId, browserRelay.relayVersion());
+    }
+
+    openRelaySocket(address, protocols) {
+        const browserRelay = this.getBrowserRelay();
+        if (browserRelay) return browserRelay.createSocket(address, protocols);
+        return new WebSocket(address, protocols, { origin: RustRelay.RELAY_ORIGIN });
+    }
+
     trackDirect(key) {
         if (this.directTracked) return;
         this.directTracked = true;
@@ -136,7 +163,10 @@ class RelayRustPlus extends RustPlusLib {
     }
 
     connectRelay(relay, key) {
-        protobuf.load(PROTO_PATH).then((root) => {
+        /* With the web app, wait for its page first: the socket address carries its build time. */
+        const browserRelay = this.getBrowserRelay();
+        const pageReady = browserRelay ? browserRelay.getPage().catch(() => null) : Promise.resolve(null);
+        Promise.all([protobuf.load(PROTO_PATH), pageReady]).then(([root]) => {
             /* make sure an existing connection is disconnected before connecting again */
             if (this.websocket) this.disconnect();
 
@@ -145,10 +175,8 @@ class RelayRustPlus extends RustPlusLib {
 
             this.emit('connecting');
 
-            const address = RustRelay.buildRelayUrl(this.relayBaseUrl, relay.relayServerId);
-            const websocket = new WebSocket(address, RustRelay.relaySubprotocols(relay.authToken), {
-                origin: RustRelay.RELAY_ORIGIN
-            });
+            const address = this.relayAddress(relay.relayServerId, browserRelay);
+            const websocket = this.openRelaySocket(address, RustRelay.relaySubprotocols(relay.authToken));
             this.websocket = websocket;
 
             /* An upgrade the relay accepts and then drops is not a working connection: it only counts

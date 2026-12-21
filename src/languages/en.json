@@ -694,6 +694,7 @@
     "userPartOfBlacklistInGame": "Blacklisted User! User: {user}, Message: {message}.",
     "userRemovedFromBlacklist": "{user} was removed from blacklist.",
     "userSaid": "{user} said, {text}",
+    "inGameAnswerInDiscord": "Answer to an in-game command. With the official Rust+ web app the bot does not write in the in-game chat.",
     "userSelectMenuInteraction": "Select Menu Interaction - Guild: {guild}, Channel: {channel}, User: {user}, CustomId: {customid}, VerifyId: {id}.",
     "userSelectMenuInteractionSuccess": "Select Menu Interaction - VerifyId: {id} SUCCESS",
     "userTurnedOnOffSmartSwitchFromDiscord": "{user} turned Smart Switch {name} {status} from discord.",

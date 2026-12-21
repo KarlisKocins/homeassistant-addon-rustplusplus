@@ -59,3 +59,9 @@ configuration:
     name: Position history (days)
     description: >-
       How many days of player positions to keep for map replay.
+  rustplus_browser:
+    name: Use only the official Rust+ web app
+    description: >-
+      Log in and connect through the official Rust+ web app (app.playrust.com) in a headless
+      Chromium, like Rust+ Desktop, instead of the bot's own Rust+ code. Pairing and alarms come from
+      the Rust+ notification history (up to 15 seconds later than push). Uses more memory.

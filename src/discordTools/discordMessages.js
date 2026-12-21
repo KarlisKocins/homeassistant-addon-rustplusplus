@@ -737,6 +737,21 @@ module.exports = {
         await module.exports.sendMessage(guildId, content, null, instance.channelId.teamchat);
     },
 
+    /* rustplus_browser: the answer to an in-game command, posted in the Discord team chat channel
+       instead of the game (util/inGameChatPolicy.js). */
+    sendInGameCommandAnswerMessage: async function (guildId, command, text) {
+        const instance = Client.client.getInstance(guildId);
+        const asked = command && command.command ? `**${command.name || '?'}**: ${command.command}\n` : '';
+        const content = {
+            embeds: [DiscordEmbeds.getEmbed({
+                color: Constants.COLOR_TEAMCHAT_DEFAULT,
+                description: `${asked}${text}`,
+                footer: { text: Client.client.intlGet(guildId, 'inGameAnswerInDiscord') }
+            })]
+        };
+        await module.exports.sendMessage(guildId, content, null, instance.channelId.teamchat);
+    },
+
     sendTTSMessage: async function (guildId, name, text) {
         const instance = Client.client.getInstance(guildId);
 

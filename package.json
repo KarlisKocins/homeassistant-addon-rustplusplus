@@ -1,6 +1,6 @@
 {
     "name": "rustplusplus",
-    "version": "3.24.17",
+    "version": "3.25.0",
     "description": "A NodeJS Discord Bot that uses the rustplus.js library to utilize the power of the Rust+ Companion App with additional Quality-of-Life features.",
     "main": "index.js",
     "scripts": {
@@ -42,6 +42,7 @@
         "libsodium-wrappers": "^0.8.4",
         "lodash": "^4.17.21",
         "mqtt": "^5.15.0",
+        "playwright-core": "^1.63.0",
         "qrcode": "^1.5.4",
         "request": "file:vendor/shims/request",
         "request-promise": "file:vendor/shims/request-promise",

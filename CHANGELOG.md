@@ -1,5 +1,43 @@
 # Changelog
 
+## v3.25.0 (2026-12-20)
+
+### Added
+
+- **Use only the official Rust+ web app (option `rustplus_browser`, off by default).** With it on,
+  the bot runs the official Rust+ web app (`https://app.playrust.com`, the page Rust+ Desktop shows
+  in its internal browser) in a headless Chromium and goes through it instead of its own Rust+ code:
+  - **Login:** `/credentials login` and the WebUI login run the web app's own login in the browser:
+    the bot presses its "log in" button, shows Steam's QR code, presses Steam's Sign In after you
+    approve, and takes the token the web app gets (`/login/exchange`). The Steam name/password login
+    is not available with it.
+  - **Automatic renewal** (if ticked) runs the same web app login again in the account's kept
+    browser profile (`credentials/webapp-profiles/`), without a QR code while Steam keeps the
+    sign-in. No Steam refresh token is stored. If Steam wants a QR code again, renewal stops and you
+    are told to log in again.
+  - **Connection:** opened from the web app's page to the web app's address
+    (`wss://api.facepunch.com/companion/socket/...`, with the web app's build as `?v=`), not
+    `companion-rust.facepunch.com`. All features that use the connection work as before.
+  - **Not used any more with the option on:** the bot's own Steam login, its push device sign-up
+    (`companion-rust.facepunch.com/api/push/register`), the Google/Expo push registration, the FCM
+    notification listeners, and the WebUI avatar request to `companion-rust.facepunch.com`.
+  - **Pairing, alarms, deaths and team logins** come from Facepunch's notification history
+    (`/api/history/read`), which the bot reads every 15 seconds from inside the web app page, the way
+    Rust+ Desktop 13 reconciles pairings. Each new entry goes to the same handling as before (pairing
+    a server, switch, alarm or storage monitor; alarm messages). The last entry handled is kept in
+    `instances/webapp-notifications.json`, so a restart neither repeats old ones nor misses ones that
+    came while the bot was down. Up to 15 seconds slower than push. A headless browser cannot get push
+    notifications, so this replaces them.
+  - **No bot messages in the in-game chat**, as in Rust+ Desktop 13. People can still use in-game
+    commands (`!pop`, `!time`, switch commands, ...); the answer is posted in the Discord team chat
+    channel instead. Automated in-game alerts are not sent (they already go to Discord), and messages
+    typed in the Discord team chat channel or sent from Home Assistant are not passed on to the game
+    (Discord marks them 🚫). Automatic switching is unchanged.
+  - After each login the bot also logs the structure (key names and value types, never values) of
+    the web app's notification history and synced data, to help check the format.
+  - The add-on image now contains Chromium (larger download); with the option on the add-on uses
+    roughly 150-300 MB more memory, more during a login.
+
 ## v3.24.17 (2026-12-16)
 
 ### Changed

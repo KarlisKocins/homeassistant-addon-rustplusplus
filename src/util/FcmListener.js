@@ -68,19 +68,7 @@ module.exports = async (client, guild) => {
 
     const discordUserId = credentials[hoster].discord_user_id;
 
-    const androidId = credentials[hoster].gcm.android_id;
-    const securityToken = credentials[hoster].gcm.security_token;
-    client.fcmListeners[guild.id] = new PushReceiverClient(androidId, securityToken, [])
-
-    client.fcmListeners[guild.id].on('ON_READY', () => {
-        client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, Connected to FCM!`);
-    });
-
-    client.fcmListeners[guild.id].on('ON_ERROR', (error) => {
-        client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, Connection error: ${error}`, 'error');
-    });
-
-    client.fcmListeners[guild.id].on('ON_DATA_RECEIVED', (data) => {
+    const onData = (data) => {
         const appData = data.appData;
 
         if (!appData) {
@@ -222,7 +210,35 @@ module.exports = async (client, guild) => {
                 client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, other (payload keys: ${Object.keys(data || {}).join(', ')})`);
             } break;
         }
+    };
+
+    /* rustplus_browser: no push client of the bot's own. The same notifications come from the
+       official Rust+ notification history, read through the web app (webAppNotifications.js). */
+    if (require('./browserRelay.js').isEnabled()) {
+        require('./webAppNotifications.js').watch(client, guild.id, hoster, onData);
+        return;
+    }
+
+    /* An account added while rustplus_browser was on has no push device of the bot's own. */
+    if (!credentials[hoster].gcm) {
+        client.log(client.intlGet(null, 'warningCap'), `Rust+ account ${hoster} has no notification device ` +
+            '(added through the official Rust+ web app). Log in again with the option rustplus_browser off ' +
+            'to get pairing and alarm notifications.', 'warn');
+        return;
+    }
+    const androidId = credentials[hoster].gcm.android_id;
+    const securityToken = credentials[hoster].gcm.security_token;
+    client.fcmListeners[guild.id] = new PushReceiverClient(androidId, securityToken, [])
+
+    client.fcmListeners[guild.id].on('ON_READY', () => {
+        client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, Connected to FCM!`);
     });
+
+    client.fcmListeners[guild.id].on('ON_ERROR', (error) => {
+        client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, Connection error: ${error}`, 'error');
+    });
+
+    client.fcmListeners[guild.id].on('ON_DATA_RECEIVED', onData);
 
     client.fcmListeners[guild.id].connect();
 };
