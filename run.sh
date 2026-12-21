@@ -29,7 +29,7 @@ declare -A STANDALONE_DEFAULTS=(
     [webui_port]="3001"
     [database_path]="/data/statistics.db"
     [positions_retention_days]="14"
-    [rustplus_browser]="false"
+    [rustplus_browser]="true"
 )
 
 opt() {

@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.25.1 (2026-12-21)
+
+### Changed
+
+- **The official Rust+ web app is now on by default** (option `rustplus_browser`). To keep the bot's
+  own Rust+ code, set the option to off. After switching, log in again with `/credentials login`:
+  tokens from the bot's own login are refused by the web app's notification history (HTTP 403).
+
+### Fixed
+
+- **The web app login showed "scan this code" without a QR code.** When the bot does not see Steam's
+  QR code within 90 seconds (was 45, which a slow machine needs just to start the browser), Discord
+  and the WebUI now show a screenshot of the login page instead: scan it if it shows Steam's QR code,
+  otherwise it shows where the login stopped.
+- The login logs each step: Facepunch's answer to the login address, each page the browser opens
+  (host and path only, never login codes), whether Steam's login answered with a QR code, and the
+  login exchange. A login the web app opens in a new window is followed there.
+
 ## v3.25.0 (2026-12-20)
 
 ### Added
