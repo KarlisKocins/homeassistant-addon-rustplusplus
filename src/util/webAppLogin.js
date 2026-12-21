@@ -35,6 +35,7 @@ const QR_TIMEOUT_MS = 5 * 60 * 1000;
 const RENEW_TIMEOUT_MS = 90 * 1000;
 const FIRST_QR_WAIT_MS = 90 * 1000;
 const SCREENSHOT_TIMEOUT_MS = 15 * 1000;
+const QR_SCAN_MS = 3 * 1000;
 const SESSION_TTL_MS = 14 * 60 * 1000;
 const OBSERVE_MS = 20 * 1000;
 const MAX_SESSIONS = 5;
@@ -132,6 +133,16 @@ function where(url) {
     }
 }
 
+/* The Steam QR link shown in a PNG picture of the page, or null. */
+async function qrUrlInPicture(png) {
+    const { Jimp } = require('jimp');
+    const jsQR = require('jsqr');
+    const picture = await Jimp.read(png);
+    const { data, width, height } = picture.bitmap;
+    const found = jsQR(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height);
+    return found ? findQrUrl(Buffer.from(found.data, 'latin1')) : null;
+}
+
 function defaultQr(text) {
     return require('qrcode').toDataURL(text, { margin: 2, width: 280 });
 }
@@ -189,6 +200,7 @@ async function runWebAppLogin(profileDir, options = {}) {
 
         let timer = null;
         let timeout = null;
+        let scanTimer = null;
         const result = new Promise((resolve, reject) => {
             let lastQr = null;
             let signingIn = false;
@@ -199,6 +211,18 @@ async function runWebAppLogin(profileDir, options = {}) {
             };
 
             let steamSeen = false;
+            let authLogged = false;
+            const showQr = (qrUrl, how) => {
+                if (!qrUrl || qrUrl === lastQr) return;
+                if (!options.interactive) {
+                    reject(new LoginError('Steam asks for a new login (QR code). Log in again with ' +
+                        '/credentials login or in the WebUI.'));
+                    return;
+                }
+                if (!lastQr) log('info', `Steam's QR code found (${how}).`);
+                lastQr = qrUrl;
+                if (options.onQr) options.onQr(qrUrl);
+            };
             const onResponse = async (response) => {
                 if (finished) return;
                 const url = response.url();
@@ -212,21 +236,18 @@ async function runWebAppLogin(profileDir, options = {}) {
                 if (/\/login-direct$/.test(path)) log('info', `Facepunch answered the login address with HTTP ${response.status()}.`);
                 if (/\/login\/exchange$/.test(path)) log('info', `The Rust+ web app login exchange answered HTTP ${response.status()}.`);
                 try {
+                    if (/IAuthenticationService/.test(url) && !authLogged) {
+                        authLogged = true;
+                        log('info', `Steam's login service answered: ${where(url)} ` +
+                            `(${response.request().method()}, HTTP ${response.status()}).`);
+                    }
                     if (STEAM_AUTH_PATTERN.test(url)) {
                         const qrUrl = findQrUrl(await response.body());
                         if (!steamSeen) {
                             steamSeen = true;
                             log('info', `Steam's login answered (${qrUrl ? 'with' : 'without'} a QR code).`);
                         }
-                        if (qrUrl && qrUrl !== lastQr) {
-                            if (!options.interactive) {
-                                reject(new LoginError('Steam asks for a new login (QR code). Log in again with ' +
-                                    '/credentials login or in the WebUI.'));
-                                return;
-                            }
-                            lastQr = qrUrl;
-                            if (options.onQr) options.onQr(qrUrl);
-                        }
+                        showQr(qrUrl, 'in Steam\'s answer');
                     }
                     else if (/\/login\/exchange$/.test(path) && response.request().method() === 'POST') {
                         if (!response.ok()) {
@@ -285,6 +306,27 @@ async function runWebAppLogin(profileDir, options = {}) {
                     await button.click({ timeout: 5000 }).catch(() => { /* page moved on */ });
                 }
             };
+            /* Steam's QR code as the page shows it: read it from a picture of the page, so a new
+               code is picked up whatever way Steam's page gets it. */
+            let scanning = false;
+            let scanFailed = false;
+            scanTimer = setInterval(async () => {
+                if (finished || scanning || signingIn) return;
+                scanning = true;
+                try {
+                    const png = await page.screenshot({ type: 'png', timeout: SCREENSHOT_TIMEOUT_MS });
+                    showQr(await qrUrlInPicture(png), 'on the page');
+                }
+                catch (e) {
+                    if (!scanFailed && !finished) {
+                        scanFailed = true;
+                        log('warn', `Could not read the login page for a QR code: ${e && e.message ? e.message : e}`);
+                    }
+                }
+                finally {
+                    scanning = false;
+                }
+            }, options.qrScanMs || QR_SCAN_MS);
             timer = setInterval(() => {
                 if (options.isCancelled && options.isCancelled()) reject(new LoginError('The login was cancelled.'));
                 pressSignIn().catch(() => { /* try again next tick */ });
@@ -297,6 +339,7 @@ async function runWebAppLogin(profileDir, options = {}) {
         /* A rejection before anyone awaits it must not crash the process. */
         result.catch(() => { /* awaited below */ }).finally(() => {
             clearInterval(timer);
+            clearInterval(scanTimer);
             clearTimeout(timeout);
         });
 
@@ -552,6 +595,7 @@ module.exports = {
     describeShape,
     shapeOfBody,
     findQrUrl,
+    qrUrlInPicture,
     hasProfile,
     removeProfile,
     profileDirFor,

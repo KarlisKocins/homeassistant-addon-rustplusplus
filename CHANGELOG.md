@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.25.2 (2026-12-21)
+
+### Fixed
+
+- **The web app login now finds Steam's QR code.** On Steam's current sign-in page
+  (`steamcommunity.com/openid/loginform/`) the bot never saw the QR code in Steam's network answers,
+  so 3.25.1 showed a screenshot instead. The bot now also reads the QR code from the page itself
+  every 3 seconds, so Discord and the WebUI get the real "Open in the Steam app" button and a fresh
+  code whenever Steam replaces it. Automatic renewal notices a QR request within seconds too.
+- The log names Steam's login service answer (address, method, HTTP status) to show how Steam's page
+  gets its code.
+
 ## v3.25.1 (2026-12-21)
 
 ### Changed

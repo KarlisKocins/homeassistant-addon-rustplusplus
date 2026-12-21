@@ -84,6 +84,13 @@ async function startSite() {
             return res.end();
         }
         if (url.pathname === '/stuck') return html(res, '<h1>Are you human?</h1>');
+        if (url.pathname === '/companion/login-direct' && state.qrPicture) {
+            res.writeHead(302, { location: '/openid/loginform/' });
+            return res.end();
+        }
+        if (url.pathname === '/openid/loginform/') {
+            return html(res, `<h1>Sign in</h1><img alt="" src="${state.qrPicture}" width="200" height="200">`);
+        }
         if (url.pathname === '/companion/login-direct') {
             res.writeHead(302, { location: '/openid/login?openid.mode=checkid_setup' });
             return res.end();
@@ -274,4 +281,30 @@ test('with no Steam QR code the login shows a screenshot and logs where it stopp
     finally {
         site.state.stuck = false;
     }
+});
+
+test('a QR code shown only as a picture on Steam\'s page is read from the page', { skip, timeout: 60000 }, async () => {
+    site.state.qrPicture = await require('qrcode').toDataURL(QR, { margin: 2, width: 200 });
+    const logs = [];
+    const options = { ...browserOptions(logs), qrScanMs: 500 };
+    try {
+        const result = await WebAppLogin.startLogin('owner-4', async () => ({ ok: true }),
+            { browser: options, log: options.log, profileRoot: root, toQr: async (url) => `qr:${url}` });
+        assert.strictEqual(result.ok, true);
+        assert.strictEqual(result.qrUrl, QR);
+        assert.strictEqual(result.qrImage, `qr:${QR}`);
+        assert.ok(logs.some(l => /Steam's QR code found \(on the page\)/.test(l.text)));
+        WebAppLogin.cancelLogin(result.loginId, 'owner-4');
+        await waitFor(() => !Fs.readdirSync(root).some(name => name.startsWith('login-')), 20000);
+    }
+    finally {
+        site.state.qrPicture = null;
+    }
+});
+
+test('qrUrlInPicture reads a Steam QR link and ignores other codes', async () => {
+    const steam = await require('qrcode').toBuffer('https://s.team/q/1/987654321', { margin: 2, width: 200 });
+    assert.strictEqual(await WebAppLogin.qrUrlInPicture(steam), 'https://s.team/q/1/987654321');
+    const other = await require('qrcode').toBuffer('https://example.com/', { margin: 2, width: 200 });
+    assert.strictEqual(await WebAppLogin.qrUrlInPicture(other), null);
 });
