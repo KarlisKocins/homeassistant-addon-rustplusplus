@@ -33,7 +33,8 @@ const WEB_APP_URL = 'https://app.playrust.com/';
 const API_BASE = 'https://api.facepunch.com/companion';
 const QR_TIMEOUT_MS = 5 * 60 * 1000;
 const RENEW_TIMEOUT_MS = 90 * 1000;
-const FIRST_QR_WAIT_MS = 45 * 1000;
+const FIRST_QR_WAIT_MS = 90 * 1000;
+const SCREENSHOT_TIMEOUT_MS = 15 * 1000;
 const SESSION_TTL_MS = 14 * 60 * 1000;
 const OBSERVE_MS = 20 * 1000;
 const MAX_SESSIONS = 5;
@@ -120,6 +121,17 @@ function findQrUrl(buffer) {
     return match ? match[0] : null;
 }
 
+/* Where a page is, for the log: host and path only (the query and fragment can hold login codes). */
+function where(url) {
+    try {
+        const parsed = new URL(url);
+        return `${parsed.host}${parsed.pathname}`;
+    }
+    catch (e) {
+        return 'an unknown page';
+    }
+}
+
 function defaultQr(text) {
     return require('qrcode').toDataURL(text, { margin: 2, width: 280 });
 }
@@ -135,6 +147,8 @@ function defaultQr(text) {
         webAppUrl     the web app (tests)
         chromium, executablePath, launchArgs (tests)
         log(level, text)
+        onReady({ screenshot, location }) once the browser is open: a PNG data URL of the page the
+                      login is on, and where that page is
     Resolves { steamId, token } or rejects with a LoginError.
 */
 async function runWebAppLogin(profileDir, options = {}) {
@@ -153,12 +167,25 @@ async function runWebAppLogin(profileDir, options = {}) {
 
     let finished = false;
     try {
-        const page = context.pages()[0] || await context.newPage();
-        /* Only what the login needs: no pictures, video or fonts. */
-        await page.route('**/*', (route) => {
-            const type = route.request().resourceType();
-            return (type === 'image' || type === 'media' || type === 'font') ? route.abort() : route.continue();
-        });
+        let page = context.pages()[0] || await context.newPage();
+        /* Pictures are kept: Steam's QR code may be one, and a screenshot must show it. */
+
+        let lastLocation = null;
+        const noteLocation = (url) => {
+            const here = where(url);
+            if (here === lastLocation || url === 'about:blank') return;
+            lastLocation = here;
+            log('info', `Login page: ${here}`);
+        };
+        if (options.onReady) {
+            options.onReady({
+                location: () => lastLocation,
+                screenshot: async () => {
+                    const png = await page.screenshot({ type: 'png', timeout: SCREENSHOT_TIMEOUT_MS });
+                    return `data:image/png;base64,${png.toString('base64')}`;
+                }
+            });
+        }
 
         let timer = null;
         let timeout = null;
@@ -171,7 +198,8 @@ async function runWebAppLogin(profileDir, options = {}) {
                 if (options.onState) options.onState('signing-in');
             };
 
-            page.on('response', async (response) => {
+            let steamSeen = false;
+            const onResponse = async (response) => {
                 if (finished) return;
                 const url = response.url();
                 let path;
@@ -181,9 +209,15 @@ async function runWebAppLogin(profileDir, options = {}) {
                 catch (e) {
                     return;
                 }
+                if (/\/login-direct$/.test(path)) log('info', `Facepunch answered the login address with HTTP ${response.status()}.`);
+                if (/\/login\/exchange$/.test(path)) log('info', `The Rust+ web app login exchange answered HTTP ${response.status()}.`);
                 try {
                     if (STEAM_AUTH_PATTERN.test(url)) {
                         const qrUrl = findQrUrl(await response.body());
+                        if (!steamSeen) {
+                            steamSeen = true;
+                            log('info', `Steam's login answered (${qrUrl ? 'with' : 'without'} a QR code).`);
+                        }
                         if (qrUrl && qrUrl !== lastQr) {
                             if (!options.interactive) {
                                 reject(new LoginError('Steam asks for a new login (QR code). Log in again with ' +
@@ -218,6 +252,20 @@ async function runWebAppLogin(profileDir, options = {}) {
                 catch (e) {
                     /* A body that cannot be read (redirect, page gone): not one we need. */
                 }
+            };
+            const follow = (target) => {
+                target.on('response', onResponse);
+                target.on('framenavigated', (frame) => {
+                    if (frame === target.mainFrame()) noteLocation(frame.url());
+                });
+            };
+            follow(page);
+            /* The log-in button may open its own window: carry on there. */
+            context.on('page', (opened) => {
+                if (finished) return;
+                log('info', 'The Rust+ web app opened a new window for the login.');
+                page = opened;
+                follow(opened);
             });
 
             /* Steam's OpenID page: "Sign in" once Steam knows the account. */
@@ -373,12 +421,14 @@ async function startLogin(owner, onToken, deps = {}) {
 
     let announce;
     const firstEvent = new Promise((resolve) => { announce = resolve; });
+    let browserPage = null;
 
     runWebAppLogin(profileDir, {
         ...deps.browser,
         interactive: true,
         log: deps.log,
         isCancelled: () => session.cancelled,
+        onReady: (ready) => { browserPage = ready; },
         onQr: async (qrUrl) => {
             let image = null;
             try {
@@ -419,6 +469,19 @@ async function startLogin(owner, onToken, deps = {}) {
     if (session.state === 'error') {
         sessions.delete(loginId);
         return { ok: false, error: session.error };
+    }
+    /* No QR code seen: show the page itself. If Steam shows its QR code there, it can be scanned
+       from the picture; if not, the picture shows where the login stopped. */
+    if (session.state === 'waiting' && !session.qrUrl && browserPage) {
+        const log = deps.log || defaultLog;
+        log('warn', `No Steam QR code after ${Math.round((deps.firstQrWaitMs || FIRST_QR_WAIT_MS) / 1000)} ` +
+            `seconds; the login is on ${browserPage.location() || 'no page yet'}. Showing a screenshot of it.`);
+        try {
+            session.qrImage = await browserPage.screenshot();
+        }
+        catch (e) {
+            log('warn', `Could not take a screenshot of the login page: ${e && e.message ? e.message : e}`);
+        }
     }
     return {
         ok: true, loginId, qrImage: session.qrImage, qrUrl: session.qrUrl,

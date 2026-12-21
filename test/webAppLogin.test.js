@@ -79,6 +79,11 @@ async function startSite() {
             res.writeHead(400, { 'content-type': 'application/json' });
             return res.end('{}');
         }
+        if (url.pathname === '/companion/login-direct' && state.stuck) {
+            res.writeHead(302, { location: '/stuck?secret=one-time-code' });
+            return res.end();
+        }
+        if (url.pathname === '/stuck') return html(res, '<h1>Are you human?</h1>');
         if (url.pathname === '/companion/login-direct') {
             res.writeHead(302, { location: '/openid/login?openid.mode=checkid_setup' });
             return res.end();
@@ -245,5 +250,28 @@ test('Facepunch refusing to start the login is reported at once', { skip, timeou
     }
     finally {
         site.state.refuseLogin = false;
+    }
+});
+
+test('with no Steam QR code the login shows a screenshot and logs where it stopped', { skip, timeout: 60000 }, async () => {
+    site.state.stuck = true;
+    const logs = [];
+    const options = browserOptions(logs);
+    try {
+        const result = await WebAppLogin.startLogin('owner-3', async () => ({ ok: true }),
+            { browser: options, log: options.log, profileRoot: root, firstQrWaitMs: 4000 });
+        assert.strictEqual(result.ok, true);
+        assert.strictEqual(result.qrUrl, null);
+        assert.match(result.qrImage, /^data:image\/png;base64,/);
+        const text = logs.map(l => l.text).join('\n');
+        assert.match(text, /Facepunch answered the login address with HTTP 302/);
+        assert.match(text, /Login page: 127\.0\.0\.1:\d+\/stuck\n/);
+        assert.match(text, /No Steam QR code after 4 seconds; the login is on 127\.0\.0\.1:\d+\/stuck\./);
+        assert.ok(!text.includes('one-time-code'), 'query strings are not logged');
+        WebAppLogin.cancelLogin(result.loginId, 'owner-3');
+        await waitFor(() => !Fs.readdirSync(root).some(name => name.startsWith('login-')), 20000);
+    }
+    finally {
+        site.state.stuck = false;
     }
 });

@@ -39,14 +39,18 @@ function waitingReply(guildId, client, start, scanned) {
         .setDescription(text);
     if (file) embed.setImage('attachment://steam-login.png');
     const reply = { embeds: [embed], components: [], files: [], attachments: [] };
-    /* The web app login may not need a QR code at all (Steam still signed in). */
+    /* The web app login may not need a QR code at all (Steam still signed in). Without a QR link
+       the picture is a screenshot of the login page. */
     if (!scanned && start.qrUrl) {
         reply.components = [new Discord.ActionRowBuilder().addComponents(new Discord.ButtonBuilder()
             .setStyle(Discord.ButtonStyle.Link)
             .setLabel(client.intlGet(guildId, 'credentialsLoginOpenSteamApp'))
             .setURL(start.qrUrl))];
-        if (file) reply.files = [file];
     }
+    else if (!scanned && file) {
+        embed.setDescription(client.intlGet(guildId, 'credentialsLoginScreenshot'));
+    }
+    if (!scanned && file) reply.files = [file];
     return reply;
 }
 

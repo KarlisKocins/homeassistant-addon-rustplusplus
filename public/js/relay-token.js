@@ -227,8 +227,18 @@ function buildQrLogin({ base, label, getBody, done, refresh }) {
                 if (login.qrImage) image.src = login.qrImage;
                 image.hidden = !login.qrImage;
                 link.href = login.qrUrl;
+                link.hidden = false;
                 qr.hidden = false;
                 show(LOGIN_STATES.waiting, false);
+            }
+            else if (login.qrImage) {
+                /* The official web app login: no QR code seen, so this is a picture of the login page. */
+                image.src = login.qrImage;
+                image.hidden = false;
+                link.hidden = true;
+                qr.hidden = false;
+                show('The bot did not see Steam\'s QR code. This is its login page: if it shows a Steam QR code, ' +
+                    'scan it in the Steam app. If not, send this picture to whoever looks after the bot.', false);
             }
             else if (login.state === 'guard') {
                 form.hidden = true;

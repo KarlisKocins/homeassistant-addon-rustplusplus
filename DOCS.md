@@ -156,7 +156,7 @@ the relay keep working. A server that was only ever paired through the relay is 
 | `webui_password` | password | _(empty)_ | Password for the WebUI login on direct access. If left empty, a random access token is generated and printed in the add-on log on every start |
 | `database_path` | string | `/data/statistics.db` | Path for the statistics database used by WebUI/statistics features |
 | `positions_retention_days` | integer | `14` | How many days of player position history to keep for map replay; older rows are deleted during hourly maintenance |
-| `rustplus_browser` | boolean | `false` | Use only the official Rust+ web app (in a headless Chromium) for login, the Rust+ connection, pairing and alarms. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
+| `rustplus_browser` | boolean | `true` | Use only the official Rust+ web app (in a headless Chromium) for login, the Rust+ connection, pairing and alarms. See [Connecting through the official Rust+ web app](#connecting-through-the-official-rust-web-app) |
 
 ### Connecting through the official Rust+ web app
 
