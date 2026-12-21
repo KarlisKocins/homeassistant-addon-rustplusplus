@@ -32,6 +32,7 @@ const DiscordMessages = require('../discordTools/discordMessages.js');
 const DiscordVoice = require('../discordTools/discordVoice.js');
 const DiscordTools = require('../discordTools/discordTools.js');
 const InGameChatHandler = require('../handlers/inGameChatHandler.js');
+const InGameChatPolicy = require('../util/inGameChatPolicy.js');
 const InstanceUtils = require('../util/instanceUtils.js');
 const Languages = require('../util/languages.js');
 const Logger = require('./Logger.js');
@@ -255,8 +256,26 @@ class RustPlus extends RelayRustPlus {
         this.log(Client.client.intlGet(null, 'infoCap'), Client.client.intlGet(null, `logInGameCommand`, args));
     }
 
-    sendInGameMessage(message) {
-        InGameChatHandler.inGameChatHandler(this, Client.client, message);
+    /* options.fromPerson: a message a person typed (Discord team chat), not an automated one.
+       With rustplus_browser nothing goes to the game (util/inGameChatPolicy.js). */
+    sendInGameMessage(message, options = {}) {
+        const where = InGameChatPolicy.route({
+            webAppOnly: require('../util/browserRelay.js').isEnabled(),
+            fromPerson: options.fromPerson === true
+        });
+        if (where === 'game') {
+            InGameChatHandler.inGameChatHandler(this, Client.client, message);
+            return;
+        }
+        if (where === 'discord') {
+            const command = InGameChatPolicy.currentCommand();
+            const text = (Array.isArray(message) ? message : [message]).filter(m => typeof m === 'string').join('\n');
+            if (!text) return;
+            DiscordMessages.sendInGameCommandAnswerMessage(this.guildId, command, text).catch((e) => {
+                this.log(Client.client.intlGet(null, 'warningCap'), `Could not post a command answer: ${e.message}`, 'warn');
+            });
+        }
+        /* 'drop': an automated in-game message; its Discord counterpart is sent elsewhere. */
     }
 
     /* True while this object is the guild's live connection. A connection that was closed or

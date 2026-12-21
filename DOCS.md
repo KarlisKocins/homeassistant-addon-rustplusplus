@@ -182,6 +182,12 @@ reads it every 15 seconds from inside the web app page and handles each new entr
 server, switch, alarm or storage monitor, alarm messages, deaths and team logins. Notifications can
 arrive up to 15 seconds later than with push. Log lines start with `Rust+ web app:`.
 
+**In-game chat.** As in Rust+ Desktop 13, the bot writes nothing in the in-game team chat. People can
+still use in-game commands (`!pop`, `!time`, switch commands, ...): the answer appears in the Discord
+team chat channel instead. Automated in-game alerts are not sent (their Discord messages are), and
+messages typed in the Discord team chat channel or sent from Home Assistant are not passed on to the
+game; Discord marks them with 🚫. Automatic switching works as before.
+
 **Not available in this mode:** player pictures in the WebUI (they came from
 `companion-rust.facepunch.com`).
 

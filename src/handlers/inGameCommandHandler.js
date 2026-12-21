@@ -34,8 +34,20 @@ for (const file of commandFiles) {
     commands.set(command.key, command);
 }
 
+const InGameChatPolicy = require('../util/inGameChatPolicy.js');
+
 module.exports = {
-    inGameCommandHandler: async function (rustplus, client, message) {
+    /* Answers sent while a command runs count as its answer (see util/inGameChatPolicy.js). */
+    inGameCommandHandler: function (rustplus, client, message) {
+        const teamMessage = message && message.broadcast && message.broadcast.teamMessage &&
+            message.broadcast.teamMessage.message;
+        return InGameChatPolicy.runAsCommand({
+            name: teamMessage ? `${teamMessage.name}` : '',
+            command: teamMessage ? `${teamMessage.message}` : ''
+        }, () => module.exports.handleCommand(rustplus, client, message));
+    },
+
+    handleCommand: async function (rustplus, client, message) {
         const guildId = rustplus.guildId;
         const instance = client.getInstance(guildId);
 

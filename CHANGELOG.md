@@ -28,6 +28,11 @@
     `instances/webapp-notifications.json`, so a restart neither repeats old ones nor misses ones that
     came while the bot was down. Up to 15 seconds slower than push. A headless browser cannot get push
     notifications, so this replaces them.
+  - **No bot messages in the in-game chat**, as in Rust+ Desktop 13. People can still use in-game
+    commands (`!pop`, `!time`, switch commands, ...); the answer is posted in the Discord team chat
+    channel instead. Automated in-game alerts are not sent (they already go to Discord), and messages
+    typed in the Discord team chat channel or sent from Home Assistant are not passed on to the game
+    (Discord marks them 🚫). Automatic switching is unchanged.
   - After each login the bot also logs the structure (key names and value types, never values) of
     the web app's notification history and synced data, to help check the format.
   - The add-on image now contains Chromium (larger download); with the option on the add-on uses
