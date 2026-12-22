@@ -129,7 +129,7 @@ test('failures back off, are logged once, and a removed account stops the readin
     await timer.next();
     const second = await timer.next();
     const third = await timer.next();
-    assert.ok(third > second && second > Notes.POLL_MS, 'growing pauses');
+    assert.deepStrictEqual([second, third], [Notes.POLL_MS, 2 * Notes.POLL_MS], 'growing pauses');
     assert.strictEqual(client.logs.filter(l => /HTTP 500/.test(l.text)).length, 1);
 
     status = 423;
@@ -140,4 +140,81 @@ test('failures back off, are logged once, and a removed account stops the readin
     await timer.next();
     assert.strictEqual(timer.pending, 0);
     assert.strictEqual(Notes._watchers.size, 0);
+});
+
+test('the first read also takes the pairings made since the login, but no other old entry', () => {
+    const login = NOW - 11 * 60 * 60 * 1000;
+    const history = [
+        entry(1, login - 60000, 1001, PAIR_SERVER),
+        entry(2, login + 60000, 1001, PAIR_SERVER),
+        entry(3, login + 120000, 1004, ALARM)
+    ];
+    const state = {};
+    assert.deepStrictEqual(Notes.pickNew(history, state, NOW, login).map(e => e.notificationId), [2]);
+    assert.deepStrictEqual(Notes.pickNew(history, state, NOW + 1000, login), [], 'nothing twice');
+
+    /* This machine's clock is five minutes ahead of Facepunch's: the next pairing is still new. */
+    const next = [entry(4, NOW - 5 * 60000, 1001, PAIR_SERVER), ...history];
+    assert.deepStrictEqual(Notes.pickNew(next, state, NOW + 120000, login).map(e => e.notificationId), [4]);
+});
+
+test('entries of one read are handled one after the other', async () => {
+    const steps = [];
+    const timer = manualScheduler();
+    Notes.watch(fakeClient(), 'g3', '76561198000000003', async (data) => {
+        const id = data.appData[0].value;
+        steps.push(`start ${id}`);
+        await new Promise(resolve => setImmediate(resolve));
+        steps.push(`end ${id}`);
+    }, {
+        read: async () => ({ status: 200, entries: [
+            entry(2, NOW - 1000, 1001, PAIR_SERVER, 'switch'), entry(1, NOW - 2000, 1001, PAIR_SERVER, 'server')] }),
+        readToken: () => 'TOKEN', now: () => NOW, schedule: timer.schedule
+    });
+    await timer.next();
+    assert.deepStrictEqual(steps, ['start server', 'end server', 'start switch', 'end switch']);
+});
+
+test('a refused read waits as long as Facepunch asks and is logged again after half an hour', async () => {
+    const client = fakeClient();
+    const timer = manualScheduler();
+    let now = NOW;
+    let retryAfter = '900';
+    Notes.watch(client, 'g4', '76561198000000004', () => {}, {
+        read: async () => ({ status: 429, entries: null, retryAfter }),
+        readToken: () => 'TOKEN', now: () => now, schedule: timer.schedule
+    });
+    await timer.next();
+    retryAfter = null;
+    assert.strictEqual(await timer.next(), 900 * 1000);
+    const lines = () => client.logs.filter(l => /HTTP 429/.test(l.text)).length;
+    assert.strictEqual(lines(), 1);
+    now += 31 * 60 * 1000;
+    await timer.next();
+    assert.strictEqual(lines(), 2);
+    assert.strictEqual(Notes.retryAfterMs(new Date(NOW + 60000).toUTCString(), NOW), 60000);
+    assert.strictEqual(Notes.retryAfterMs('nonsense', NOW), 0);
+});
+
+test('a page that never answers ends the read and restarts the browser', async () => {
+    const page = { evaluate: () => new Promise(() => {}) };
+    const restarted = [];
+    const browserRelay = { getPage: async () => page, restart: async (p) => { restarted.push(p); } };
+    await assert.rejects(Notes.readHistoryInWebApp('TOKEN', { browserRelay, pageAnswerTimeoutMs: 20 }), /stopped answering/);
+    assert.deepStrictEqual(restarted, [page]);
+});
+
+test('restarting a browser that does not close still ends its connections', async () => {
+    const { BrowserRelay } = require('../src/util/browserRelay.js');
+    const relay = new BrowserRelay({ log: () => {}, closeTimeoutMs: 20 });
+    const page = {};
+    let finished = 0;
+    relay.browser = { close: () => new Promise(() => {}) };
+    relay.page = page;
+    relay.sockets.set('1', { readyState: 1, setFailureReason() {}, emitError() {}, finish() { finished += 1; } });
+    await relay.restart({});
+    assert.strictEqual(finished, 0, 'another page is not touched');
+    await relay.restart(page);
+    assert.strictEqual(finished, 1);
+    assert.strictEqual(relay.browser, null);
 });

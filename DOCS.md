@@ -178,9 +178,12 @@ team, map, chat, devices and switching them.
 
 **Pairing and alarms.** A headless browser cannot receive push notifications. Facepunch also keeps
 every notification of the account in its notification history, which the web app reads too. The bot
-reads it every 15 seconds from inside the web app page and handles each new entry as before: pairing a
-server, switch, alarm or storage monitor, alarm messages, deaths and team logins. Notifications can
-arrive up to 15 seconds later than with push. Log lines start with `Rust+ web app:`.
+reads it every 2 minutes, as often as the web app does, from inside the web app page and handles each new entry as before: pairing a
+server, switch, alarm or storage monitor, alarm messages, deaths and team logins. After pairing in
+game, wait up to 2 minutes for it to appear. Alarms of the server the bot is connected to are not
+delayed: they arrive over the live connection. If Facepunch refuses a read (e.g. HTTP 429, too many
+requests), the bot tries again after 2 to 10 minutes; pairings made since the login are still picked up
+then. Log lines start with `Rust+ web app:`.
 
 **In-game chat.** As in Rust+ Desktop 13, the bot writes nothing in the in-game team chat. People can
 still use in-game commands (`!pop`, `!time`, switch commands, ...): the answer appears in the Discord

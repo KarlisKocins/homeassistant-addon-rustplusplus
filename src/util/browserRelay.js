@@ -312,6 +312,33 @@ class BrowserRelay {
         return this.starting;
     }
 
+    /* The browser is gone: end its connections, so each reconnects through a new one. */
+    dropBrowser(browser) {
+        if (this.browser !== browser) return;
+        this.log('warn', 'Headless Chromium stopped; it starts again on the next connection.');
+        this.browser = null;
+        this.page = null;
+        for (const socket of [...this.sockets.values()]) {
+            socket.setFailureReason('browser stopped');
+            if (socket.readyState === CONNECTING) socket.emitError();
+            socket.finish();
+        }
+    }
+
+    /* Close a browser whose page has hung. page: the page that hung; nothing happens when another
+       one has replaced it already. */
+    async restart(page) {
+        const browser = this.browser;
+        if (!browser || this.page !== page) return;
+        let timer = null;
+        await Promise.race([
+            browser.close().catch(() => { /* already gone */ }),
+            new Promise(resolve => { timer = setTimeout(resolve, this.options.closeTimeoutMs || 10000); })
+        ]);
+        clearTimeout(timer);
+        this.dropBrowser(browser);
+    }
+
     async start() {
         const chromium = this.options.chromium || require('playwright-core').chromium;
         const executablePath = this.options.executablePath || findChromium();
@@ -324,17 +351,7 @@ class BrowserRelay {
             args: chromiumArgs(this.options.launchArgs)
         });
 
-        browser.on('disconnected', () => {
-            if (this.browser !== browser) return;
-            this.log('warn', 'Headless Chromium stopped; it starts again on the next connection.');
-            this.browser = null;
-            this.page = null;
-            for (const socket of [...this.sockets.values()]) {
-                socket.setFailureReason('browser stopped');
-                if (socket.readyState === CONNECTING) socket.emitError();
-                socket.finish();
-            }
-        });
+        browser.on('disconnected', () => this.dropBrowser(browser));
 
         try {
             const context = await browser.newContext({ bypassCSP: true });
