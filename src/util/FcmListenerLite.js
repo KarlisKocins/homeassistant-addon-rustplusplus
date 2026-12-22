@@ -62,7 +62,7 @@ module.exports = async (client, guild, steamId) => {
 
     const discordUserId = credentials[steamId].discord_user_id;
 
-    const onData = (data) => {
+    const onData = async (data) => {
         const appData = data.appData;
 
         if (!appData) {
@@ -98,7 +98,7 @@ module.exports = async (client, guild, steamId) => {
                 switch (body.type) {
                     case 'server': {
                         client.log('FCM LITE', `GuildID: ${guild.id}, SteamID: ${steamId}, pairing: server`);
-                        pairingServer(client, guild, steamId, title, message, body);
+                        await pairingServer(client, guild, steamId, title, message, body);
                     } break;
 
                     case 'entity': {
@@ -106,19 +106,19 @@ module.exports = async (client, guild, steamId) => {
                             case 'Smart Switch': {
                                 client.log('FCM LITE',
                                     `GuildID: ${guild.id}, SteamID: ${steamId}, pairing: entity: Switch`);
-                                pairingEntitySwitch(client, guild, title, message, body);
+                                await pairingEntitySwitch(client, guild, title, message, body);
                             } break;
 
                             case 'Smart Alarm': {
                                 client.log('FCM LITE',
                                     `GuildID: ${guild.id}, SteamID: ${steamId}, pairing: entity: Smart Alarm`);
-                                pairingEntitySmartAlarm(client, guild, title, message, body);
+                                await pairingEntitySmartAlarm(client, guild, title, message, body);
                             } break;
 
                             case 'Storage Monitor': {
                                 client.log('FCM LITE',
                                     `GuildID: ${guild.id}, SteamID: ${steamId}, pairing: entity: Storage Monitor`);
-                                pairingEntityStorageMonitor(client, guild, title, message, body);
+                                await pairingEntityStorageMonitor(client, guild, title, message, body);
                             } break;
 
                             default: {
@@ -138,7 +138,7 @@ module.exports = async (client, guild, steamId) => {
                 switch (body.type) {
                     case 'death': {
                         client.log('FCM LITE', `GuildID: ${guild.id}, SteamID: ${steamId}, player: death`);
-                        playerDeath(client, guild, title, message, body, discordUserId);
+                        await playerDeath(client, guild, title, message, body, discordUserId);
                     } break;
 
                     default: {
@@ -174,8 +174,7 @@ module.exports = async (client, guild, steamId) => {
 };
 
 function isValidUrl(url) {
-    if (url.startsWith('https') || url.startsWith('http')) return true;
-    return false;
+    return typeof url === 'string' && url.startsWith('http');
 }
 
 async function pairingServer(client, guild, steamId, title, message, body) {

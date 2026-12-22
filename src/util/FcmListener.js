@@ -68,7 +68,7 @@ module.exports = async (client, guild) => {
 
     const discordUserId = credentials[hoster].discord_user_id;
 
-    const onData = (data) => {
+    const onData = async (data) => {
         const appData = data.appData;
 
         if (!appData) {
@@ -104,7 +104,7 @@ module.exports = async (client, guild) => {
                 switch (body.type) {
                     case 'server': {
                         client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, pairing: server`);
-                        pairingServer(client, guild, title, message, body);
+                        await pairingServer(client, guild, title, message, body);
                     } break;
 
                     case 'entity': {
@@ -112,19 +112,19 @@ module.exports = async (client, guild) => {
                             case 'Smart Switch': {
                                 client.log('FCM Host',
                                     `GuildID: ${guild.id}, SteamID: ${hoster}, pairing: entity: Switch`);
-                                pairingEntitySwitch(client, guild, title, message, body);
+                                await pairingEntitySwitch(client, guild, title, message, body);
                             } break;
 
                             case 'Smart Alarm': {
                                 client.log('FCM Host',
                                     `GuildID: ${guild.id}, SteamID: ${hoster}, pairing: entity: Smart Alarm`);
-                                pairingEntitySmartAlarm(client, guild, title, message, body);
+                                await pairingEntitySmartAlarm(client, guild, title, message, body);
                             } break;
 
                             case 'Storage Monitor': {
                                 client.log('FCM Host',
                                     `GuildID: ${guild.id}, SteamID: ${hoster}, pairing: entity: Storage Monitor`);
-                                pairingEntityStorageMonitor(client, guild, title, message, body);
+                                await pairingEntityStorageMonitor(client, guild, title, message, body);
                             } break;
 
                             default: {
@@ -146,7 +146,7 @@ module.exports = async (client, guild) => {
                 switch (body.type) {
                     case 'alarm': {
                         client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, alarm: alarm`);
-                        alarmAlarm(client, guild, title, message, body);
+                        await alarmAlarm(client, guild, title, message, body);
                     } break;
 
                     default: {
@@ -154,7 +154,7 @@ module.exports = async (client, guild) => {
                             /* Custom alarm from plugin: https://umod.org/plugins/raid-alarm */
                             client.log('FCM Host',
                                 `GuildID: ${guild.id}, SteamID: ${hoster}, alarm: raid-alarm plugin`);
-                            alarmRaidAlarm(client, guild, title, message, body);
+                            await alarmRaidAlarm(client, guild, title, message, body);
                             break;
                         }
                         client.log('FCM Host',
@@ -167,7 +167,7 @@ module.exports = async (client, guild) => {
                 switch (body.type) {
                     case 'death': {
                         client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, player: death`);
-                        playerDeath(client, guild, title, message, body, discordUserId);
+                        await playerDeath(client, guild, title, message, body, discordUserId);
                     } break;
 
                     default: {
@@ -181,7 +181,7 @@ module.exports = async (client, guild) => {
                 switch (body.type) {
                     case 'login': {
                         client.log('FCM Host', `GuildID: ${guild.id}, SteamID: ${hoster}, team: login`);
-                        teamLogin(client, guild, title, message, body);
+                        await teamLogin(client, guild, title, message, body);
                     } break;
 
                     default: {
@@ -244,8 +244,7 @@ module.exports = async (client, guild) => {
 };
 
 function isValidUrl(url) {
-    if (url.startsWith('https') || url.startsWith('http')) return true;
-    return false;
+    return typeof url === 'string' && url.startsWith('http');
 }
 
 async function pairingServer(client, guild, title, message, body) {
@@ -279,7 +278,7 @@ async function pairingServer(client, guild, title, message, body) {
         relayServerId: pairing.relayServerId || (server ? server.relayServerId : undefined),
         steamId: body.playerId,
         playerToken: body.playerToken,
-        description: body.desc.replace(/\\n/g, '\n').replace(/\\t/g, '\t'),
+        description: `${body.desc || ''}`.replace(/\\n/g, '\n').replace(/\\t/g, '\t'),
         img: isValidUrl(body.img) ? body.img.replace(/ /g, '%20') : Constants.DEFAULT_SERVER_IMG,
         url: isValidUrl(body.url) ? body.url.replace(/ /g, '%20') : Constants.DEFAULT_SERVER_URL,
         notes: server ? server.notes : {},

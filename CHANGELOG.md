@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.25.3 (2026-12-22)
+
+### Changed
+
+- **The Rust+ notification history is read every 2 minutes** (was 15 seconds), as often as the
+  official web app reads it: Facepunch answered with HTTP 429 (too many requests). A pairing made in
+  game can take up to 2 minutes to appear. Alarms of the connected server are not delayed; they arrive
+  over the live connection.
+
+### Fixed
+
+- **Pairings made since the login are no longer lost** when the first reads of the history fail. Before,
+  the first successful read only took the last 2 minutes.
+- A server and a device paired within the same read are handled one after the other, so the device is not
+  dropped because its server is not saved yet.
+- A pairing without a description or picture no longer fails.
+- A web app page that stops answering no longer stops pairing and alarms for good: each read has a time
+  limit, and a hung browser is restarted.
+- The log says when the history was first read, and repeats a lasting failure every half hour with the
+  time of the next attempt.
+
 ## v3.25.2 (2026-12-21)
 
 ### Fixed
