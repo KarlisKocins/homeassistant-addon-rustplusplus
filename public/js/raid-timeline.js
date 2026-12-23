@@ -40,6 +40,10 @@ export function replayWindow(incident, now = Date.now()) {
     return { from: start, to: Math.max(end, start + 60) };
 }
 
+function t(key) {
+    return window.rustplusUI?.languageManager?.get(key) || key;
+}
+
 function url(path) {
     return (window.RPP_BASE || '') + path;
 }
@@ -59,14 +63,14 @@ async function replay(guildId, serverId, incident, button) {
     const { from, to } = replayWindow(incident);
     button.disabled = true;
     const label = button.textContent;
-    button.textContent = 'Loading…';
+    button.textContent = t('raids.loading');
     try {
         const response = await fetch(url(`/api/statistics/replay/${encodeURIComponent(guildId)}` +
             `?from=${from}&to=${to}&serverId=${encodeURIComponent(serverId)}`));
         const data = await response.json();
         const positions = Object.values(data || {}).reduce((n, p) => n + (p.positions || []).length, 0);
         if (!response.ok || positions === 0) {
-            button.textContent = 'No positions recorded';
+            button.textContent = t('raids.noPositions');
             setTimeout(() => { button.textContent = label; button.disabled = false; }, 2500);
             return;
         }
@@ -86,7 +90,7 @@ function renderIncident(guildId, serverId, incident, names, open) {
     const summary = element('summary', 'raid-summary');
     const triggers = (incident.alarms || []).reduce((n, a) => n + (a.triggers || 0), 0);
     summary.append(
-        element('span', 'raid-badge', open ? 'LIVE' : '✓'),
+        element('span', 'raid-badge', open ? t('raids.live') : '✓'),
         element('span', 'raid-when', time(incident.startedAt)),
         element('span', 'raid-what', (incident.alarms || []).map(a => a.name).join(', ')),
         element('span', 'raid-meta', `×${triggers} · ${formatDuration((incident.lastTrigger || incident.endedAt) - incident.startedAt)}`));
@@ -98,7 +102,7 @@ function renderIncident(guildId, serverId, incident, names, open) {
         facts.append(element('div', null, `💀 ${incident.deaths.map(d => d.location ? `${d.name} (${d.location})` : d.name).join(', ')}`));
     }
     for (const loss of incident.lost || []) {
-        facts.append(element('div', 'raid-loss', `📦 ${loss.name}${loss.gone ? ' (destroyed)' : ''}: ${itemsText(loss.items, names)}`));
+        facts.append(element('div', 'raid-loss', `📦 ${loss.name}${loss.gone ? ` (${t('raids.destroyed')})` : ''}: ${itemsText(loss.items, names)}`));
     }
     if (facts.childNodes.length > 0) item.append(facts);
 
@@ -111,7 +115,7 @@ function renderIncident(guildId, serverId, incident, names, open) {
     }
     item.append(list);
 
-    const button = element('button', 'raid-replay', '🎬 Replay on map');
+    const button = element('button', 'raid-replay', t('raids.replay'));
     button.type = 'button';
     button.addEventListener('click', () => replay(guildId, serverId, incident, button));
     item.append(button);
@@ -123,7 +127,7 @@ function render(card, guildId, data) {
     const count = card.querySelector('.eyebrow');
     body.replaceChildren();
     const history = data.history || [];
-    count.textContent = data.active ? 'raid in progress' : history.length > 0 ? `${history.length}` : '';
+    count.textContent = data.active ? t('raids.inProgress') : history.length > 0 ? `${history.length}` : '';
     card.classList.toggle('raid-live', Boolean(data.active));
 
     if (!data.active && history.length === 0) {
@@ -132,8 +136,7 @@ function render(card, guildId, data) {
         picture.alt = '';
         picture.width = 120;
         picture.height = 120;
-        body.append(picture, element('p', 'raid-empty',
-            'No raids yet. Set a Smart Alarm to "Raid incident" mode on its card in Discord (#alarms).'));
+        body.append(picture, element('p', 'raid-empty', t('raids.none')));
         return;
     }
     if (data.active) body.append(renderIncident(guildId, data.serverId, data.active, data.itemNames, true));
@@ -170,6 +173,7 @@ function init() {
     let lastGuild = null;
     refresh(card);
     setInterval(() => refresh(card), REFRESH_MS);
+    window.addEventListener('languageChanged', () => refresh(card));
     /* Load right away when the selected server changes. */
     setInterval(() => {
         const guildId = window.rustplusUI ? window.rustplusUI.currentGuildId : null;

@@ -1,5 +1,27 @@
 # Changelog
 
+## v3.26.0 (2026-12-23)
+
+### Added
+
+- **A new look for the WebUI, off by default.** Press **Try the new look** on the map, or choose it in
+  **Settings**, **Look**; **Classic** brings the old look back. Every browser keeps its own choice. This is
+  the first part of a redesign: new colours, typefaces, buttons and line icons on every screen, in the
+  same places as before. New layouts follow in later versions.
+- **The new look follows the in-game time**: light by day, warm around sunrise and sunset, dark at night. The button
+  with the sun and moon, or **Settings**, **Look**, **Colours**, keeps it on day or night instead.
+- The menu, window titles, map buttons, squad list, server info and raids of the WebUI are now translated to
+  Spanish. The text inside some windows (Raid Planner, Genetics Lab, Cameras, parts of the statistics) is
+  still English.
+
+### Fixed
+
+- Changing the WebUI language no longer shows "Disconnected" and "Last update: Never" while connected.
+- The notifications list has English buttons and questions in English, not Spanish.
+- The Trackers window shows how many minutes, hours or days ago in English; the number was missing.
+- **Statistics**, **Map Replay** no longer shows a piece of HTML at the top.
+- On a phone, the three parts of the Genetics Lab no longer overlap, and switch cards fit the screen.
+
 ## v3.25.3 (2026-12-22)
 
 ### Changed

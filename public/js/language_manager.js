@@ -61,8 +61,20 @@ export class LanguageManager {
             }
         });
 
-        // Special handling for dynamic/complex elements if any
-        // ...
+        document.querySelectorAll('[data-i18n-title]').forEach(element => {
+            const text = dict[element.getAttribute('data-i18n-title')];
+            if (!text) return;
+            element.title = text;
+            /* Icon-only buttons need the text as their name too */
+            if (!/\p{L}/u.test(element.textContent)) element.setAttribute('aria-label', text);
+        });
+
+        document.querySelectorAll('[data-i18n-label]').forEach(element => {
+            const text = dict[element.getAttribute('data-i18n-label')];
+            if (text) element.setAttribute('aria-label', text);
+        });
+
+        document.documentElement.lang = lang;
     }
 
     setupLanguageSelector() {
@@ -122,7 +134,9 @@ export class LanguageManager {
         }
     }
 
-    get(key) {
-        return translations[this.currentLang]?.[key] || key;
+    /* The text for a key; {name} in it is replaced by values.name */
+    get(key, values = {}) {
+        const text = translations[this.currentLang]?.[key] || translations.en[key] || key;
+        return text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match);
     }
 }

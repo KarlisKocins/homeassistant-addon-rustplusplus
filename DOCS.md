@@ -430,6 +430,12 @@ There are two ways to open the WebUI:
 - **Through Home Assistant (recommended)**: use the add-on's **Open Web UI** button or the sidebar panel (ingress). No extra login is needed — Home Assistant's own authentication protects it.
 - **Directly** at `http://HOME_ASSISTANT_IP:<webui_port>`: a login is required. Set `webui_password` in the configuration, or use the random access token printed prominently in the add-on log at startup (a new token is generated on every restart until a password is set).
 
+**The new look.** The WebUI is being redesigned step by step. Press **Try the new look** on the map,
+or use **Settings**, **Look**. **Classic** brings the old look back, and each browser remembers its
+own choice. The new look follows the in-game time: light by day, warm around sunrise and sunset, dark at night. The
+sun and moon button at the top, or **Colours** under **Look**, keeps it on day or night. The wall display and the
+login page still have the old look.
+
 **Devices.** The **Devices** button in the WebUI header lists the Smart Switches, Smart Alarms and
 Storage Monitors of the connected server. You can edit a device's name (and an alarm's message,
 in-game command and @everyone mention), remove it, or add one by its entity ID. Rust+ has no way to

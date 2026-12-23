@@ -223,6 +223,7 @@ export class RustPlusWebUI {
 
         // Language Manager
         this.languageManager = new LanguageManager();
+        this.setupLanguageRefresh();
 
         // Notification Manager
         this.notificationManager = new NotificationManager();

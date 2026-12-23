@@ -2742,6 +2742,7 @@ footer {
     gap: 4px;
     margin-left: 12px;
     /* Added spacing */
+    text-transform: uppercase;
 }
 
 .player-list-btn:hover {
@@ -3339,7 +3340,7 @@ footer {
 
 .switches-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 20px !important;
     /* Gaps between cards */
 }
@@ -6354,11 +6355,14 @@ body.wall-mode .wall-alarm:not([hidden]) {
     }
 
     .gl-shell {
-        grid-template-columns: 1fr;
+        flex: none;
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .gl-col {
         overflow: visible;
+        min-height: auto;
     }
 
     .gl-inputs {
@@ -7449,3 +7453,21 @@ body.wall-mode .wall-alarm:not([hidden]) {
     font-size: 0.72rem;
     min-height: 1em;
 }
+
+/* ---- Switching between the classic and the new look (js/look.js) ---- */
+.try-look-btn {
+    position: absolute; right: 20px; bottom: 20px; z-index: 10;
+    min-height: 40px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 20px; background: var(--panel);
+    color: var(--text-primary); font: 600 0.85rem var(--font-sans); white-space: nowrap; cursor: pointer;
+}
+.try-look-btn:hover { background: var(--accent); color: #fff; }
+@media (max-width: 768px) {
+    .try-look-btn { right: 50%; bottom: auto; top: 128px; transform: translateX(50%); }
+}
+.fullscreen-map .try-look-btn, body.wall-mode .try-look-btn, [data-look='new'] .try-look-btn, :root:not([data-look='new']) .look-colours { display: none; }
+.look-choice { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-tertiary); }
+.look-choice button {
+    flex: 1; min-height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--text-secondary);
+    font: 600 0.95rem var(--font-sans); cursor: pointer;
+}
+.look-choice button[aria-pressed='true'] { background: var(--panel); color: var(--text-primary); }
