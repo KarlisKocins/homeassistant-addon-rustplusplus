@@ -19,3 +19,10 @@ The camera ray decoder in public/js/camera/camera-rays.js is ported from
 RustPlusApi (https://github.com/HandyS11/RustPlusApi), Copyright (c) 2024
 Clergue Valentin, MIT License. The recorded camera frames and reference images
 in test/fixtures/camera come from the same project under the same license.
+
+The WebUI's new look uses two typefaces and an icon set, stored in public/look/:
+- Sofia Sans and Sofia Sans Extra Condensed, Copyright The Sofia Sans Project
+  Authors (https://github.com/lettersoup/Sofia-Sans), SIL Open Font License 1.1
+  (public/look/fonts/OFL.txt).
+- icons.woff2 is built from Lucide icons (https://lucide.dev) by
+  scripts/build-icon-font.py, ISC License (public/look/icons-LICENSE.txt).

@@ -729,7 +729,7 @@ const Methods = class {
     async loadReplay() {
         const body = document.getElementById('statisticsBody');
         body.innerHTML = `
-    < div class="replay-container" >
+            <div class="replay-container">
                 <h3>Map Replay</h3>
                 <p class="info-text">View historical player movements on the main map with a timeline scrubber.</p>
                 
@@ -765,7 +765,7 @@ const Methods = class {
                         <li>Click "Exit Replay" on the map to return to live view</li>
                     </ul>
                 </div>
-            </div >
+            </div>
     `;
 
         document.getElementById('startReplayBtn').onclick = () => this.startMapReplay();

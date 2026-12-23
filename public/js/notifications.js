@@ -416,11 +416,11 @@ export class NotificationManager {
 
         if (this.notifications.length > 0) {
             // Modo Resetear/Borrar
-            actionBtn.textContent = this.notifications.length > 5 ? 'Resetear (Mantener 5)' : 'Borrar Todas';
+            actionBtn.textContent = this.t(this.notifications.length > 5 ? 'notifications.keepFive' : 'notifications.clear');
             actionBtn.addEventListener('click', () => this.resetNotifications());
         } else {
             // Modo Restaurar (cuando está vacío)
-            actionBtn.textContent = 'Restaurar Recientes (5)';
+            actionBtn.textContent = this.t('notifications.restore');
             actionBtn.addEventListener('click', () => this.restoreRecentNotifications());
         }
 
@@ -428,12 +428,16 @@ export class NotificationManager {
         this.list.appendChild(footerContainer);
     }
 
+    t(key, values) {
+        return window.rustplusUI?.languageManager?.get(key, values) || key;
+    }
+
     restoreRecentNotifications() {
         // Obtener eventos recientes del servidor global
         const events = window.rustplusUI?.serverData?.events?.all || [];
 
         if (events.length === 0) {
-            alert('No hay eventos recientes en el servidor para restaurar.');
+            alert(this.t('notifications.nothingRecent'));
             return;
         }
 
@@ -470,7 +474,7 @@ export class NotificationManager {
             this.updateBadge();
             this.renderList();
         } else {
-            alert('No se encontraron nuevos eventos para restaurar.');
+            alert(this.t('notifications.nothingNew'));
         }
     }
 
@@ -481,9 +485,9 @@ export class NotificationManager {
         let message = '';
 
         if (this.notifications.length <= keepCount) {
-            message = '¿Seguro que quieres borrar TODAS las notificaciones?';
+            message = this.t('notifications.confirmAll');
         } else {
-            message = `¿Seguro que quieres borrar el historial y mantener solo las ${keepCount} más recientes?`;
+            message = this.t('notifications.confirmKeep', { n: keepCount });
         }
 
         if (confirm(message)) {

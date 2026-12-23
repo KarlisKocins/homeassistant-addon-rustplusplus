@@ -17,6 +17,18 @@
         window.rppUrl = function (path) { return window.RPP_BASE + path; };
     </script>
     <link rel="stylesheet" href="style.css">
+    <script>
+        /* The new look (js/look.js): its stylesheet must be there before the first paint. The wall display
+           still has its own look. */
+        try {
+            if (localStorage.getItem('rpp_look') === 'new' && !/[?&]mode=wall/.test(location.search)) {
+                document.documentElement.dataset.look = 'new';
+                document.documentElement.dataset.mood = localStorage.getItem('rpp_mood') || 'golden';
+                document.write('<link rel="stylesheet" href="look/look.css">');
+            }
+        }
+        catch (e) { /* no storage: the classic look */ }
+    </script>
     <style>
         /* Performance hints for canvas rendering */
         canvas {
@@ -30,7 +42,7 @@
     <div class="container">
         <header>
             <div class="header-left">
-                <button id="hamburgerBtn" class="hamburger-btn" title="Menu">
+                <button id="hamburgerBtn" class="hamburger-btn" title="Menu" data-i18n-title="header.menu">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                         stroke-linejoin="round">
                         <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -44,30 +56,30 @@
                     <button id="switchesNavBtn" class="header-nav-btn" data-i18n="header.switches">
                         Smart Switches
                     </button>
-                    <button id="devicesNavBtn" class="header-nav-btn"
+                    <button id="devicesNavBtn" class="header-nav-btn" data-i18n="header.devices" data-i18n-title="header.devices.hint"
                         title="Add, rename and remove Smart Switches, Smart Alarms and Storage Monitors">Devices</button>
                     <button id="trackersNavBtn" class="header-nav-btn" data-i18n="header.trackers">
                         Trackers
                     </button>
                     <!-- Feature buttons -->
-                    <button id="raidPlannerNavBtn" class="header-nav-btn">Raid Planner</button>
-                    <button id="geneticsNavBtn" class="header-nav-btn"
+                    <button id="raidPlannerNavBtn" class="header-nav-btn" data-i18n="header.raidPlanner">Raid Planner</button>
+                    <button id="geneticsNavBtn" class="header-nav-btn" data-i18n="header.genetics" data-i18n-title="header.genetics.hint"
                         title="Plan plant breeding from your clones and see the planter in 3D">Genetics Lab</button>
-                    <button id="camerasNavBtn" class="header-nav-btn"
+                    <button id="camerasNavBtn" class="header-nav-btn" data-i18n="header.cameras" data-i18n-title="header.cameras.hint"
                         title="Live view of your CCTV cameras, PTZ cameras, auto turrets and drones">Cameras</button>
-                    <button id="haNavBtn" class="header-nav-btn"
+                    <button id="haNavBtn" class="header-nav-btn" data-i18n="header.ha" data-i18n-title="header.ha.hint"
                         title="Home Assistant: MQTT entities and a ready-made Rust++ dashboard">Home Assistant</button>
-                    <button id="wallModeNavBtn" class="header-nav-btn" data-i18n="header.wall"
+                    <button id="wallModeNavBtn" class="header-nav-btn" data-i18n="header.wall" data-i18n-title="header.wall.hint"
                         title="Full-screen view for a wall tablet: map, squad, upkeep and a latched raid alarm">Wall display</button>
                 </nav>
             </div>
 
             <!-- Right: Notifications and Stats -->
             <div style="display: flex; gap: 1rem; align-items: center;">
-                <button id="themeToggleBtn" class="theme-toggle-btn" title="Toggle theme">🌙</button>
+                <button id="themeToggleBtn" class="theme-toggle-btn" title="Toggle theme" data-i18n-title="header.theme">🌙</button>
                 <!-- Notification Center -->
                 <div class="notification-container" style="position: relative;">
-                    <button id="notificationBtn" class="notification-btn" title="Notifications">
+                    <button id="notificationBtn" class="notification-btn" title="Notifications" data-i18n-title="notifications.title">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -85,7 +97,7 @@
                                     <button id="markAllReadBtn" class="mark-all-read-btn" style="display: none;">
                                         <span data-i18n="notifications.markAllRead">Mark all as read</span>
                                     </button>
-                                    <button id="notificationSettingsBtn" class="settings-icon-btn" title="Settings">
+                                    <button id="notificationSettingsBtn" class="settings-icon-btn" title="Settings" data-i18n-title="notifications.settings">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                             stroke-linecap="round" stroke-linejoin="round">
                                             <path
@@ -176,7 +188,7 @@
                     </div>
 
                     <div class="dash-card raid-card" id="raidTimelineCard" hidden>
-                        <div class="dash-head"><h2>Raids</h2><span class="eyebrow"></span></div>
+                        <div class="dash-head"><h2 data-i18n="raids.title">Raids</h2><span class="eyebrow"></span></div>
                         <div class="dash-body"></div>
                     </div>
 
@@ -225,7 +237,7 @@
 
                 <div id="view-chat" class="sidebar-view">
                     <div class="chat-panel">
-                        <h2 data-i18n="sidebar.chat">Team Chat</h2>
+                        <h2 data-i18n="chat.title">Team Chat</h2>
                         <div id="chatMessages" class="chat-messages">
                             <div class="timeline-empty" data-i18n="chat.empty">No messages yet. Chat messages will
                                 appear here in real-time.</div>
@@ -234,6 +246,21 @@
                 </div>
 
                 <div id="view-settings" class="sidebar-view">
+                    <div class="controls-panel look-panel">
+                        <h2 data-i18n="look.title">Look</h2>
+                        <div class="look-choice" role="group" aria-label="Look" data-i18n-label="look.title">
+                            <button type="button" data-look-choice="classic" data-i18n="look.classic">Classic</button>
+                            <button type="button" data-look-choice="new" data-i18n="look.new">New</button>
+                        </div>
+                        <div class="look-colours">
+                            <h3 data-i18n="look.colours">Colours</h3>
+                            <div class="look-choice" role="group" aria-label="Colours" data-i18n-label="look.colours">
+                                <button type="button" data-colours-choice="game" data-i18n="look.game">Game time</button>
+                                <button type="button" data-colours-choice="day" data-i18n="look.day">Day</button>
+                                <button type="button" data-colours-choice="night" data-i18n="look.night">Night</button>
+                            </div>
+                        </div>
+                    </div>
                     <div class="controls-panel" id="relayTokenPanel">
                         <h2>Rust+ relay token</h2>
                         <p class="relay-token-help">Rust servers connect through the Rust+ relay, which needs the
@@ -387,14 +414,15 @@
                     <div id="mapOverlay" style="position: absolute; top: 0; left: 0; z-index: 4; pointer-events: none;">
                     </div>
                 </div>
+                <button id="tryLookBtn" class="try-look-btn" type="button" data-i18n="look.try">Try the new look</button>
                 <div class="map-controls">
-                    <button id="zoomIn" title="Zoom In">+</button>
-                    <button id="zoomOut" title="Zoom Out">-</button>
-                    <button id="resetZoom" title="Reset View">⟲</button>
-                    <button id="toggleFullscreen" title="Toggle Fullscreen">⛶</button>
-                    <button id="annotateBtn" title="Draw Annotation">✏️</button>
-                    <button id="undoAnnotationBtn" title="Undo Last Annotation">&#8630;</button>
-                    <button id="clearAnnotationsBtn" title="Erase All Annotations">&#128465;</button>
+                    <button id="zoomIn" title="Zoom In" data-i18n-title="map.zoomIn">+</button>
+                    <button id="zoomOut" title="Zoom Out" data-i18n-title="map.zoomOut">-</button>
+                    <button id="resetZoom" title="Reset View" data-i18n-title="map.reset">⟲</button>
+                    <button id="toggleFullscreen" title="Toggle Fullscreen" data-i18n-title="map.fullscreen">⛶</button>
+                    <button id="annotateBtn" title="Draw Annotation" data-i18n-title="map.draw">✏️</button>
+                    <button id="undoAnnotationBtn" title="Undo Last Annotation" data-i18n-title="map.undo">&#8630;</button>
+                    <button id="clearAnnotationsBtn" title="Erase All Annotations" data-i18n-title="map.clear">&#128465;</button>
                 </div>
             </main>
         </div>
@@ -490,7 +518,7 @@
     <div id="devicesModal" class="vending-modal">
         <div class="vending-modal-content devices-modal-content">
             <div class="vending-header">
-                <h2>
+                <h2 data-i18n="header.devices">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;">
                         <rect x="4" y="4" width="16" height="16" rx="2"></rect>
@@ -533,7 +561,7 @@
     <div id="cameraModal" class="vending-modal">
         <div class="vending-modal-content camera-modal-content">
             <div class="vending-header">
-                <h2>
+                <h2 data-i18n="header.cameras">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;">
                         <path d="M23 7l-7 5 7 5V7z"></path>
@@ -598,7 +626,7 @@
     <div id="haModal" class="vending-modal">
         <div class="vending-modal-content ha-modal-content">
             <div class="vending-header">
-                <h2>
+                <h2 data-i18n="header.ha">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 8px;">
                         <path d="M3 11l9-8 9 8"></path>
@@ -856,7 +884,7 @@
     <div id="raidPlannerModal" class="modal-overlay" style="display:none;">
         <div class="modal-container raid-planner-modal-container">
             <div class="modal-header">
-                <h2>💣 Raid Planner</h2>
+                <h2>💣 <span data-i18n="header.raidPlanner">Raid Planner</span></h2>
                 <button class="close-modal-btn" onclick="window.raidPlanner?.hide()">&times;</button>
             </div>
             <div id="raidPlannerContent" class="modal-body raid-planner-body"></div>
@@ -866,7 +894,7 @@
     <div id="geneticsModal" class="modal-overlay" style="display:none;">
         <div class="modal-container genetics-modal-container">
             <div class="modal-header">
-                <h2>🧬 Genetics Lab</h2>
+                <h2>🧬 <span data-i18n="header.genetics">Genetics Lab</span></h2>
                 <button class="close-modal-btn" onclick="window.geneticsLab?.hide()">&times;</button>
             </div>
             <div id="geneticsContent" class="modal-body genetics-body"></div>

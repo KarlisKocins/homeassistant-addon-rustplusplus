@@ -134,7 +134,7 @@ RustPlusWebUI.prototype.renderChatMessage = function (msg) {
     const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     div.innerHTML = `<div class="chat-message-header">
-        <span class="chat-message-name" style="color: ${msg.color}">${this.escapeHtml(msg.name)}</span>
+        <span class="chat-message-name" style="--who: ${msg.color}; color: ${msg.color}">${this.escapeHtml(msg.name)}</span>
         <span class="chat-message-time">${timeStr}</span>
     </div>
     <div class="chat-message-text">${this.escapeHtml(msg.message)}</div>`;

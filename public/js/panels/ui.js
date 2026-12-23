@@ -1,5 +1,6 @@
 /* Extracted from app.js - methods are verbatim; they are copied onto RustPlusWebUI.prototype below. */
 import { RustPlusWebUI } from '../../app.js';
+import { currentColours, isNewLook, nextColours, setColours, updateMood } from '../look.js';
 
 const Methods = class {
     setupConfirmModal() {
@@ -43,8 +44,22 @@ const Methods = class {
         modal.classList.add('open');
     }
 
+    t(key, values) {
+        return this.languageManager.get(key, values);
+    }
+
+    /* Text written by these methods does not carry data-i18n, so it is written again */
+    setupLanguageRefresh() {
+        window.addEventListener('languageChanged', () => {
+            this.updateUI();
+            if (this.connected !== undefined) this.updateConnectionStatus(this.connected);
+            if (this.lastUpdate) this.showLastUpdate();
+        });
+    }
+
     updateUI() {
         if (!this.serverData) return;
+        updateMood(this.serverData.time);
         this.updateServerInfo();
         this.updateTeamList();
         this.updateTelemetry();
@@ -55,11 +70,11 @@ const Methods = class {
         const info = this.serverData.info;
         const time = this.serverData.time;
         if (!info) {
-            document.getElementById('serverInfo').innerHTML = '<p>No server data available</p>';
+            document.getElementById('serverInfo').innerHTML = `<p>${this.t('info.none')}</p>`;
             return;
         }
-        const timeOfDay = time ? (time.isDay ? '☀️ Day' : '🌙 Night') : 'Unknown';
-        const gameTime = time ? this.formatGameTime(time.time) : 'Unknown';
+        const timeOfDay = time ? (time.isDay ? `☀️ ${this.t('info.day')}` : `🌙 ${this.t('info.night')}`) : this.t('info.unknown');
+        const gameTime = time ? this.formatGameTime(time.time) : this.t('info.unknown');
         document.getElementById('serverInfo').innerHTML = `
             <div class="server-info-grid">
                 <div class="server-info-item">
@@ -70,7 +85,7 @@ const Methods = class {
                         <line x1="6" y1="18" x2="6.01" y2="18"></line>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Server</span>
+                        <span class="server-info-label">${this.t('info.server')}</span>
                         <span class="server-info-value">${this.escapeHtml(info.name)}</span>
                     </div>
                 </div>
@@ -81,7 +96,7 @@ const Methods = class {
                         <line x1="16" y1="6" x2="16" y2="22"></line>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Map</span>
+                        <span class="server-info-label">${this.t('info.map')}</span>
                         <span class="server-info-value">${this.escapeHtml(info.map)} <span class="server-info-badge">${this.escapeHtml(info.mapSize)}m</span></span>
                     </div>
                 </div>
@@ -93,12 +108,12 @@ const Methods = class {
                         <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Players</span>
+                        <span class="server-info-label">${this.t('info.players')}</span>
                         <span class="server-info-value">
                             ${this.escapeHtml(info.players)}/${this.escapeHtml(info.maxPlayers)}
-                            <button id="viewPlayerListBtn" class="player-list-btn" title="View Full List via BattleMetrics">
+                            <button id="viewPlayerListBtn" class="player-list-btn" title="${this.t('info.playerListHint')}">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                                LIST
+                                ${this.t('info.playerList')}
                             </button>
                         </span>
                     </div>
@@ -109,7 +124,7 @@ const Methods = class {
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Queue</span>
+                        <span class="server-info-label">${this.t('info.queue')}</span>
                         <span class="server-info-value server-info-queue-value">${info.queuedPlayers}</span>
                     </div>
                 </div>` : ''}
@@ -119,7 +134,7 @@ const Methods = class {
                         <polyline points="12 6 12 12 16 14"></polyline>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Time</span>
+                        <span class="server-info-label">${this.t('info.time')}</span>
                         <span class="server-info-value">${timeOfDay} <span class="server-info-badge">${gameTime}</span></span>
                     </div>
                 </div>
@@ -131,7 +146,7 @@ const Methods = class {
                         <line x1="3" y1="10" x2="21" y2="10"></line>
                     </svg>
                     <div class="server-info-content">
-                        <span class="server-info-label">Wipe</span>
+                        <span class="server-info-label">${this.t('info.wipe')}</span>
                         <span class="server-info-value">${this.formatWipeTime(info.wipeTime)}</span>
                     </div>
                 </div>
@@ -171,7 +186,7 @@ const Methods = class {
         // Fetch full list from backend using internal bot data (synced with Discord bot)
         if (!this.fullPlayerList || (Date.now() - (this.lastPlayerFetch || 0) > 30000)) {
             const container = document.getElementById('playerListContainer');
-            container.innerHTML = '<div class="vending-loading">Loading player data from bot...</div>';
+            container.innerHTML = `<div class="vending-loading">${this.t('players.loading')}</div>`;
 
             try {
                 // Use currentGuildId or fallback to serverData
@@ -245,7 +260,7 @@ const Methods = class {
         if (countDisplay) countDisplay.textContent = filtered.length;
 
         if (filtered.length === 0) {
-            container.innerHTML = '<div style="text-align:center; padding:2rem; color:var(--text-secondary);">No players found.</div>';
+            container.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--text-secondary);">${this.t('players.none')}</div>`;
             return;
         }
 
@@ -324,21 +339,21 @@ const Methods = class {
         const team = this.serverData?.team;
         const teamList = document.getElementById('teamList');
         if (!team?.players?.length) {
-            teamList.innerHTML = '<p class="loading">No team members</p>';
+            teamList.innerHTML = `<p class="loading">${this.t('team.none')}</p>`;
             return;
         }
 
         const followSelect = document.getElementById('followPlayer');
         if (followSelect) {
             const currentVal = followSelect.value;
-            followSelect.innerHTML = '<option value="">Auto-follow</option>';
+            followSelect.innerHTML = `<option value="">${this.t('minimap.autoFollow')}</option>`;
             team.players.filter(p => p.isOnline).forEach(p => {
                 followSelect.add(new Option(p.name, p.steamId, false, p.steamId === currentVal));
             });
         }
 
         const countEl = document.getElementById('squadCount');
-        if (countEl) countEl.textContent = `${team.players.length} members`;
+        if (countEl) countEl.textContent = this.t('team.members', { n: team.players.length });
 
         teamList.innerHTML = '';
         team.players.forEach(p => {
@@ -348,17 +363,17 @@ const Methods = class {
 
             let statusClass, statusText, badge;
             if (!p.isOnline) {
-                statusClass = 'offline'; statusText = 'Offline'; badge = '';
+                statusClass = 'offline'; statusText = this.t('team.offline'); badge = '';
             } else if (!p.isAlive) {
-                statusClass = 'dead'; statusText = 'Dead'; badge = '<span class="badge dead">Dead</span>';
+                statusClass = 'dead'; statusText = this.t('team.dead'); badge = `<span class="badge dead">${statusText}</span>`;
             } else {
-                statusClass = 'online'; statusText = 'Online · alive'; badge = '';
+                statusClass = 'online'; statusText = this.t('team.onlineAlive'); badge = '';
             }
-            if (isLeader) badge = '<span class="badge leader">Leader</span>' + badge;
+            if (isLeader) badge = `<span class="badge leader">${this.t('team.leader')}</span>${badge}`;
 
             const initials = (p.name || '?').slice(0, 2).toUpperCase();
             const grid = (p.isOnline && p.isAlive) ? this.worldToGrid(p.x, p.y) : '—';
-            const ago = !p.isOnline ? 'offline' : (!p.isAlive ? 'dead' : 'moving');
+            const ago = (!p.isOnline || !p.isAlive ? statusText : this.t('team.moving')).toLowerCase();
 
             const div = document.createElement('div');
             div.className = 'squad-player' + (p.isOnline ? '' : ' is-offline');
@@ -399,7 +414,7 @@ const Methods = class {
             set('tmPop', `${info.players}<small> / ${info.maxPlayers}</small>`);
             const q = info.queuedPlayers || 0;
             show('tmQueue', q > 0);
-            if (q > 0) set('tmQueue', `Queue ${q}`);
+            if (q > 0) set('tmQueue', this.t('info.queueCount', { n: q }));
             this._popHistory = (this._popHistory || []).concat(info.players).slice(-40);
             this.drawTelemetrySpark('tmSpark', this._popHistory, '#4aa3e0');
         }
@@ -410,9 +425,11 @@ const Methods = class {
         const alive = online.filter(p => p.isAlive);
         set('tmSquad', `${online.length}<small> / ${players.length}</small>`);
         show('tmSquadChip', online.length > 0);
-        set('tmSquadChip', `${alive.length} alive`);
+        set('tmSquadChip', this.t('team.alive', { n: alive.length }));
         const dead = online.find(p => !p.isAlive);
-        set('tmSquadSub', dead ? `${this.escapeHtml(dead.name)} died · ${this.worldToGrid(dead.x, dead.y)}` : (online.length ? 'All alive' : 'Nobody online'));
+        set('tmSquadSub', dead
+            ? this.t('team.died', { name: this.escapeHtml(dead.name), grid: this.worldToGrid(dead.x, dead.y) })
+            : this.t(online.length ? 'team.allAlive' : 'team.nobodyOnline'));
 
         // In-game time + day/night
         const time = data.time;
@@ -422,7 +439,7 @@ const Methods = class {
             set('tmTime', `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
             const isDay = time.isDay;
             show('tmTimeChip', true);
-            set('tmTimeChip', isDay ? 'Day' : 'Night');
+            set('tmTimeChip', this.t(isDay ? 'info.day' : 'info.night'));
             const chip = document.getElementById('tmTimeChip');
             if (chip) chip.className = 'chip ' + (isDay ? 'warn' : 'info');
             this.drawTelemetryArc('tmArc', time.time);
@@ -433,7 +450,7 @@ const Methods = class {
             const ageS = Math.max(0, Math.floor(Date.now() / 1000 - info.wipeTime));
             const d = Math.floor(ageS / 86400), hh = Math.floor((ageS % 86400) / 3600);
             set('tmWipe', d > 0 ? `${d}<small>d</small> ${hh}<small>h</small>` : `${hh}<small>h</small>`);
-            set('tmWipeSub', 'ago' + (info.seed ? ` · seed ${info.seed}` : ''));
+            set('tmWipeSub', info.seed ? this.t('info.agoSeed', { n: info.seed }) : this.t('info.ago'));
         }
     }
 
@@ -495,6 +512,10 @@ const Methods = class {
     }
 
     toggleTheme() {
+        if (isNewLook()) {
+            setColours(nextColours(currentColours()));
+            return;
+        }
         const root = document.documentElement;
         const current = root.getAttribute('data-theme');
         const next = current === 'light' ? 'dark' : 'light';
@@ -505,6 +526,7 @@ const Methods = class {
     }
 
     initTheme() {
+        if (isNewLook()) return;  // js/look.js sets the theme
         const saved = localStorage.getItem('rustplus-theme') || 'dark';
         document.documentElement.setAttribute('data-theme', saved);
         const btn = document.getElementById('themeToggleBtn');
@@ -517,13 +539,22 @@ const Methods = class {
     }
 
     updateConnectionStatus(connected) {
+        this.connected = connected;
         const status = document.getElementById('connectionStatus');
-        status.textContent = connected ? '● Connected' : '● Disconnected';
+        status.removeAttribute('data-i18n');  // a language change must not write the first text back
+        status.textContent = this.t(connected ? 'footer.connected' : 'footer.disconnected');
         status.className = connected ? 'status-connected' : 'status-disconnected';
     }
 
     updateLastUpdateTime() {
-        document.getElementById('lastUpdate').textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+        this.lastUpdate = new Date();
+        this.showLastUpdate();
+    }
+
+    showLastUpdate() {
+        const element = document.getElementById('lastUpdate');
+        element.removeAttribute('data-i18n');
+        element.textContent = this.t('footer.updatedAt', { time: this.lastUpdate.toLocaleTimeString() });
     }
 
     formatGameTime(time) {
@@ -534,8 +565,8 @@ const Methods = class {
 
     formatWipeTime(timestamp) {
         const diff = (Date.now() / 1000 - timestamp) / 3600;
-        if (diff < 24) return `${Math.floor(diff)}h ago`;
-        return `${Math.floor(diff / 24)}d ago`;
+        if (diff < 24) return this.t('time.h', { n: Math.floor(diff) });
+        return this.t('time.d', { n: Math.floor(diff / 24) });
     }
 };
 
